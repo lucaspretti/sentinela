@@ -16,7 +16,7 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
 from .tipos import PedidoDeConclusao, Trecho
 
-VERSAO = "v4"
+VERSAO = "v5"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -52,7 +52,8 @@ Escolha uma conclusão:
 - "inconclusivo": os trechos não bastam para nenhuma das anteriores, ou medem outra coisa, ainda que parecida.
 
 Regras:
-- Não use o que você já sabe. Se a resposta não está nos trechos, é "inconclusivo".
+- Não use o que você já sabe, mesmo que tenha certeza. Se a resposta não está nos trechos, é "inconclusivo".
+- Toda lei, número e data do motivo precisa estar escrita nos trechos que você citar.
 - Não achar a informação não prova que a alegação é falsa.
 - Um trecho parecido, de outro ano, lugar ou assunto, não serve de prova.
 - Confira números, datas, unidades e a quem cada número se refere.
