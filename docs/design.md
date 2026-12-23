@@ -284,7 +284,8 @@ Os tickets estão no Project Sapix Impulses e nos milestones do repositório. Da
 são horizontes de revisão, não promessas de entrega ou resultados.
 
 - Primeiro recorte aprovado: texto e links sobre alegações brasileiras com fontes
-  documentais. Contrato de resposta em #17; corpus, fontes e evidência em #18.
+  documentais. Contrato de resposta em #17 (rascunho em
+  [`contrato-de-resposta.md`](contrato-de-resposta.md)); corpus, fontes e evidência em #18.
 - Arquitetura, orçamento e comparação de modelos em #19. Microsoft Decision-1 é
   candidato; disponibilidade, custo e cobertura por benefícios precisam de verificação.
 - Segurança, privacidade, correções e suspensão em #20. Núcleo em #21 e instrumentação
