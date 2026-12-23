@@ -27,6 +27,7 @@ compartilhar e compartilhamento observado são resultados diferentes.
 | *Psychological interventions countering misinformation in social media: A scoping review*, DOI 10.3389/fpsyt.2022.974782 | #121 | Ingerido; passagem 43 lida sobre categorias e viabilidade. Não fornece estimativa causal única para o Sentinela. |
 | *AVeriTeC*, arXiv:2305.13117 | #305 | Lido na web para `lucaspretti/sentinela#18`: resumo e seções 1 a 5 e parte da 6. Não ingerido. |
 | *The small effects of short user corrections on misinformation in Brazil, India, and the United Kingdom*, HKS Misinformation Review, 2025 | #308 | Lido na web para `lucaspretti/sentinela#18`: resumo, implicações, limites e início dos resultados. Não ingerido. |
+| *Tiplines to uncover misinformation on encrypted platforms*, HKS Misinformation Review, 2022, DOI 10.37016/mr-2020-91 | Sem pedido | Lido na web para `lucaspretti/sentinela#23`: resumo, implicações e boa parte dos resultados. Não ingerido. |
 | *The effectiveness of short-format refutational fact-checks*, DOI 10.1111/bjop.12383 | #306 | Lido na web (PMC7004143) para `lucaspretti/sentinela#17`: resumo, método, resultados e a maior parte da discussão; o final não foi lido. Não ingerido. |
 | *Correction format has a limited role when debunking misinformation*, DOI 10.1186/s41235-021-00346-6 | #307 | Lido na web para `lucaspretti/sentinela#17`: resumo, introdução e experimentos 1 a 4; a discussão geral não foi lida. Não ingerido. |
 

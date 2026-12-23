@@ -65,8 +65,10 @@ possível. Não verificar automaticamente a identidade ou todo o discurso da pes
 
 O comportamento pretendido é participar como bot identificado, mediante convite e
 autorização, e responder a uma solicitação explícita. Não entrar indiscriminadamente
-em grupos nem monitorar toda a conversa por padrão. Viabilidade e permissões das
-interfaces oficiais do WhatsApp ainda precisam ser verificadas.
+em grupos nem monitorar toda a conversa por padrão. **Limite verificado em 23/12/2026:**
+a interface oficial do WhatsApp só atende grupos criados pela própria empresa, com até 8
+participantes, então não permite entrar em grupos existentes. Detalhes em
+[`viabilidade-whatsapp.md`](viabilidade-whatsapp.md).
 
 ### 3.3. Vídeo e resposta por timestamp
 
@@ -226,7 +228,8 @@ Separar tentativas de resultados e alegações distintas de reaproveitamentos. T
 por canal e formato ajudam a não esconder falhas numa média global.
 
 Não transformar ausência de telemetria em zero. Não pressupor acesso a
-encaminhamentos de WhatsApp ou identificação de quem mudou de comportamento.
+encaminhamentos de WhatsApp ou identificação de quem mudou de comportamento. A interface
+oficial informa se a mensagem **recebida** foi encaminhada, não o destino da resposta.
 Curtidas e comentários não comprovam persuasão; mais compartilhamentos do Sentinela
 não comprovam menos compartilhamentos de desinformação.
 
@@ -321,7 +324,8 @@ são horizontes de revisão, não promessas de entrega ou resultados.
   versão. Cobertura por benefícios segue sem confirmação.
 - Segurança, privacidade, correções e suspensão em #20. Núcleo em #21 e instrumentação
   em #22, desenvolvidos juntos. Avaliação offline e critérios de avanço em #24.
-- WhatsApp oficial em teste em #23; piloto consentido de impacto em #25. Não
+- WhatsApp oficial em teste em #23, com viabilidade em
+  [`viabilidade-whatsapp.md`](viabilidade-whatsapp.md); piloto consentido de impacto em #25. Não
   confundir avaliação offline com redução comprovada de disseminação.
 - Caching e reutilização em #15: separar fontes/evidências de conclusões; similaridade
   recupera candidatos, não autoriza resposta. Base lida: *Release It!*, passagem 220,
