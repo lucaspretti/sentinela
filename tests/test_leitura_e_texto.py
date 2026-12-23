@@ -67,6 +67,12 @@ def test_servidor_que_goteja_nao_segura_o_leitor():
     assert time.monotonic() - inicio < 3
 
 
+@pytest.mark.parametrize("tipo", [HTML, {"Content-Type": "application/pdf"}])
+def test_download_lento_com_tamanho_anunciado_diz_que_foi_o_tempo(tipo):
+    pagina = {"publico.exemplo/": (200, {**tipo, "Content-Length": "500"}, b"a" * 500)}
+    assert motivo(paginas=pagina, demora=0.4, segundos_por_pagina=1) == "tempo_esgotado"
+
+
 def test_texto_escondido_nao_entra():
     titulo, texto, _ = extrair(
         b"""<html><head><title>T</title><style>x{}</style></head><body><h1>Prazo</h1>

@@ -1,8 +1,10 @@
+import signal
 import subprocess
 import sys
 import time
 import zlib
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from pdfs import cifrar, fazer_pdf, fluxo, interminavel, montar
@@ -68,6 +70,36 @@ def test_outros_nomes_do_mesmo_tipo(tipo):
 )
 def test_recusa(corpo, cabecalhos, limites, esperado):
     assert motivo(corpo, cabecalhos, **limites) == esperado
+
+
+def test_cifra_que_a_biblioteca_nao_abre_tem_motivo_proprio():
+    """O documento não tem senha, mas abrir AES pediria mais uma dependência. Assim dá para contar quantos são."""
+    assert motivo((Path(__file__).parent / "dados/cifra-aes.pdf").read_bytes()) == "pdf_cifra_moderna"
+
+
+def test_memoria_de_quem_chama_nao_conta():
+    """No Linux, o processo novo herda a marca de memória de quem o criou."""
+    cheio = b"x" * (400 * 2**20)
+    assert extrair_pdf(fazer_pdf(LEI), Limites(megabytes_por_pdf=300)).texto == LEI
+    assert len(cheio) > 300 * 2**20
+
+
+def test_titulo_gigante_nao_chega_inteiro_a_quem_chama(monkeypatch):
+    vistos = []
+    original = subprocess.run
+    monkeypatch.setattr(pdf.subprocess, "run", lambda *a, **k: vistos.append(original(*a, **k)) or vistos[-1])
+    extrair_pdf(fazer_pdf(LEI, titulo="t" * 3_000_000), Limites())
+    assert len(vistos[0].stdout) < 5_000
+
+
+@pytest.mark.parametrize(
+    ("sinal", "esperado"),
+    [(signal.SIGXCPU, "pdf_demorado"), (signal.SIGKILL, "pdf_pesado"), (signal.SIGSEGV, "pdf_ilegivel")],
+)
+def test_o_motivo_segue_o_sinal(monkeypatch, sinal, esperado):
+    monkeypatch.setattr(pdf.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, -sinal, b""))
+    with pytest.raises(PdfRecusado, match=esperado):
+        extrair_pdf(b"%PDF-", Limites())
 
 
 def test_senha_vazia_abre():
