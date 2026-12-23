@@ -32,6 +32,15 @@ def test_reserva_assume(mundo):
     assert r.estado == "respondida" and mundo.reserva.chamadas == 1
 
 
+def test_entendimento_em_formato_errado_tem_uma_segunda_chance(mundo):
+    mundo.modelo.entendimentos = ["não é JSON", mundo.entendeu(ALEGACAO)]
+    r = mundo.perguntar()
+    assert r.estado == "respondida" and "formato_invalido" in mundo.registro.codigos(r.run_id)
+    mundo.modelo.entendimentos = ["não é JSON"]
+    antes = mundo.modelo.chamadas
+    assert mundo.perguntar(de=OUTRA).causa == "formato_invalido" and mundo.modelo.chamadas == antes + 2
+
+
 def test_uma_segunda_rodada_de_busca_e_so_uma(mundo):
     mundo.modelo.conclusoes = [INCERTA]
     mundo.perguntar()

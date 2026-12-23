@@ -18,9 +18,10 @@ _SEM_FECHAMENTO = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
 }  # fmt: skip
 _IGNORADOS = {"script", "style", "noscript", "template", "svg", "iframe", "object", "select", "textarea"}
+_IGNORADOS |= {"strike", "s", "del"}  # riscado: em lei, é o texto que foi revogado
 _EM_LINHA = {
-    "a", "abbr", "b", "bdi", "cite", "code", "data", "em", "font", "i", "mark", "q", "s", "small", "span",
-    "strong", "sub", "sup", "time", "u", "var",
+    "a", "abbr", "b", "bdi", "cite", "code", "data", "del", "em", "font", "i", "mark", "q", "s", "small", "span",
+    "strike", "strong", "sub", "sup", "time", "u", "var",
 }  # fmt: skip
 _ESCONDIDO = re.compile(r"display:none|visibility:hidden|opacity:0(?:\.0+)?(?:;|$|!)|font-size:0(?:px|em|%|;|$|!)")
 _DATAS = {"article:published_time", "datepublished", "date", "dc.date", "dcterms.created", "publish-date"}

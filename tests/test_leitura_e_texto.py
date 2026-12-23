@@ -67,6 +67,15 @@ def test_servidor_que_goteja_nao_segura_o_leitor():
     assert time.monotonic() - inicio < 3
 
 
+def test_texto_revogado_nao_entra():
+    """O Planalto mostra riscado o que não vale mais. Um modelo já citou isso como se valesse."""
+    corpo = (
+        b"<p>XXXIII - <strike>proibi&ccedil;&atilde;o a menores de quatorze anos</strike>;</p>"
+        b"<p>XXXIII - proibi&ccedil;&atilde;o a menores de dezesseis anos;</p><p>R$ <s>100</s> 80 e <del>nada</del> fim</p>"
+    )
+    assert extrair(corpo, None)[1] == "XXXIII - ;\nXXXIII - proibição a menores de dezesseis anos;\nR$ 80 e fim"
+
+
 def test_lei_em_utf16_nao_e_programa():
     """O Planalto publica leis assim. Os bytes zero do UTF-16 pareciam conteúdo binário."""
     corpo = "<title>Lei</title><p>Violência doméstica é crime.</p>".encode("utf-16")

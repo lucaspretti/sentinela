@@ -185,12 +185,7 @@ class Nucleo:
         if links and not paginas and not _tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
 
-        medidor = _Medidor()
-        saida = self._chamar(ex, medidor, "entender", self._entendem, filtrado.texto, paginas)
-        try:
-            entendido = conferir_entendimento(saida.conteudo)
-        except Reprovada as reprovada:
-            raise FalhaTecnica(reprovada.codigo) from None
+        entendido = self._entender(ex, filtrado.texto, paginas)
         if isinstance(entendido, Recusa):
             return self._recusar(ex, mensagem, str(entendido), resposta.RECUSAS[entendido])
 
@@ -204,6 +199,18 @@ class Nucleo:
         self._responder(ex, mensagem, itens, sobraram=len(entendido) > len(alegacoes))
         checadas = tuple(i.versao.check_id for i in itens if isinstance(i, resposta.Checada))
         return Resultado("respondida" if checadas else "sem_fonte", "", ex.run_id, checadas)
+
+    def _entender(self, ex: _Execucao, texto: str, paginas: Sequence[str]) -> Recusa | list[Alegacao]:
+        medidor = _Medidor()
+        codigo = ""
+        for _ in range(2):
+            saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas)
+            try:
+                return conferir_entendimento(saida.conteudo)
+            except Reprovada as reprovada:
+                codigo = reprovada.codigo
+                self._registro.evento(ex.run_id, "entender", codigo)
+        raise FalhaTecnica(codigo)
 
     def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
         self._avisar(mensagem, texto, ex)
