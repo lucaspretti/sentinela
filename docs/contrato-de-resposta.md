@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.2, rascunho de 23/12/2026. Issue #17.
+Versão 0.3, rascunho de 23/12/2026. Issue #17.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas,
 implementado ou publicado.
 
@@ -58,6 +58,20 @@ seção 6 continua valendo.
 
 A versão curta não pode omitir nada que mude a leitura da conclusão. O "até duas
 frases" é ponto de partida para o teste, não um número validado.
+
+### 4.1. Rótulos, ícones e aviso
+
+**Decisão do operador (23/12/2026).** Também sem validação com pessoas.
+
+| `conclusao` | Ícone | Rótulo mostrado |
+|---|---|---|
+| `confirmado` | ✅ | Confirmado |
+| `contradito` | ❌ | Falso |
+| `enganoso_por_contexto` | ⚠️ | Enganoso |
+| `inconclusivo` | ❔ | Sem conclusão |
+
+- O ícone nunca aparece sem o rótulo escrito.
+- Toda resposta termina com: "Checagem automática, sem revisão humana, <data>."
 
 ## 5. Exemplos
 
@@ -198,11 +212,7 @@ preferida.
 Nenhum desses estudos testa o Sentinela. A comparação A contra B é uma pergunta em
 aberto.
 
-## 8. Decisões pendentes do operador
+## 8. Decisões do operador
 
-1. Os quatro nomes de conclusão e os rótulos mostrados ("Confirmado", "Falso",
-   "Enganoso", "Sem conclusão").
-2. O uso de ícones.
-3. O texto do aviso de automação.
-
-Já decidido: curta como padrão, com detalhe sob pedido (seção 4).
+Decididos em 23/12/2026: curta como padrão, com detalhe sob pedido (seção 4);
+rótulos, ícones e aviso de automação (seção 4.1).
