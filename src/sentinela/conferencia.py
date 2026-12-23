@@ -46,6 +46,7 @@ _NUMERO_DE_TRECHO = re.compile(rf" ?(?:\(trechos? {_LISTA}\)|\[\d+(?:(?:, ?| e |
 _TRECHO_COM_NUMERO = re.compile(rf"\b(trechos?) {_LISTA}\b(?! d[aeo]s? )", re.I)
 
 
+_GRUDADO = re.compile(r"[^\W\d_]{31}")  # "anticonstitucionalissimamente" tem 29
 # O que liga duas metades de uma frase. Checar só a primeira daria "Confirmado" a uma mensagem enganosa.
 _LIGACAO = re.compile(
     r" (?:entao|logo|portanto|por isso|ou seja|mas|porem|so que|porque|pois|exceto|a menos que|desde que|a nao ser) "
@@ -185,6 +186,8 @@ def conferir_texto(valor: object, maximo: int) -> str:
         raise Reprovada("nega_automacao")
     if _tem_endereco(texto):
         raise Reprovada("endereco_no_texto")
+    if _GRUDADO.search(texto):
+        raise Reprovada("texto_ilegivel")
     if tem_dado_pessoal(texto):
         raise Reprovada("dado_pessoal_no_texto")
     return texto
