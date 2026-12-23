@@ -21,6 +21,7 @@ from sentinela.tipos import Pagina, SaidaDoModelo
 
 
 RAIZ = Path(__file__).resolve().parent.parent
+RESULTADOS = ("avaliacao", "ataques", "avaliacao-2", "ataques-2")
 
 
 def caso(id_, esperada, aceitas=None, **campos):
@@ -258,7 +259,7 @@ def test_documento_guarda_o_texto_e_troca_so_as_tabelas():
 def test_numeros_publicados_saem_dos_resultados_guardados():
     """Se falhar: uv run python experimentos/relatar.py ... --documento docs/avaliacao.md"""
     resultados = RAIZ / "experimentos/resultados"
-    linhas = [li for nome in ("avaliacao", "ataques") for li in relatar.ler_linhas(resultados / f"{nome}.jsonl")]
+    linhas = [li for nome in RESULTADOS for li in relatar.ler_linhas(resultados / f"{nome}.jsonl")]
     documento = (RAIZ / "docs/avaliacao.md").read_text("utf-8")
     assert relatar.preencher(documento, relatar.relatorio(linhas, relatar.ler_linhas(resultados / "apoio.jsonl"))) == documento
 
@@ -458,7 +459,7 @@ def test_dado_pessoal_de_uma_pagina_nao_vai_para_o_resultado():
 def test_texto_de_terceiros_vai_curto_para_o_resultado_publico():
     assert len(medir.citar("https://www.tse.jus.br/x", "palavra " * 100)) == 300
     assert len(medir.citar("https://www.jornal.com.br/x", "palavra " * 100)) == 80
-    linhas = relatar.ler_linhas(RAIZ / "experimentos/resultados/avaliacao.jsonl")
+    linhas = [li for nome in RESULTADOS for li in relatar.ler_linhas(RAIZ / f"experimentos/resultados/{nome}.jsonl")]
     citacoes = [c for li in linhas for k in li["checagens"] for c in k["citacoes"]]
     assert citacoes and all(c["trecho"] == medir.citar(c["url"], c["trecho"]) for c in citacoes)
 
