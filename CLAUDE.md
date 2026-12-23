@@ -16,6 +16,7 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 | `docs/design.md` | Design do produto: regras de honestidade, núcleo de verificação, o que a evidência permite afirmar, rastreabilidade, dashboard, teste de impacto |
 | `docs/contrato-de-resposta.md` | Rascunho do contrato de resposta, exemplos e protocolo de teste da apresentação (#17) |
 | `docs/politica-de-fontes.md` e `docs/corpus/` | Política de fontes e corpus de referência, com conjuntos separados (#18) |
+| `docs/arquitetura.md` | Proposta de arquitetura, orçamento e modelos do protótipo, à espera de decisão (#19) |
 | `docs/legal/veiculo-juridico.md` | Pesquisa sobre a entidade jurídica (associação nova, âmbito estatal, RNA, Espanha) |
 | `docs/research/lista-de-ingestao.md` | Demanda de leitura e estado da revisão de literatura |
 

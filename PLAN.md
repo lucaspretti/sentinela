@@ -188,8 +188,9 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
   #24 e #25 separam as duas perguntas e incluem danos a informação verdadeira.
 - Plataforma: WhatsApp, grupos e comentários dependem de interfaces e termos
   verificados; #23 e #27 não autorizam contornar limitações.
-- Custo: orçamento e modelos dependem de comparação medida (#19). Benefício
-  Microsoft e cobertura de Decision-1 não estão confirmados (#28).
+- Custo: orçamento e modelos dependem de comparação medida (#19). Proposta em
+  `docs/arquitetura.md`, à espera de decisão do operador. Benefício Microsoft não está
+  confirmado (#28).
 - Reutilização: semelhança não prova equivalência; caches precisam de validade,
   invalidação e medida de erro (#15). Base: *Release It!*, passagem 220, e
   *vCache: Verified Semantic Prompt Caching*, passagem 7, lidas no cortex.
