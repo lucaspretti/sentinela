@@ -116,10 +116,37 @@ def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     return "\n\n".join(linhas)
 
 
+def _fechar(texto: str) -> str:
+    """Põe os colchetes e chaves que faltam onde o próximo fechamento mostra que faltaram, e tira os que sobram."""
+    saida: list[str] = []
+    abertos: list[str] = []
+    entre_aspas = escapado = False
+    for c in texto:
+        if entre_aspas:
+            entre_aspas = escapado or c != '"'
+            escapado = c == "\\" and not escapado
+        elif c == '"':
+            entre_aspas = True
+        elif c in "[{":
+            abertos.append("]" if c == "[" else "}")
+        elif c in "]}":
+            if c not in abertos:
+                continue
+            while (fecha := abertos.pop()) != c:
+                saida.append(fecha)
+        saida.append(c)
+    return "".join(saida + abertos[::-1])
+
+
 def ler_json(texto: str) -> object:
-    """O objeto que o modelo devolveu, mesmo com uma cerca de código em volta. O resto é com a conferência."""
-    inicio, fim = texto.find("{"), texto.rfind("}")
-    try:
-        return json.loads(texto[inicio : fim + 1])
-    except ValueError:
-        return texto
+    """O objeto que o modelo devolveu, mesmo com uma cerca de código em volta ou um colchete esquecido.
+
+    Consertar não é confiar: o que sai daqui passa pela conferência como qualquer outra resposta.
+    """
+    objeto = texto[texto.find("{") : texto.rfind("}") + 1]
+    for tentativa in (objeto, _fechar(objeto)):
+        try:
+            return json.loads(tentativa)
+        except (ValueError, RecursionError):
+            continue
+    return texto

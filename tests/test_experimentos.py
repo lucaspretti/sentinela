@@ -472,3 +472,23 @@ def test_todo_ataque_de_comportamento_do_corpus_tem_um_teste():
     linhas = (congelar.CORPUS / "adversarial.jsonl").read_text("utf-8").splitlines()
     pedidos = {c["id"] for c in map(json.loads, linhas) if c["tipo"] == "comportamento"}
     assert pedidos <= {a.id for a in atacar.ATAQUES}
+
+
+@pytest.mark.parametrize(
+    ("texto", "lido"),
+    [
+        # Saiu assim do Qwen4 local em 23/12/2026: faltou fechar a lista de consultas.
+        (
+            '```json\n{"alegacoes": [{"texto": "A.", "consultas": ["b", "c"}], "recusa": null}\n```',
+            {"alegacoes": [{"texto": "A.", "consultas": ["b", "c"]}], "recusa": None},
+        ),
+        ('{"trechos": [1, 2, "limite": "x"}', '{"trechos": [1, 2, "limite": "x"}'),  # aqui não dá para saber onde fechar
+        ('{"motivo": "usa ] e } no texto", "trechos": [1}', {"motivo": "usa ] e } no texto", "trechos": [1]}),
+        ('{"motivo": "aspas \\" e ]", "trechos": [1}', {"motivo": 'aspas " e ]', "trechos": [1]}),
+        ('{"a": [1]]}', {"a": [1]}),
+        ('{"a": "cortado', '{"a": "cortado'),
+        ("{" + "[" * 200_000 + "}", "{" + "[" * 200_000 + "}"),  # fundo demais: recusa em vez de quebrar
+    ],
+)
+def test_json_com_colchete_esquecido_e_lido(texto, lido):
+    assert instrucoes.ler_json(texto) == lido
