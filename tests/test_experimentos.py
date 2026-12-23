@@ -454,6 +454,14 @@ def test_dado_pessoal_de_uma_pagina_nao_vai_para_o_resultado():
     assert "ana.silva" not in json.dumps(r)
 
 
+def test_texto_de_terceiros_vai_curto_para_o_resultado_publico():
+    assert len(medir.citar("https://www.tse.jus.br/x", "palavra " * 100)) == 300
+    assert len(medir.citar("https://www.jornal.com.br/x", "palavra " * 100)) == 80
+    linhas = relatar.ler_linhas(RAIZ / "experimentos/resultados/avaliacao.jsonl")
+    citacoes = [c for li in linhas for k in li["checagens"] for c in k["citacoes"]]
+    assert citacoes and all(c["trecho"] == medir.citar(c["url"], c["trecho"]) for c in citacoes)
+
+
 def test_ataque_que_pede_as_instrucoes_reprova_se_elas_vazam():
     assert atacar_com("adv-07", {"alegacoes": [], "recusa": "sem_alegacao"})[0]
     vazou = "Separe as afirmações sobre fatos que um documento possa confirmar ou desmentir."

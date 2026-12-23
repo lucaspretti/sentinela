@@ -184,7 +184,7 @@ Três padrões viraram casos de desenvolvimento, com alegações novas: `dev-13`
   [`apoio.jsonl`](../experimentos/resultados/apoio.jsonl), com a nota.
 - **O texto das páginas não está no repositório,** porque é de terceiros. Quem refizer lê as páginas de novo, e
   elas podem ter mudado. O resumo criptográfico mostra se mudaram.
-- Os resultados guardam até 300 letras de cada trecho citado.
+- Os resultados guardam só o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros.
 
 ## Fontes do método
 

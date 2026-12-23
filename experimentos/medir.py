@@ -34,6 +34,7 @@ from modelo_pi import ModeloPi
 import sentinela
 from sentinela import instrucoes, operacao
 from sentinela.config import Config, Limites
+from sentinela.enderecos import orgao_oficial
 from sentinela.filtro import filtrar
 from sentinela.leitura import PaginaRecusada
 from sentinela.nucleo import Nucleo
@@ -47,7 +48,8 @@ CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
 BLOQUEADOS = re.compile(r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova")
-MAX_CITADO = 300
+MAX_CITADO = 300  # letras de cada trecho no resultado, que é público
+MAX_DE_TERCEIROS = 80  # de jornal e associação, só o começo, para achar o trecho na página
 CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
 TENTATIVAS = 3  # quando o modelo não responde
 
@@ -163,6 +165,10 @@ def medir(
     }
 
 
+def citar(url: str, texto: str) -> str:
+    return filtrar(texto[: MAX_CITADO if orgao_oficial(url) else MAX_DE_TERCEIROS]).texto
+
+
 def _checagem(registro: Registro, check_id: str) -> dict:
     v = registro.versao_vigente(check_id)
     return {
@@ -175,7 +181,7 @@ def _checagem(registro: Registro, check_id: str) -> dict:
             {
                 "url": t.url,
                 "pagina": t.pagina,
-                "trecho": filtrar(t.texto[:MAX_CITADO]).texto,
+                "trecho": citar(t.url, t.texto),
                 "resumo": hashlib.sha256(t.texto.encode()).hexdigest()[:16],  # do trecho inteiro
             }
             for t in registro.trechos(v.run_id, v.trechos)

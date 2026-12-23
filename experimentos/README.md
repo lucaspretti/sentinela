@@ -47,7 +47,7 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `atacar.py` | Páginas e mensagens feitas para enganar o modelo, e mensagens com mais de uma alegação |
 | `relatar.py` | Faz todas as contas do documento |
 | `modelo_pi.py` | Chama o modelo local |
-| `resultados/` | Cada resposta, com a conclusão, o motivo e até 300 letras de cada trecho citado |
+| `resultados/` | Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
