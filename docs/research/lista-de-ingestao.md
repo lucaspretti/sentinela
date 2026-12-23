@@ -22,9 +22,11 @@ compartilhar e compartilhamento observado são resultados diferentes.
 | Fonte | Ledger de fontes | Estado e limite |
 |---|---|---|
 | *Fact-checking information from large language models can decrease headline discernment*, arXiv:2308.10800 | #118 | Ingerido; resumo, desenho experimental, efeitos adversos e prompt lidos nas passagens 1, 10, 21 e 39. Contraponto à hipótese de benefício automático. Mede crença e intenção, não circulação real no WhatsApp. |
-| *The Perils & Promises of Fact-checking with Large Language Models*, arXiv:2310.13549 | #119 | Ingerido; análise detalhada pendente. Não usar como validação já lida. |
-| *Shifting attention to accuracy can reduce misinformation online*, DOI 10.1038/s41586-021-03344-2 | #120 | Metadados localizados; o resolvedor não encontrou cópia aberta. Não usado como evidência lida nesta revisão. |
+| *The Perils & Promises of Fact-checking with Large Language Models*, arXiv:2310.13549 | #119 | Ingerido; lidas as passagens da conclusão (línguas e supervisão humana). Análise completa pendente. |
+| *Shifting attention to accuracy can reduce misinformation online*, DOI 10.1038/s41586-021-03344-2 | #120 | Resumo lido na página do editor em 23/12/2026; texto completo atrás de acesso pago. |
 | *Psychological interventions countering misinformation in social media: A scoping review*, DOI 10.3389/fpsyt.2022.974782 | #121 | Ingerido; passagem 43 lida sobre categorias e viabilidade. Não fornece estimativa causal única para o Sentinela. |
+| *AVeriTeC*, arXiv:2305.13117 | A solicitar | Lido na web para `lucaspretti/sentinela#18`: resumo e seções 1 a 5 e parte da 6. Não ingerido. |
+| *The small effects of short user corrections on misinformation in Brazil, India, and the United Kingdom*, HKS Misinformation Review, 2025 | A solicitar | Lido na web para `lucaspretti/sentinela#18`: resumo, implicações, limites e início dos resultados. Não ingerido. |
 | *The effectiveness of short-format refutational fact-checks*, DOI 10.1111/bjop.12383 | A solicitar | Lido na web (PMC7004143) para `lucaspretti/sentinela#17`: resumo, método, resultados e a maior parte da discussão; o final não foi lido. Não ingerido. |
 | *Correction format has a limited role when debunking misinformation*, DOI 10.1186/s41235-021-00346-6 | A solicitar | Lido na web para `lucaspretti/sentinela#17`: resumo, introdução e experimentos 1 a 4; a discussão geral não foi lida. Não ingerido. |
 

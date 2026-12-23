@@ -164,6 +164,21 @@ extrapolar um efeito único a grupos brasileiros, vídeos ou respostas automáti
 e comportamental. Não prometer redução da disseminação com base em automação,
 fontes reputadas, número de modelos, alcance ou volume de checagens.
 
+### 5.4. Leituras para fontes e corpus (23/12/2026, #18)
+
+- [Altay et al., 2025](https://misinforeview.hks.harvard.edu/article/the-small-effects-of-short-user-corrections-on-misinformation-in-brazil-india-and-the-united-kingdom/):
+  experimento com 3.000 pessoas no Brasil, Índia e Reino Unido sobre COVID-19.
+  Correções curtas de usuários tiveram efeito pequeno e, muitas vezes, não
+  significativo na crença e na intenção de compartilhar; o link para checagem não
+  as melhorou de forma significativa. **Contraponto à resposta curta.** Mede
+  comentário de usuário, não resposta pedida a um bot.
+- [Pennycook et al., 2021](https://www.nature.com/articles/s41586-021-03344-2):
+  só o resumo foi lido. Relata que chamar atenção para a veracidade melhorou a
+  qualidade do que as pessoas compartilharam. É outra intervenção, candidata a
+  comparação.
+- Política de fontes e corpus: [`politica-de-fontes.md`](politica-de-fontes.md) e
+  [`corpus/`](corpus/README.md).
+
 ## 6. Rastreabilidade: o que registrar
 
 Proposta de registros estruturados, ainda sem escolha de banco ou stack:
