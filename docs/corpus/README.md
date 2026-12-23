@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.5, 23/12/2026. Issue #18.
+Versão 0.6, 23/12/2026. Issues #18 e #24.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -14,9 +14,10 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
 ## Arquivos
 
-- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 12 casos redigidos aqui, para
+- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 15 casos redigidos aqui, para
   construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
-  um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`.
+  um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`. Os casos `dev-13`
+  a `dev-15` são alegações novas, uma para cada padrão de erro achado na #24.
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48.
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
@@ -99,6 +100,15 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
    ter visto a checagem. Bloquear a busca não resolve isso.
 5. Registrar quantas vezes o conjunto foi usado. Caso usado para ajuste passa para o
    desenvolvimento.
+
+### Usos do conjunto
+
+| Uso | Data | Configuração | Resultado |
+|---|---|---|---|
+| 1 | 23/12/2026 | Qwen4 local, raciocínio baixo, instruções v5, fontes na mão ([protocolo](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8009197802)) | [`avaliacao.md`](../avaliacao.md) |
+
+As respostas foram lidas uma a uma. Quem ajustar o núcleo depois disso já viu o conjunto: o próximo número não
+será independente, e isso precisa ser dito ao lado dele.
 
 ### O que não cobre
 

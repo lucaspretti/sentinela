@@ -12,7 +12,7 @@ comando que já tem acesso a ele. Trocar de modelo é trocar `ModeloPi` por outr
 Não precisa de modelo nem de internet:
 
 ```bash
-uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl --apoio experimentos/resultados/apoio.jsonl
+uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl experimentos/resultados/ataques.jsonl --apoio experimentos/resultados/apoio.jsonl
 ```
 
 ## Refazer tudo

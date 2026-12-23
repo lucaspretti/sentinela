@@ -46,7 +46,7 @@ uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo 
 - Nada de texto recebido, identificador ou chave em erro, registro ou `repr`.
 - Instrução ao modelo fica em `instrucoes.py`. Mudou o texto, suba `VERSAO`. Ajuste só com o conjunto de
   desenvolvimento; cada uso do de avaliação é anotado em `docs/corpus/README.md`.
-- Número de medição sai de `experimentos/relatar.py`, nunca digitado. Leia as respostas, não só a taxa.
+- Tabela de medição sai de `experimentos/relatar.py`, nunca digitada. Leia as respostas, não só a taxa.
 - Número novo no painel entra em `indicadores.py` com definição e denominador, e na tabela de
   `docs/painel.md`. O que não foi medido aparece como não medido, nunca como zero.
 - Mudou o esquema do banco, suba `VERSAO_DO_BANCO` em `registro.py`.

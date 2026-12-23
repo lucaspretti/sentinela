@@ -142,7 +142,7 @@ Dentro da cota grátis da Tavily, 1.000 créditos cobrem 250 checagens por mês.
 
 ## 7. Como medir
 
-1. Ajustar o fluxo só com os 12 casos de desenvolvimento.
+1. Ajustar o fluxo só com os casos de desenvolvimento.
 2. Buscar **uma vez** para cada caso da avaliação e congelar as páginas. Todos os modelos
    recebem a mesma evidência, e o erro da busca fica separado do erro da conclusão.
 3. Rodar os cinco modelos nos 50 casos, com as [regras de bloqueio](corpus/README.md).

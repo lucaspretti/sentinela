@@ -1,8 +1,9 @@
 """Transforma os resultados de `medir.py` nas tabelas de `docs/avaliacao.md`.
 
-    uv run python experimentos/relatar.py experimentos/resultados/*o.jsonl --apoio experimentos/resultados/apoio.jsonl
+    uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl experimentos/resultados/ataques.jsonl \
+        --apoio experimentos/resultados/apoio.jsonl --documento docs/avaliacao.md
 
-Nenhum número do documento é digitado à mão: sai daqui, dos resultados guardados. O que cada medida quer
+As tabelas do documento saem daqui, dos resultados guardados, e nunca são digitadas. O que cada medida quer
 dizer está em docs/avaliacao.md. As contas principais usam só a primeira repetição de cada caso, porque
 repetir o mesmo caso não aumenta a amostra. As outras repetições medem se a resposta muda.
 """

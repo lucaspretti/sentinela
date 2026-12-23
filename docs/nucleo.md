@@ -68,7 +68,7 @@ não existe banco em uso.
   não por uma pessoa: achou nove defeitos reais, todos corrigidos com um teste que falhava antes.
   Não achou acesso à rede interna, envio em dobro nem gasto acima do teto. Uma segunda, só da leitura
   de PDF, achou mais quatro, também corrigidos.
-- O filtro não altera nenhuma das 62 alegações do corpus.
+- O filtro não altera nenhuma das 65 alegações do corpus.
 - Os exemplos do [contrato](contrato-de-resposta.md) saem do código palavra por palavra.
 - **Leitura real, sem simulação, em 23/12/2026:** abriu TSE, INSS, Câmara, Senado e Planalto; recusou
   certificado vencido, certificado de outro site e dois nomes públicos que apontam para o próprio
