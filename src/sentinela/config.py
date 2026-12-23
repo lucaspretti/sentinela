@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from .segredos import Segredo
 
+FUSO = "America/Sao_Paulo"  # os dias de todas as contas são os daqui
 
 @dataclass(frozen=True)
 class Limites:
@@ -39,4 +40,4 @@ class Config:
     limites: Limites = field(default_factory=Limites)
     # As chaves do próprio projeto, para barrar qualquer texto que contenha uma delas.
     segredos: tuple[Segredo, ...] = ()
-    fuso: str = "America/Sao_Paulo"
+    fuso: str = FUSO

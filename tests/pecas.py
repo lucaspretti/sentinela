@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sentinela import operacao
-from sentinela.config import Config, Limites
+from sentinela.config import FUSO, Config, Limites
 from sentinela.nucleo import Nucleo
 from sentinela.parada import ChaveDeParada
 from sentinela.registro import Registro
@@ -29,6 +30,7 @@ TEXTO_DA_LEI = (
     "São facultativos para os analfabetos, os maiores de setenta anos e os maiores de "
     "dezesseis e menores de dezoito anos."
 )
+FUSO_DO_TESTE = ZoneInfo(FUSO)
 VERSAO = "simulado/a@2026-12-01"
 VERSAO_RESERVA = "simulado/b@2026-12-01"
 
@@ -44,6 +46,10 @@ def pagina(url=URL, texto=TEXTO_DA_LEI, titulo="Constituição Federal", publica
     return Pagina(url, titulo, texto, publicada_em, HOJE.date())
 
 
+def sempre(resposta):
+    return [resposta]
+
+
 class ModeloFalso:
     """Devolve as respostas na ordem; a última se repete."""
 
@@ -53,10 +59,11 @@ class ModeloFalso:
         self.recebido: list[str] = []
         self.pedidos = []
         self.chamadas = 0
-        self.ao_concluir = lambda: None
+        self.ao_concluir = self.demora = lambda: None
 
     def _proxima(self, fila):
         self.chamadas += 1
+        self.demora()
         resposta = fila.pop(0) if len(fila) > 1 else fila[0]
         if isinstance(resposta, Exception):
             raise resposta
@@ -79,8 +86,10 @@ class BuscaFalsa:
     def __init__(self, resultados):
         self.resultados = resultados
         self.consultas: list[str] = []
+        self.demora = lambda: None
 
     def buscar(self, consulta, ate):
+        self.demora()
         self.consultas.append(consulta)
         if isinstance(self.resultados, Exception):
             raise self.resultados
@@ -94,8 +103,10 @@ class LeitorFalso:
     def __init__(self, paginas):
         self.paginas = {p.url: p for p in paginas}
         self.abertas: list[str] = []
+        self.demora = lambda: None
 
     def ler(self, url):
+        self.demora()
         self.abertas.append(url)
         return self.paginas[url]
 
@@ -103,12 +114,18 @@ class LeitorFalso:
 class CanalFalso:
     def __init__(self):
         self.enviadas: list[tuple[str, str]] = []
+        self.ids: list[str] = []
+        self.da_ids = True
         self.erro: Exception | None = None
 
     def enviar(self, destinatario, texto):
         if self.erro:
             raise self.erro
         self.enviadas.append((destinatario, texto))
+        if not self.da_ids:
+            return None
+        self.ids.append(f"wamid.saida{len(self.enviadas)}de{destinatario}")
+        return self.ids[-1]
 
     @property
     def textos(self):
@@ -117,6 +134,8 @@ class CanalFalso:
 
 class Mundo:
     """Um núcleo completo, com banco e chave de parada de verdade."""
+
+    fuso = FUSO_DO_TESTE
 
     def __init__(self, pasta: Path):
         self.pasta = pasta
@@ -148,7 +167,9 @@ class Mundo:
         )
 
     def usar_paginas(self, *paginas):
+        demora = self.leitor.demora
         self.leitor = LeitorFalso(paginas)
+        self.leitor.demora = demora
         self.busca.resultados = [p.url for p in paginas]
 
     @property

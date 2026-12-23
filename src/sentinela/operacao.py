@@ -1,9 +1,12 @@
-"""Comando de operação: ver, parar e religar.
+"""Comandos de operação: a chave de parada, o painel e a trilha de um caso.
 
     sentinela ver --arquivo parada.json
     sentinela parar --arquivo parada.json --causa "motivo" [--tudo]
     sentinela suspender --arquivo parada.json --fonte exemplo.com
     sentinela religar --arquivo parada.json
+
+    sentinela painel --banco sentinela.db --saida painel.html --parada parada.json
+    sentinela seguir <começo do id> --banco sentinela.db
 
 Religar pergunta quem é, a causa e o teste novo, e só funciona com uma pessoa no terminal.
 """
@@ -11,10 +14,14 @@ Religar pergunta quem é, a causa e o teste novo, e só funciona com uma pessoa 
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from . import indicadores, painel, trilha
+from .config import FUSO
 from .enderecos import EnderecoRecusado
 from .parada import ChaveDeParada, Nivel, gravar_arquivo, ler_arquivo, so_eu, tirado
 
@@ -46,8 +53,21 @@ def religar(caminho: Path, *, responsavel: str, causa: str, teste: str, agora: d
         tirado(caminho).unlink(missing_ok=True)
 
 
+def _painel(op: argparse.Namespace) -> str:
+    if not 1 <= op.dias <= 90:
+        raise ValueError("o período vai de 1 a 90 dias")
+    agora = datetime.now(ZoneInfo(FUSO))
+    ate = op.ate or agora.date()
+    numeros = indicadores.calcular(
+        op.banco, de=ate - timedelta(days=op.dias - 1), ate=ate, agora=agora, testes=op.testes
+    )
+    estado = ChaveDeParada(op.parada).estado() if op.parada else None
+    op.saida.write_text(painel.montar(numeros, parada=estado, agora=agora), "utf-8")
+    return f"Painel em {op.saida}"
+
+
 def principal(argumentos: list[str] | None = None) -> int:
-    leitor = argparse.ArgumentParser(prog="sentinela", description="Operação da chave de parada.")
+    leitor = argparse.ArgumentParser(prog="sentinela", description="Operação do Sentinela.")
     comandos = leitor.add_subparsers(dest="comando", required=True)
     for nome in ("ver", "parar", "suspender", "religar"):
         comando = comandos.add_parser(nome)
@@ -57,7 +77,24 @@ def principal(argumentos: list[str] | None = None) -> int:
             comando.add_argument("--tudo", action="store_true", help="nível 4: nem o texto de pausa sai")
         if nome == "suspender":
             comando.add_argument("--fonte", required=True)
+    comando = comandos.add_parser("painel", help="gera a página com os números do período")
+    comando.add_argument("--banco", type=Path, required=True)
+    comando.add_argument("--saida", type=Path, required=True)
+    comando.add_argument("--parada", type=Path, help="arquivo da chave de parada, para mostrar o estado")
+    comando.add_argument("--dias", type=int, default=30, help="de 1 a 90")
+    comando.add_argument("--ate", type=date.fromisoformat, help="último dia, AAAA-MM-DD; sem isto, hoje")
+    comando.add_argument("--testes", action="store_true", help="mostra o canal de teste em vez do uso real")
+    comando = comandos.add_parser("seguir", help="mostra um caso de ponta a ponta, sem dizer de quem")
+    comando.add_argument("id", help="começo do id da checagem, da execução ou do pedido")
+    comando.add_argument("--banco", type=Path, required=True)
     op = leitor.parse_args(argumentos)
+    if op.comando in ("painel", "seguir"):
+        try:
+            print(_painel(op) if op.comando == "painel" else trilha.seguir(op.banco, op.id))
+        except (OSError, ValueError, sqlite3.Error) as erro:
+            print(f"NÃO DEU: {erro}", file=sys.stderr)
+            return 1
+        return 0
     pedido = Nivel.LIGADO
     if op.comando == "parar":
         pedido = Nivel.TUDO if op.tudo else Nivel.RESPOSTAS

@@ -65,6 +65,9 @@ SEM_FONTE = "Não encontrei fonte que eu conseguisse abrir. Isso não quer dizer
 FALHA_NO_ITEM = "Não consegui checar esta parte por um problema técnico."
 EM_REVISAO = "Esta checagem está em revisão, depois de um erro apontado."
 
+# Como cada razão fica no registro, que não guarda texto.
+CODIGOS = {SEM_FONTE: "sem_fonte", FALHA_NO_ITEM: "falha", EM_REVISAO: "em_revisao"}
+
 Item = Checada | NaoChecada
 
 

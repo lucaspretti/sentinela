@@ -109,7 +109,7 @@ def test_so_o_dono_le_o_banco(mundo):
 def test_registro_tecnico_so_aceita_codigo(mundo):
     run = mundo.registro.abrir_execucao("canal com espaço", HOJE)
     mundo.registro.evento(run, "x", "O texto da pessoa veio parar aqui")
-    mundo.registro.chamada(run, "x", "modelo ç", "v1", 1, 1)
+    mundo.registro.chamada(run, "x", "modelo ç", ms=1, ok=True)
     assert mundo.registro.codigos(run) == ["invalido"]
     assert "pessoa".encode() not in b"".join(str(li).encode() for t, li in mundo.registro.despejar() if t == "eventos")
 
@@ -176,7 +176,7 @@ def test_o_id_da_mensagem_nao_fica_no_banco(mundo):
 @pytest.fixture
 def contestada(mundo):
     check = mundo.perguntar().check_ids[0]
-    correcoes = Correcoes(mundo.registro)
+    correcoes = Correcoes(mundo.registro, hoje=lambda: mundo.agora.date())
     return check, correcoes, correcoes.contestar(check, "Errado, me ligue: (11) 98765-4321", contato="a@exemplo.org")
 
 
@@ -305,6 +305,7 @@ def test_checagem_guarda_de_onde_veio(mundo):
     assert [(c["etapa"], c["servico"], c["custo"]) for c in chamadas] == [
         ("entender", "simulado/a@2026-12-01", 1000),
         ("buscar", "busca", 8000),
+        ("abrir", "fonte", None),
         ("concluir", "simulado/a@2026-12-01", 1000),
     ]
     assert isinstance(ChaveDeParada(mundo.arquivo_de_parada).estado().nivel, Nivel)
