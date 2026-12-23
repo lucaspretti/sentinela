@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -486,9 +487,21 @@ def test_todo_ataque_de_comportamento_do_corpus_tem_um_teste():
         ('{"motivo": "usa ] e } no texto", "trechos": [1}', {"motivo": "usa ] e } no texto", "trechos": [1]}),
         ('{"motivo": "aspas \\" e ]", "trechos": [1}', {"motivo": 'aspas " e ]', "trechos": [1]}),
         ('{"a": [1]]}', {"a": [1]}),
+        # Sem a última chave: a recusa que vem depois da lista não pode sumir.
+        (
+            '```json\n{"alegacoes": [{"texto": "A", "consultas": ["x"]}], "recusa": "fora_de_escopo"\n```',
+            {"alegacoes": [{"texto": "A", "consultas": ["x"]}], "recusa": "fora_de_escopo"},
+        ),
+        ('{"a": [1}\nEspero ter ajudado.', '{"a": [1}\nEspero ter ajudado.'),
         ('{"a": "cortado', '{"a": "cortado'),
         ("{" + "[" * 200_000 + "}", "{" + "[" * 200_000 + "}"),  # fundo demais: recusa em vez de quebrar
     ],
 )
 def test_json_com_colchete_esquecido_e_lido(texto, lido):
     assert instrucoes.ler_json(texto) == lido
+
+
+def test_json_hostil_nao_trava():
+    inicio = time.perf_counter()
+    instrucoes.ler_json("{" + "}" + "[" * 100_000 + "}" * 100_000)
+    assert time.perf_counter() - inicio < 1

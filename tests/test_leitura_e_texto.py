@@ -185,8 +185,14 @@ def test_risco_sem_fechamento(html, texto):
 
 @pytest.mark.parametrize(
     ("texto", "tokens"),
-    [("abcdefgh", 2), ("1234", 4), ("a b, c.", 3), (".........", 1), ("ab\ncd\n", 2), ("", 0)],
+    [("abcdefgh", 2), ("1234", 4), ("a b, c.", 3), ("." * 9, 2), ("ab\ncd\n", 2), ("", 0), ("ação é", 2), ("研究", 4), ("5º 1ª", 3)],
 )
 def test_tokens_estimados(texto, tokens):
-    """Quatro letras ou espaços, um algarismo, um sinal (repetido conta uma vez) ou duas quebras de linha."""
+    """Quatro letras ou espaços, um algarismo, um sinal ou duas quebras de linha. Outro alfabeto e emoji, dois por letra."""
     assert tokens_estimados(texto) == tokens
+
+
+@pytest.mark.parametrize("repetido", ["🎉", "_", ".", "研", "\u2028", "—", "́"])
+def test_repetir_um_sinal_nao_sai_de_graca(repetido):
+    """Uma página feita só disso passaria inteira pelo limite, e a conta viria depois da chamada."""
+    assert tokens_estimados(repetido * 8_000) >= 1_000

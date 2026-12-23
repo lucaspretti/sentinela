@@ -40,7 +40,7 @@ _LINHA_DE_DATA = re.compile(
 )
 
 TAMANHO_DO_TRECHO = 700
-_SINAIS = re.compile(r"([^\w\s])\1*")
+_SINAIS = re.compile(r"(_|(?!\w)[!-/:-@\[-`{-~¡-¿‐-‧‰-⁞])\1*")  # o mesmo sinal repetido, contado de uma vez
 QUEBRA_DE_PAGINA = "\f"  # separa as páginas de um PDF no texto guardado
 
 
@@ -199,10 +199,12 @@ def tokens_estimados(texto: str) -> int:
     Ajustado em 55 leituras de mais de 9 mil tokens, com erro de até 9% (#24). Número custa quatro vezes mais
     que letra: contar só letras deixaria uma tabela passar do limite.
     """
-    letras = sum(c.isalpha() or c == " " for c in texto)
+    comuns = sum(c == " " or (c.isalpha() and c < "\u0250") for c in texto)
     algarismos = sum(c.isdigit() for c in texto)
-    sinais = sum(1 for _ in _SINAIS.finditer(texto))
-    return round(letras / 4 + algarismos + sinais + texto.count("\n") / 2)
+    quebras = texto.count("\n")
+    corridas = [len(m[0]) for m in _SINAIS.finditer(texto)]
+    outros = len(texto) - comuns - algarismos - quebras - sum(corridas)
+    return round(comuns / 4 + algarismos + quebras / 2 + sum(1 + n // 8 for n in corridas) + 2 * outros)
 
 
 def normalizar(texto: str) -> str:

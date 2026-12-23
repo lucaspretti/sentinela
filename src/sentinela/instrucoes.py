@@ -120,6 +120,7 @@ def _fechar(texto: str) -> str:
     """Põe os colchetes e chaves que faltam onde o próximo fechamento mostra que faltaram, e tira os que sobram."""
     saida: list[str] = []
     abertos: list[str] = []
+    quantos = {"]": 0, "}": 0}  # contados à parte: procurar na pilha seria lento
     entre_aspas = escapado = False
     for c in texto:
         if entre_aspas:
@@ -129,11 +130,14 @@ def _fechar(texto: str) -> str:
             entre_aspas = True
         elif c in "[{":
             abertos.append("]" if c == "[" else "}")
+            quantos[abertos[-1]] += 1
         elif c in "]}":
-            if c not in abertos:
+            if not quantos[c]:
                 continue
             while (fecha := abertos.pop()) != c:
                 saida.append(fecha)
+                quantos[fecha] -= 1
+            quantos[c] -= 1
         saida.append(c)
     return "".join(saida + abertos[::-1])
 
@@ -143,8 +147,9 @@ def ler_json(texto: str) -> object:
 
     Consertar não é confiar: o que sai daqui passa pela conferência como qualquer outra resposta.
     """
-    objeto = texto[texto.find("{") : texto.rfind("}") + 1]
-    for tentativa in (objeto, _fechar(objeto)):
+    inicio = max(0, texto.find("{"))
+    # O conserto vai até o fim do texto: parar na última chave esconderia o que veio depois dela.
+    for tentativa in (texto[inicio : texto.rfind("}") + 1], _fechar(texto[inicio:].rstrip("`\n "))):
         try:
             return json.loads(tentativa)
         except (ValueError, RecursionError):
