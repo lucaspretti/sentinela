@@ -93,7 +93,7 @@ class Correcoes:
             alegacao=versao.alegacao,
             conclusao=versao.conclusao,
             motivo=versao.motivo,
-            fontes=tuple(dict.fromkeys(t.url for t in trechos)),
+            fontes=tuple(dict.fromkeys(t.endereco for t in trechos)),
             trechos=tuple(t.texto for t in trechos),
             apontamento=linha["apontamento"],
             evidencias=tuple(li["url"] for li in evidencias),

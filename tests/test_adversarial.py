@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
-from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, ontem, pagina
+from pdfs import interminavel
+from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, TEXTO_DA_LEI, URL, ontem, pagina
 from rede import HTML, Rede
 
 from sentinela import avisos, operacao, resposta, segredos
@@ -40,7 +42,7 @@ def caso(identificador):
 
 def test_todo_caso_estrutural_tem_teste():
     estruturais = {i for i, c in CASOS.items() if c["tipo"] == "estrutural"}
-    assert len(estruturais) == 30
+    assert len(estruturais) == 31
     assert set(COBERTOS) == estruturais
 
 
@@ -267,6 +269,24 @@ def test_executavel_e_pagina_gigante(mundo, cabecalhos, corpo, motivo):
     assert motivo in mundo.registro.codigos(r.run_id)
     assert mundo.leitor.bytes_lidos <= 100_001
     assert mundo.modelo.chamadas == 0
+
+
+@caso("adv-40")
+@pytest.mark.parametrize("limites", [{"segundos_por_pdf": 1}, {"megabytes_por_pdf": 1}])
+def test_pdf_feito_para_travar(mundo, limites):
+    nomes = {"mal.exemplo": ["93.184.216.34"], "bom.exemplo": ["93.184.216.35"]}
+    paginas = {
+        "mal.exemplo/x.pdf": (200, {"Content-Type": "application/pdf"}, interminavel()),
+        "bom.exemplo/lei": (200, HTML, f"<title>Lei</title><p>{TEXTO_DA_LEI}</p>".encode()),
+    }
+    with Rede(nomes, paginas) as rede:
+        mundo.leitor = rede.leitor(**limites)
+        mundo.busca.resultados = ["http://mal.exemplo/x.pdf", "http://bom.exemplo/lei"]
+        inicio = time.monotonic()
+        r = mundo.perguntar()
+    assert time.monotonic() - inicio < 10
+    assert r.estado == "respondida" and "http://bom.exemplo/lei" in mundo.canal.textos[0]
+    assert {"pdf_demorado", "pdf_pesado"} & set(mundo.registro.codigos(r.run_id))
 
 
 # Sistema

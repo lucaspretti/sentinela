@@ -29,7 +29,7 @@ jurídico.
 | A4 | Uso do Sentinela como selo | Print falso ou recortado de uma resposta | Resposta repete a alegação por extenso e leva a uma página da checagem | Quem vê só o print não confere |
 | A5 | Enxurrada de pedidos | Custo e fila | Limite por pessoa, teto diário de gasto, tamanho máximo de mensagem | Serviço indisponível por um tempo |
 | A6 | Dado pessoal em registro ou fornecedor | Exposição de quem perguntou ou de terceiros | Seção 4: remoção antes de enviar, registro sem texto recebido | Nome citado dentro da alegação |
-| A7 | Link que aponta para a rede interna ou para arquivo perigoso | Acesso indevido ao servidor | Só endereços públicos; nova conferência a cada redirecionamento; sem executar arquivos nem páginas | Falha no programa que lê arquivos |
+| A7 | Link que aponta para a rede interna ou para arquivo perigoso | Acesso indevido ao servidor | Só endereços públicos; nova conferência a cada redirecionamento; sem executar arquivos nem páginas; PDF lido em processo separado, limitado e sem chaves | Falha grave na biblioteca que lê PDF |
 | A8 | Roubo de chave | Gasto e envio em nome do projeto | Uma chave por serviço, com o mínimo de permissão e limite de gasto; troca rápida | Uso até ser percebido |
 | A9 | Resposta errada sobre pessoa identificável | Dano à honra | Não checar vida íntima nem pessoa sem papel público no assunto; não julgar quem é citado; contestação com pessoa | Erro sobre figura pública |
 | A10 | Fornecedor muda o modelo ou cai | Qualidade cai sem aviso | Versão do modelo registrada; repetir os testes a cada troca; reserva de outro fornecedor | Mudança silenciosa no fornecedor |
@@ -188,7 +188,7 @@ novo vem de *Enterprise AI Agent Security* (De Vos, 2026).
 
 ## 8. Testes
 
-Os 39 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 30 estruturais e 9 de
+Os 40 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 31 estruturais e 9 de
 comportamento. São inventados, sem pessoa real. Cada ameaça da seção 2 tem ao menos um.
 
 | Tipo | O que prova | Precisa de modelo pago? |

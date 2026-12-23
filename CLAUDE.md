@@ -29,8 +29,9 @@ uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo 
 
 ## Código
 
-- `src/sentinela/` é o núcleo e `tests/`, os testes. Só biblioteca padrão do Python (3.13 ou
-  mais novo); `pytest` entra apenas nos testes. Dependência nova precisa de motivo na issue.
+- `src/sentinela/` é o núcleo e `tests/`, os testes. Python 3.13 ou mais novo. A única
+  dependência é a `pypdf`, que só roda no processo isolado de `pdf_isolado.py`; `pytest` entra
+  apenas nos testes. Dependência nova precisa de motivo na issue.
 - Rode `uv run pytest` antes de abrir o PR. O GitHub roda os mesmos testes em cada PR.
 - Os testes não saem para a internet e não gastam nada. Mantenha assim: serviço de fora entra
   por uma porta de `tipos.py` e é simulado.

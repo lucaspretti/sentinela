@@ -103,14 +103,17 @@ def _checagem(linhas, check_id: str, usada: int) -> list[str]:
             saida.append(f"    nota: {v['nota']}")
         for numero in json.loads(v["trechos"]):
             for t in linhas(
-                "SELECT url, titulo, publicada_em, consultada_em, oficial, substr(paginas.texto, inicio + 1, min(fim - inicio, 200)) AS trecho"
+                "SELECT url, titulo, publicada_em, consultada_em, oficial,"
+                " CASE WHEN instr(paginas.texto, char(12)) THEN 1 + inicio"
+                " - length(replace(substr(paginas.texto, 1, inicio), char(12), '')) END AS pagina, substr(paginas.texto, inicio + 1, min(fim - inicio, 200)) AS trecho"
                 " FROM trechos JOIN paginas USING (pagina_id) WHERE trechos.run_id = ? AND numero = ?",
                 v["run_id"],
                 numero,
             ):
                 oficial = ", site oficial" if t["oficial"] else ""
                 publicada = f"publicada em {t['publicada_em']}, " if t["publicada_em"] else ""
-                saida.append(f"    [{numero}] {t['titulo']}{oficial}, {publicada}consultada em {t['consultada_em']}")
+                pagina = f", página {t['pagina']}" if t["pagina"] else ""
+                saida.append(f"    [{numero}] {t['titulo']}{pagina}{oficial}, {publicada}consultada em {t['consultada_em']}")
                 saida.append(f"        {t['url']}")
                 saida.append(f'        "{" ".join(t["trecho"].split())}"')
     for c in linhas("SELECT vezes, estado, aberta_em, encerrada_em FROM contestacoes WHERE check_id = ? ORDER BY aberta_em", check_id):

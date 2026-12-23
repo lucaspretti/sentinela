@@ -289,7 +289,7 @@ class Nucleo:
                 if self._suspensa(pagina.url):  # chegou lá por um redirecionamento
                     self._registro.evento(ex.run_id, "abrir", "fonte_suspensa")
                     continue
-                if any(d and d > ex.referencia for d in (pagina.publicada_em, achado.data_estimada)):
+                if any(d and d > ex.referencia for d in (pagina.publicada_em, pagina.criado_em, achado.data_estimada)):
                     self._registro.evento(ex.run_id, "abrir", "fonte_posterior")
                     continue
                 if len(pagina.url) > resposta.MAX_URL or not pagina.texto.strip():
@@ -328,6 +328,8 @@ class Nucleo:
             self._registro.evento(ex.run_id, etapa, recusada.motivo)
         except Exception:
             self._registro.evento(ex.run_id, etapa, "leitura_falhou")
+        if pagina and pagina.paginas_perdidas:
+            self._registro.evento(ex.run_id, etapa, "paginas_perdidas", pagina.paginas_perdidas)
         self._registro.chamada(ex.run_id, "abrir", etapa, ms=self._ms_desde(inicio), ok=pagina is not None)
         return pagina
 

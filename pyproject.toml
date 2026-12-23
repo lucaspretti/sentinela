@@ -3,7 +3,9 @@ name = "sentinela"
 version = "0.1.0"
 description = "Núcleo de checagem de alegações baseada em fontes"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "pypdf>=7.4.2,<8",
+]
 
 [project.scripts]
 sentinela = "sentinela.operacao:principal"

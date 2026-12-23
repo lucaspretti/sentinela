@@ -35,6 +35,7 @@ _LINHA_DE_DATA = re.compile(
 )
 
 TAMANHO_DO_TRECHO = 700
+QUEBRA_DE_PAGINA = "\f"  # separa as páginas de um PDF no texto guardado
 
 
 class _Leitor(HTMLParser):
@@ -156,12 +157,15 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
 
 
 def cortar(texto: str, tamanho: int = TAMANHO_DO_TRECHO) -> list[tuple[int, int]]:
-    """Início e fim de cada trecho. Corta entre linhas ou frases sempre que dá."""
+    """Início e fim de cada trecho. Corta entre linhas ou frases sempre que dá, e sempre entre páginas."""
     cortes: list[tuple[int, int]] = []
     inicio = 0
     while inicio < len(texto):
         fim = min(inicio + tamanho, len(texto))
-        if fim < len(texto):
+        virada = texto.find(QUEBRA_DE_PAGINA, inicio, fim)
+        if virada >= 0:
+            fim = virada + 1
+        elif fim < len(texto):
             pedaco = texto[inicio:fim]
             quebra = max(pedaco.rfind("\n"), max((m.end() - 1 for m in re.finditer(r"[.!?;] ", pedaco)), default=-1))
             if quebra < tamanho // 3:

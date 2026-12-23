@@ -31,6 +31,11 @@ class Limites:
     bytes_por_pagina: int = 2_000_000
     segundos_por_pagina: int = 15
     redirecionamentos: int = 5
+    bytes_por_pdf: int = 20_000_000
+    segundos_por_pdf: int = 30
+    megabytes_por_pdf: int = 512  # memória do processo que lê, não tamanho do arquivo
+    paginas_por_pdf: int = 1_000
+    letras_por_pdf: int = 3_000_000
 
 
 @dataclass(frozen=True)

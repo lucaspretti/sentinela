@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.1, 23/12/2026. Issue #21. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.2, 23/12/2026. Issue #21. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago. **O que não existe:** a ligação com um modelo, com uma busca e com o WhatsApp.
@@ -14,7 +14,8 @@ uv run pytest
 ```
 
 Não precisa de internet, chave nem conta. Os testes impedem qualquer conexão para fora do
-próprio computador. O único programa usado além do Python é o `pytest`, e só nos testes.
+próprio computador. Além do Python, o núcleo usa a [`pypdf`](https://pypi.org/project/pypdf/) para ler
+PDF, e os testes usam o `pytest`.
 
 ## O caminho de uma mensagem
 
@@ -24,6 +25,7 @@ próprio computador. O único programa usado além do Python é o `pytest`, e s�
 | Entrada | `nucleo.py` | Uma resposta por mensagem, limite por pessoa, tamanho e idade máximos |
 | Filtro | `filtro.py` | Telefone, e-mail, documento, endereço, conta e chave saem antes do modelo |
 | Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado |
+| Leitura de PDF | `pdf.py`, `pdf_isolado.py` | Em processo separado, com tempo, memória e páginas contados, sem as chaves do projeto |
 | Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados |
 | Conferência | `conferencia.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação |
 | Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
@@ -56,19 +58,25 @@ não existe banco em uso.
 
 ## O que foi provado
 
-- Os 30 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
+- Os 31 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
   cada. Um teste extra falha se algum caso ficar de fora.
 - **Controle negativo, em 23/12/2026:** 61 defesas foram desligadas numa cópia do código, uma por vez,
-  e a suíte acusou todas. Cada um dos 30 casos tem ao menos uma defesa cuja falta o próprio teste
-  percebe.
+  e a suíte acusou todas. Cada um dos 30 casos de então tem ao menos uma defesa cuja falta o próprio
+  teste percebe. Na leitura de PDF, mais 22, todas acusadas.
 - **Revisão independente, em 23/12/2026,** feita por outro agente de IA que não escreveu o código, e
   não por uma pessoa: achou nove defeitos reais, todos corrigidos com um teste que falhava antes.
-  Não achou acesso à rede interna, envio em dobro nem gasto acima do teto.
+  Não achou acesso à rede interna, envio em dobro nem gasto acima do teto. Uma segunda, só da leitura
+  de PDF, achou mais quatro, também corrigidos.
 - O filtro não altera nenhuma das 62 alegações do corpus.
 - Os exemplos do [contrato](contrato-de-resposta.md) saem do código palavra por palavra.
 - **Leitura real, sem simulação, em 23/12/2026:** abriu TSE, INSS, Câmara, Senado e Planalto; recusou
   certificado vencido, certificado de outro site e dois nomes públicos que apontam para o próprio
   computador.
+
+- **PDF, em 23/12/2026:** os cinco documentos em PDF do corpus (Tesouro, Banco Central, Receita,
+  Agricultura e Fórum de Segurança) foram lidos pela internet, sem perder nenhuma página, e o trecho com
+  o fato registrado ficou entre os sete primeiros só com a frase da pessoa e entre os cinco primeiros com
+  uma consulta. Dez PDFs montados para travar pararam sozinhos, o pior em 10 segundos.
 
 ## O que não foi provado
 
@@ -84,7 +92,16 @@ não existe banco em uso.
   decisões dele, por cópia arquivada ou pelo texto que o serviço de busca devolver.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
   frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
-- PDF não é lido. Muitos documentos oficiais só existem assim.
+- **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
+- **Tabela de PDF vira linhas soltas,** sem o nome das colunas. Um modelo pode ler o número da coluna
+  errada, e a conferência não percebe, porque o trecho existe. Medir na #24.
+- Texto invisível dentro de um PDF é lido junto. Não dá para tirar: documento escaneado com texto
+  reconhecido usa o mesmo recurso.
+- PDF com cifra AES é recusado, mesmo sem senha, porque abrir pediria uma segunda biblioteca. O registro
+  conta esses casos como `pdf_cifra_moderna`. Se forem comuns nas fontes oficiais, a decisão é do
+  operador.
+- Um PDF não diz quando foi publicado. A data em que o arquivo foi criado só serve para barrar o que é
+  posterior à data de referência, e não aparece na resposta.
 - Página sem data conhecida é aceita. Só é barrada a que diz, ou que a busca estima, ser posterior.
 - A escolha de trechos compara palavras. Na Constituição, com 1.365 trechos, o artigo certo ficou em
   1º lugar com uma consulta bem escrita e em 109º só com a frase da pessoa. Depende do modelo
@@ -109,6 +126,9 @@ não existe banco em uso.
 | Guardar o id da mensagem na transação que a aceita | Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Exactly-Once Message Processing Revisited" | O livro repete com segurança porque o efeito está no banco. Envio não se desfaz, então aqui não se repete |
 | Guardar só um resumo do id | O [exemplo da própria Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/text) traz o telefone dentro do id, em base64 | Conferido decodificando o exemplo |
 | Apagar o dado pessoal antes do modelo | [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), seção 4 | Siyan et al., [PAPILLON](https://arxiv.org/abs/2410.17127), 2024: apagar detalhes pode piorar a resposta do modelo. Medir na #24 |
+| PDF lido em processo separado e limitado | Adkins et al., *Building Secure and Reliable Systems*, 2020, cap. 11: separar a parte que trata dado não confiável, inclusive quando usa biblioteca de fora. *The Site Reliability Workbook*: limite de recursos transforma consumo excessivo numa falha contida | Abrir um processo custa cerca de 0,3 s por documento |
+| `pypdf`, e não o leitor do Chrome (`pypdfium2`) | Mesmo texto útil nos cinco documentos do corpus. Escrita só em Python, falha travando, sem dar controle do processo. [Comparação na #21](https://github.com/lucaspretti/sentinela/issues/21#issuecomment-8001890263) | É cerca de seis vezes mais lenta no documento de 424 páginas, e tem [120 avisos de segurança](https://osv.dev/list?q=pypdf&ecosystem=PyPI), quase todos de travamento. O GitHub avisa quando sai correção |
+| Dizer a página na resposta | Shankar e Husain, *Evals for AI Engineers*, 2026: a extração costuma ser a maior fonte de erro em PDF, com tabelas quebradas e ordem trocada. Com a página, a pessoa confere no original | Alguns aplicativos ignoram o `#page=` do link |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 
 **Duas falhas achadas no caminho.** A primeira versão do filtro travava com uma mensagem feita de

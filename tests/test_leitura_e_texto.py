@@ -50,7 +50,7 @@ def test_o_nome_e_resolvido_uma_vez_por_endereco():
         ((404, HTML, b"nada"), "pagina_indisponivel"),
         ((302, {}, b""), "redirecionamento_vazio"),
         ((302, {"Location": "/"}, b""), "redirecionamentos_demais"),
-        ((200, {"Content-Type": "application/pdf"}, b"%PDF"), "tipo_nao_aceito"),
+        ((200, {"Content-Type": "application/zip"}, b"PK"), "tipo_nao_aceito"),
         ((200, HTML, b"%PDF-1.7"), "conteudo_binario"),
         ((200, HTML, b"<p>oi\x00oi"), "conteudo_binario"),
         ((200, {**HTML, "Content-Length": "100"}, b"<p>cortada"), "conexao_falhou"),
@@ -65,6 +65,12 @@ def test_servidor_que_goteja_nao_segura_o_leitor():
     pagina = {"publico.exemplo/": (200, HTML, b"<p>" + b"a" * 500)}
     assert motivo(paginas=pagina, demora=0.05, segundos_por_pagina=1) == "tempo_esgotado"
     assert time.monotonic() - inicio < 3
+
+
+@pytest.mark.parametrize("tipo", [HTML, {"Content-Type": "application/pdf"}])
+def test_download_lento_com_tamanho_anunciado_diz_que_foi_o_tempo(tipo):
+    pagina = {"publico.exemplo/": (200, {**tipo, "Content-Length": "500"}, b"a" * 500)}
+    assert motivo(paginas=pagina, demora=0.4, segundos_por_pagina=1) == "tempo_esgotado"
 
 
 def test_texto_escondido_nao_entra():

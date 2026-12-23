@@ -73,6 +73,7 @@ def test_pior_caso_cabe_no_whatsapp():
         "https://x.br/" + "u" * (resposta.MAX_URL - 13),
         numero=99,
     )
+    grande.fontes[0] = replace(grande.fontes[0], pagina=1000)
     assert len(curta([grande] * 3, sobraram=True)) <= resposta.MAX_RESPOSTA
 
 

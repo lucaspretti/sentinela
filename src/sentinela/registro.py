@@ -30,7 +30,7 @@ from pathlib import Path
 from .enderecos import orgao_oficial
 from .filtro import filtrar
 from .segredos import Segredo
-from .texto import cortar, normalizar
+from .texto import QUEBRA_DE_PAGINA, cortar, normalizar
 from .tipos import Conclusao, Pagina, Trecho
 
 DIAS_DE_MENSAGEM_VISTA = 8  # a Meta repete um aviso por até 7 dias
@@ -362,6 +362,7 @@ class Registro:
             if id_ not in paginas:
                 paginas[id_] = self.banco.execute("SELECT * FROM paginas WHERE pagina_id = ?", (id_,)).fetchone()
             pagina = paginas[id_]
+            em_pdf = QUEBRA_DE_PAGINA in pagina["texto"]
             achados.append(
                 Trecho(
                     numero=numero,
@@ -371,6 +372,7 @@ class Registro:
                     publicada_em=date.fromisoformat(pagina["publicada_em"]) if pagina["publicada_em"] else None,
                     consultada_em=date.fromisoformat(pagina["consultada_em"]),
                     oficial=bool(pagina["oficial"]),
+                    pagina=pagina["texto"].count(QUEBRA_DE_PAGINA, 0, corte["inicio"]) + 1 if em_pdf else None,
                 )
             )
         return achados
