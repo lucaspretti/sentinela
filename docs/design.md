@@ -315,8 +315,10 @@ são horizontes de revisão, não promessas de entrega ou resultados.
 - Primeiro recorte aprovado: texto e links sobre alegações brasileiras com fontes
   documentais. Contrato de resposta em #17 (rascunho em
   [`contrato-de-resposta.md`](contrato-de-resposta.md)); corpus, fontes e evidência em #18.
-- Arquitetura, orçamento e comparação de modelos em #19. Microsoft Decision-1 é
-  candidato; disponibilidade, custo e cobertura por benefícios precisam de verificação.
+- Arquitetura, orçamento e comparação de modelos em #19, com proposta em
+  [`arquitetura.md`](arquitetura.md), ainda sem aprovação. Microsoft Decision-1.1 teve
+  disponibilidade e preço verificados em 23/12/2026; a proposta o deixa fora da primeira
+  versão. Cobertura por benefícios segue sem confirmação.
 - Segurança, privacidade, correções e suspensão em #20. Núcleo em #21 e instrumentação
   em #22, desenvolvidos juntos. Avaliação offline e critérios de avanço em #24.
 - WhatsApp oficial em teste em #23; piloto consentido de impacto em #25. Não
