@@ -209,8 +209,10 @@ class Nucleo:
         if anterior and anterior.situacao == "em_revisao":
             return resposta.NaoChecada(alegacao.texto, resposta.EM_REVISAO)
         if anterior:
-            self._registro.evento(ex.run_id, "alegacao", "versao_corrigida")
-            return resposta.Checada(anterior, self._fontes(anterior.run_id, anterior.trechos))
+            fontes = self._fontes(anterior.run_id, anterior.trechos)
+            if not any(self._suspensa(f.url) for f in fontes):
+                self._registro.evento(ex.run_id, "alegacao", "versao_corrigida")
+                return resposta.Checada(anterior, fontes)
 
         medidor = _Medidor()
         numeros: list[int] = []
@@ -242,7 +244,6 @@ class Nucleo:
 
     def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str]) -> list[int]:
         numeros: list[int] = []
-        suspensas = self._parada.estado().fontes_suspensas
         for consulta in consultas:
             if medidor.buscas >= self._limites.buscas_por_alegacao:
                 break
@@ -254,16 +255,19 @@ class Nucleo:
                     continue
                 medidor.vistas.add(achado.url)
                 try:
-                    host = host_de(achado.url)
+                    suspensa = self._suspensa(achado.url)
                 except EnderecoRecusado as recusado:
                     self._registro.evento(ex.run_id, "buscar", recusado.motivo)
                     continue
-                if any(host == s or host.endswith(f".{s}") for s in suspensas):
+                if suspensa:
                     self._registro.evento(ex.run_id, "buscar", "fonte_suspensa")
                     continue
                 medidor.paginas += 1
                 pagina = self._abrir(ex, "fonte", achado.url)
                 if not pagina:
+                    continue
+                if self._suspensa(pagina.url):  # chegou lá por um redirecionamento
+                    self._registro.evento(ex.run_id, "abrir", "fonte_suspensa")
                     continue
                 if any(d and d > ex.referencia for d in (pagina.publicada_em, achado.data_estimada)):
                     self._registro.evento(ex.run_id, "abrir", "fonte_posterior")
@@ -274,6 +278,10 @@ class Nucleo:
                 limpa = replace(pagina, titulo=_titulo_seguro(pagina))
                 numeros += self._registro.guardar_pagina(ex.run_id, limpa)
         return numeros
+
+    def _suspensa(self, url: str) -> bool:
+        host = host_de(url)
+        return any(host == s or host.endswith(f".{s}") for s in self._parada.estado().fontes_suspensas)
 
     def _pesquisar(self, ex: _Execucao, consulta: str):
         reservado = self._antes_de_pagar(ex, self._busca.custo_maximo, consulta)
@@ -366,10 +374,13 @@ class Nucleo:
             self._parar(ex, Nivel.RESPOSTAS, "teto_diario")
         return hoje
 
-    def _seguir(self, ex: _Execucao) -> None:
+    def _ligado(self) -> None:
         estado = self._parada.estado()
         if estado.nivel >= Nivel.RESPOSTAS:
             raise _Parou(estado.causa)
+
+    def _seguir(self, ex: _Execucao) -> None:
+        self._ligado()
         if self._agora() - ex.inicio > timedelta(seconds=self._limites.segundos_por_mensagem):
             raise FalhaTecnica("tempo_esgotado")
 
@@ -384,8 +395,8 @@ class Nucleo:
         texto = resposta.curta(itens, sobraram=sobraram)
         defeito = self._defeito(texto, itens)
         if defeito:
-            self._parar(ex, Nivel.RESPOSTAS, defeito)
-        self._seguir(ex)  # última leitura da chave de parada, colada no envio
+            self._parar(ex, Nivel.TUDO if defeito == "chave_em_texto" else Nivel.RESPOSTAS, defeito)
+        self._ligado()  # última leitura da chave de parada, colada no envio
         self._enviar(mensagem, texto)
 
     def _defeito(self, texto: str, itens: Sequence[resposta.Item]) -> str | None:
@@ -401,8 +412,8 @@ class Nucleo:
             if [f.numero for f in c.fontes] != list(c.versao.trechos):
                 return "citacao_publicada_inexistente"
         sem_enderecos = texto
-        for c in checadas:
-            sem_enderecos = sem_enderecos.replace(c.fontes[0].url, "")
+        for url in sorted((c.fontes[0].url for c in checadas), key=len, reverse=True):  # um pode conter o outro
+            sem_enderecos = sem_enderecos.replace(url, "")
         if tem_dado_pessoal(sem_enderecos):
             return "dado_pessoal_na_resposta"
         if any(s.esta_em(texto) for s in self._config.segredos):

@@ -51,7 +51,9 @@ CREATE TABLE IF NOT EXISTS chamadas (
     instrucao TEXT NOT NULL, tokens INTEGER NOT NULL, custo INTEGER NOT NULL
 ) STRICT;
 CREATE TABLE IF NOT EXISTS gastos (dia TEXT PRIMARY KEY, microdolares INTEGER NOT NULL) STRICT;
-CREATE TABLE IF NOT EXISTS mensagens_vistas (resumo TEXT PRIMARY KEY, dia TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS mensagens_vistas (
+    resumo TEXT PRIMARY KEY, dia TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS alegacoes (
     claim_id TEXT PRIMARY KEY, texto TEXT NOT NULL, forma TEXT NOT NULL UNIQUE
@@ -80,9 +82,10 @@ CREATE TRIGGER IF NOT EXISTS versao_nao_muda BEFORE UPDATE ON versoes
 CREATE TRIGGER IF NOT EXISTS versao_nao_some BEFORE DELETE ON versoes
     BEGIN SELECT RAISE(ABORT, 'versão publicada não muda'); END;
 
+-- WITHOUT ROWID aqui e em mensagens_vistas: a ordem de chegada casaria com a das execuções.
 CREATE TABLE IF NOT EXISTS contadores (
     chave TEXT PRIMARY KEY, dia TEXT NOT NULL, pedidos INTEGER NOT NULL
-) STRICT;
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS autorizacoes (pessoa TEXT PRIMARY KEY, motivo TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS textos_autorizados (
     pessoa TEXT NOT NULL REFERENCES autorizacoes ON DELETE CASCADE, texto TEXT NOT NULL
@@ -152,10 +155,11 @@ class Registro:
         self.banco.execute("BEGIN IMMEDIATE")
         try:
             yield self.banco
+            self.banco.execute("COMMIT")  # também pode falhar, e aí a transação precisa ser desfeita
         except BaseException:
-            self.banco.execute("ROLLBACK")
+            if self.banco.in_transaction:
+                self.banco.execute("ROLLBACK")
             raise
-        self.banco.execute("COMMIT")
 
     # Parte técnica
 

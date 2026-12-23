@@ -157,8 +157,9 @@ constitucionais, então elas podem intervir quando um Poder passa dos limites."
 
 > ⚠️ Enganoso: "A Constituição diz que as Forças Armadas garantem os poderes
 > constitucionais, então elas podem intervir quando um Poder passa dos limites."
-> A primeira parte está no art. 142, a conclusão não. O STF decidiu, por unanimidade, que as Forças Armadas não exercem poder moderador
-> entre Executivo, Legislativo e Judiciário.
+> A primeira parte está no art. 142, a conclusão não. O STF decidiu, por unanimidade,
+> que as Forças Armadas não exercem poder moderador entre Executivo, Legislativo e
+> Judiciário.
 > Fonte: STF, ADI 6457:
 > https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=531731
 > Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.

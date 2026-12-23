@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
 
+from .enderecos import host_de
+
 
 class Nivel(IntEnum):
     """Os níveis de docs/seguranca-e-privacidade.md, seção 7, que valem para o sistema todo.
@@ -57,6 +59,11 @@ def gravar_arquivo(caminho: Path, dados: dict) -> None:
     os.replace(novo, caminho)
 
 
+def tirado(caminho: Path) -> Path:
+    """Para onde vai o arquivo quando não dá para escrever nele que parou."""
+    return caminho.with_suffix(".tirado")
+
+
 @contextlib.contextmanager
 def so_eu(caminho: Path) -> Iterator[None]:
     """Uma mudança por vez, para duas paradas simultâneas não se apagarem."""
@@ -93,9 +100,14 @@ class ChaveDeParada:
                     gravar_arquivo(self._caminho, dados)
         except Exception:
             self._preso = Estado(Nivel.TUDO, causa)
+            # Sem arquivo, o próximo processo também começa parado. Renomear funciona com disco cheio.
+            with contextlib.suppress(OSError):
+                os.replace(self._caminho, tirado(self._caminho))
 
-    def suspender_fonte(self, host: str) -> None:
+    def suspender_fonte(self, fonte: str) -> None:
+        """Aceita "exemplo.com" ou um link inteiro. Vale também para os subdomínios."""
+        host = host_de(fonte if "://" in fonte else f"https://{fonte}")
         with so_eu(self._caminho):
             dados = ler_arquivo(self._caminho)
-            dados["fontes_suspensas"] = sorted({*dados.get("fontes_suspensas", []), host.lower()})
+            dados["fontes_suspensas"] = sorted({*dados.get("fontes_suspensas", []), host})
             gravar_arquivo(self._caminho, dados)

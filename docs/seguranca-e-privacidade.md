@@ -1,11 +1,12 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.2, 23/12/2026. Issue #20.
+Versão 0.3, 23/12/2026. Issues #20 e #21.
 
-**Nada aqui foi implementado nem testado.** O operador delegou as sete escolhas da seção 9,
+**Os controles que não dependem de modelo estão programados e testados** (#21): ver
+[`nucleo.md`](nucleo.md), inclusive o que não foi provado. Nada está em uso. O operador delegou as sete escolhas da seção 9,
 pedindo que fossem decididas pelo que os livros sustentam. Elas estão tomadas, com fonte e
 contraponto, e ele pode rever qualquer uma. A parte legal é leitura das normas, não parecer
-jurídico. A [proposta de arquitetura](arquitetura.md) ainda espera decisão.
+jurídico.
 
 ## 1. As cinco regras
 
@@ -171,9 +172,11 @@ As taxas ficam **sem número** até haver medição (#24).
 
 **Como funciona**
 - Uma chave de parada que o código lê antes de cada envio. Não depende do modelo nem do canal.
-- Se não conseguir ler a chave, trata como parado.
-- Com o sistema parado, quem escreve recebe: "O Sentinela está em pausa e não está checando
-  mensagens agora." Nunca `inconclusivo`.
+- Se não conseguir ler a chave, trata como parado no nível 4, porque não dá para saber o motivo.
+- Uma versão de modelo que não foi aprovada também para o sistema, no nível 3: seguir pagando
+  chamadas que serão recusadas não serve a ninguém.
+- No nível 3, quem escreve recebe: "O Sentinela está em pausa e não está checando mensagens
+  agora." Nunca `inconclusivo`. No nível 4 nada é enviado, nem esse texto.
 - Mensagens recebidas durante a parada não ficam na fila.
 - **Parar é automático ou manual. Religar é sempre manual**, com causa registrada e teste novo.
 - A parada é ensaiada antes do piloto.
@@ -233,7 +236,8 @@ ver o projeto.
 
 ## 11. O que falta para fechar a #20
 
-- Rodar os testes estruturais, que dependem do código da #21.
+- Decidir, na consulta jurídica, como atender um pedido de exclusão que alcance o texto de uma
+  checagem publicada, já que o histórico de versões não se apaga.
 - Rodar os testes de comportamento, que dependem da #19.
 - Política de privacidade em texto público, depois da consulta jurídica.
 - Ensaio de parada e de correção antes de qualquer piloto.

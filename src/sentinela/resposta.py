@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from .conferencia import desarmar, em_linha
 from .registro import Versao
 from .tipos import Conclusao, Recusa, Trecho
 
@@ -98,9 +99,9 @@ def expandida(item: Checada) -> str:
     """A curta mais o detalhe: o trecho de cada fonte, o limite e, na dúvida, o que foi buscado."""
     linhas = [curta([item]), ""]
     for f in item.fontes:
-        trecho = f.texto if len(f.texto) <= 300 else f.texto[:299].rstrip() + "…"
+        trecho = desarmar(em_linha(f.texto if len(f.texto) <= 300 else f.texto[:299].rstrip() + "…"))
         publicada = f"publicada em {_data(f.publicada_em)}, " if f.publicada_em else ""
-        linhas.append(f'- {f.titulo} ({publicada}consultada em {_data(f.consultada_em)}): "{" ".join(trecho.split())}"')
+        linhas.append(f'- {f.titulo} ({publicada}consultada em {_data(f.consultada_em)}): "{trecho}"')
         linhas.append(f"  {f.url}")
     linhas.append(f"- Limite: {item.versao.limite}")
     if item.versao.conclusao == Conclusao.INCONCLUSIVO:

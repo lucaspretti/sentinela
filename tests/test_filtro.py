@@ -24,7 +24,14 @@ CORPUS = Path(__file__).resolve().parent.parent / "docs/corpus"
         ("(11) 3456.7890", "telefone"),
         ("1\u200b1 9\u200b8765\u20114321", "telefone"),  # invisíveis e outro tipo de traço
         ("1️⃣1️⃣9️⃣8️⃣7️⃣6️⃣5️⃣4️⃣3️⃣2️⃣1️⃣", "documento"),  # números em emoji
+        ("(11) 91234 - 5678", "telefone"),
+        ("+55 (11) 9 8765-4321", "telefone"),
+        ("11/98765-4321", "telefone"),
+        ("3456 - 7890", "telefone"),
         ("111.444.777-35", "documento"),
+        ("111.444.777 - 35", "documento"),
+        ("12.345.678-9", "documento"),  # RG sem a palavra "RG"
+        ("11 222 333 0001 81", "documento"),
         ("111 444 777 35", "documento"),
         ("11.222.333/0001-81", "documento"),
         ("12.ABC.345/01DE-35", "documento"),  # CNPJ com letras
@@ -38,7 +45,9 @@ CORPUS = Path(__file__).resolve().parent.parent / "docs/corpus"
         ("agência 1234", "conta"),
         ("conta corrente: 12345-6", "conta"),
         ("123e4567-e89b-12d3-a456-426614174000", "conta"),
+        ("cc 56789-0", "conta"),
         ("CEP 01310-100", "endereco"),
+        ("CEP 01.310-100", "endereco"),
         ("Rua das Flores, 123, apto 45", "endereco"),
         ("rua das flores, 123", "endereco"),
         ("Avenida Paulista 1000", "endereco"),
@@ -77,6 +86,13 @@ def test_nao_estraga_nenhuma_alegacao_do_corpus():
         for linha in (CORPUS / arquivo).read_text("utf-8").splitlines():
             caso = json.loads(linha)
             assert filtrar(caso["alegacao"]).removidos == {}, caso["id"]
+
+
+def test_filtrar_de_novo_nao_acha_mais_nada():
+    """Tirar um dado pode deixar outro à mostra: aqui, o CEP escondia o telefone."""
+    uma_vez = filtrar("01310-100-91234-5678")
+    assert uma_vez.removidos == {"endereco": 1, "telefone": 1}
+    assert filtrar(uma_vez.texto).removidos == {}
 
 
 def test_o_que_o_filtro_nao_ve():

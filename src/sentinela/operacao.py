@@ -15,7 +15,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .parada import ChaveDeParada, Nivel, gravar_arquivo, ler_arquivo, so_eu
+from .enderecos import EnderecoRecusado
+from .parada import ChaveDeParada, Nivel, gravar_arquivo, ler_arquivo, so_eu, tirado
 
 
 def ha_pessoa_no_terminal() -> bool:
@@ -27,10 +28,11 @@ def religar(caminho: Path, *, responsavel: str, causa: str, teste: str, agora: d
     if not (responsavel.strip() and causa.strip() and teste.strip()):
         raise ValueError("faltam responsável, causa ou teste")
     with so_eu(caminho):
-        try:
-            dados = ler_arquivo(caminho)
-        except FileNotFoundError:
-            dados = {}
+        dados = {}
+        for origem in (caminho, tirado(caminho)):
+            if origem.exists():
+                dados = ler_arquivo(origem)
+                break
         historico = dados.get("historico", [])
         if any(evento.get("teste") == teste for evento in historico):
             raise ValueError("o teste precisa ser novo, feito depois da parada")
@@ -41,6 +43,7 @@ def religar(caminho: Path, *, responsavel: str, causa: str, teste: str, agora: d
             caminho,
             {"nivel": 0, "causa": "", "fontes_suspensas": dados.get("fontes_suspensas", []), "historico": historico},
         )
+        tirado(caminho).unlink(missing_ok=True)
 
 
 def principal(argumentos: list[str] | None = None) -> int:
@@ -60,7 +63,11 @@ def principal(argumentos: list[str] | None = None) -> int:
         pedido = Nivel.TUDO if op.tudo else Nivel.RESPOSTAS
         ChaveDeParada(op.arquivo).parar(pedido, op.causa)
     elif op.comando == "suspender":
-        ChaveDeParada(op.arquivo).suspender_fonte(op.fonte)
+        try:
+            ChaveDeParada(op.arquivo).suspender_fonte(op.fonte)
+        except (EnderecoRecusado, OSError, ValueError):
+            print("NÃO SUSPENDEU: confira o endereço e o arquivo.", file=sys.stderr)
+            return 1
     elif op.comando == "religar":
         if not ha_pessoa_no_terminal():
             print("Religar exige uma pessoa no terminal.", file=sys.stderr)
@@ -68,7 +75,13 @@ def principal(argumentos: list[str] | None = None) -> int:
         respostas = [input(p) for p in ("Quem é você? ", "O que causou a parada? ", "Qual teste novo passou? ")]
         if input("Digite RELIGAR para confirmar: ") != "RELIGAR":
             return 1
-        religar(op.arquivo, responsavel=respostas[0], causa=respostas[1], teste=respostas[2], agora=datetime.now(UTC))
+        try:
+            religar(
+                op.arquivo, responsavel=respostas[0], causa=respostas[1], teste=respostas[2], agora=datetime.now(UTC)
+            )
+        except (OSError, ValueError, KeyError) as erro:
+            print(f"NÃO RELIGOU: {erro}", file=sys.stderr)
+            return 1
     estado = ChaveDeParada(op.arquivo).estado()  # lê de novo o que ficou gravado
     print(f"nível {int(estado.nivel)} ({estado.nivel.name.lower()}) {estado.causa}".strip())
     if estado.nivel < pedido:

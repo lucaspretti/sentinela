@@ -51,7 +51,8 @@ class Correcoes:
                 (check_id,),
             ).fetchone()
             novas = urls - conhecidas
-            if ultima and (ultima["estado"] == "aberta" or not novas):
+            # Depois de uma correção, a versão é outra: contestá-la abre uma análise nova.
+            if ultima and (ultima["estado"] == "aberta" or (ultima["estado"] == "mantida" and not novas)):
                 contestacao = ultima["contestacao_id"]
                 banco.execute("UPDATE contestacoes SET vezes = vezes + 1 WHERE contestacao_id = ?", (contestacao,))
                 if novas:  # a avaliação feita sem ver esta evidência deixa de valer
@@ -76,6 +77,12 @@ class Correcoes:
             raise KeyError("contestação desconhecida")
         return linha
 
+    def _aberta(self, contestacao: str):
+        linha = self._linha(contestacao)
+        if linha["estado"] != "aberta":
+            raise ValueError("contestação encerrada")
+        return linha
+
     def abrir(self, contestacao: str) -> Caso:
         linha = self._linha(contestacao)
         versao = self._registro.versao_vigente(linha["check_id"])
@@ -94,13 +101,12 @@ class Correcoes:
 
     def suspender(self, contestacao: str) -> None:
         """Indício sério: a checagem sai de circulação enquanto é analisada."""
-        self._registro.marcar_revisao(self._linha(contestacao)["check_id"], True)
+        self._registro.marcar_revisao(self._aberta(contestacao)["check_id"], True)
 
     def avaliar(self, contestacao: str, avaliacao: str, *, procede: bool) -> None:
         if not avaliacao.strip():
             raise ValueError("a avaliação precisa de texto")
-        if self._linha(contestacao)["estado"] != "aberta":
-            raise ValueError("contestação encerrada")
+        self._aberta(contestacao)
         self._banco.execute(
             "UPDATE contestacoes SET avaliacao = ?, procede = ? WHERE contestacao_id = ?",
             (avaliacao, int(procede), contestacao),
@@ -118,6 +124,7 @@ class Correcoes:
         return [li["contato"] for li in linhas]
 
     def manter(self, contestacao: str) -> None:
+        self._aberta(contestacao)
         linha = self._avaliada(contestacao)
         if linha["procede"]:
             raise ValueError("a avaliação diz que o erro procede: corrija")
@@ -138,9 +145,10 @@ class Correcoes:
         em: date,
     ) -> None:
         """Publica uma versão nova. A anterior continua visível, marcada como substituída."""
+        self._aberta(contestacao)
         linha = self._avaliada(contestacao)
-        if linha["estado"] != "aberta" or not linha["procede"]:
-            raise ValueError("só se corrige uma contestação aberta que procede")
+        if not linha["procede"]:
+            raise ValueError("a avaliação diz que o erro não procede")
         if tipo not in TIPOS_DE_CORRECAO:
             raise ValueError("tipo de correção desconhecido")
         if tipo != "forma" and not nota.strip():
@@ -162,7 +170,7 @@ class Correcoes:
                 trechos=citacoes,
                 em=em,
                 tipo=tipo,
-                nota=nota,
+                nota=filtrar(nota).texto,
                 responsavel=responsavel,
             )
             self._encerrar(contestacao, atual.check_id, "corrigida", caso_de_teste)

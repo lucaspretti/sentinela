@@ -1,9 +1,9 @@
 # Sentinela
 
 Projeto de verificação automatizada de alegações, para reduzir a disseminação de
-desinformação. Este repositório contém **somente documentação**: não há código, stack,
-modelos ou integrações escolhidos, e a eficácia do produto não está validada. O
-trabalho aqui é escrever, revisar e manter documentos.
+desinformação. O repositório tem a documentação e o **núcleo em Python**, que ainda não
+fala com modelo, busca nem WhatsApp: essas peças são simuladas nos testes. Modelos e gasto
+não estão escolhidos nem autorizados (#19), e a eficácia do produto não está validada.
 
 Repositório público: `github.com/lucaspretti/sentinela`.
 Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
@@ -16,7 +16,8 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 | `docs/design.md` | Design do produto: regras de honestidade, núcleo de verificação, o que a evidência permite afirmar, rastreabilidade, dashboard, teste de impacto |
 | `docs/contrato-de-resposta.md` | Rascunho do contrato de resposta, exemplos e protocolo de teste da apresentação (#17) |
 | `docs/politica-de-fontes.md` e `docs/corpus/` | Política de fontes e corpus de referência, com conjuntos separados (#18) |
-| `docs/arquitetura.md` | Proposta de arquitetura, orçamento e modelos do protótipo, à espera de decisão (#19) |
+| `docs/nucleo.md` | O código: caminho de uma mensagem, como operar a parada, o que foi provado, limites e fontes das decisões (#21) |
+| `docs/arquitetura.md` | Arquitetura (fluxo aprovado), orçamento e modelos do protótipo (à espera de decisão) (#19) |
 | `docs/seguranca-e-privacidade.md` | Ameaças, dados, correção, parada e testes, com as decisões tomadas e suas fontes (#20) |
 | `docs/viabilidade-whatsapp.md` | Regras, custos e limites do WhatsApp como canal, e canais de reserva (#23) |
 | `docs/legal/veiculo-juridico.md` | Pesquisa sobre a entidade jurídica (associação nova, âmbito estatal, RNA, Espanha) |
@@ -24,6 +25,22 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 
 O `PLAN.md` é o mapa; os detalhes e os critérios de cada tarefa ficam na issue. Se
 uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo PR.
+
+## Código
+
+- `src/sentinela/` é o núcleo e `tests/`, os testes. Só biblioteca padrão do Python (3.13 ou
+  mais novo); `pytest` entra apenas nos testes. Dependência nova precisa de motivo na issue.
+- Rode `uv run pytest` antes de abrir o PR. O GitHub roda os mesmos testes em cada PR.
+- Os testes não saem para a internet e não gastam nada. Mantenha assim: serviço de fora entra
+  por uma porta de `tipos.py` e é simulado.
+- Todo caso `estrutural` de `docs/corpus/adversarial.jsonl` tem um teste marcado com `@caso`.
+  Uma falha ali reprova a versão. Erro encontrado vira caso ou teste antes da correção.
+- Rótulo, aviso, fontes e textos de serviço são do código, nunca do modelo, e um teste os
+  compara com `docs/contrato-de-resposta.md`. Mude os dois juntos.
+- O que vem do modelo, da página ou da mensagem é texto de desconhecido: passa por
+  `filtro.py` e `conferencia.py` antes de qualquer outro uso.
+- Nada de texto recebido, identificador ou chave em erro, registro ou `repr`.
+- Nomes e comentários em português, como no resto do projeto.
 
 ## Fluxo de trabalho
 
@@ -75,7 +92,8 @@ Vêm do `docs/design.md` (seção 2) e do `PLAN.md`. Em conflito, valem eles.
 
 Não decida nem execute por conta própria: a denominação da associação (#9), os
 estatutos (#10), a autorização de um piloto público, a entrada em grupos, a
-publicação de comentários, a escolha de stack e modelos, e os limiares de sucesso.
+publicação de comentários, a escolha e o gasto com modelos e busca, a criação de contas
+e chaves, e os limiares de sucesso.
 Os documentos descrevem essas etapas como pendentes, não como autorizadas.
 
 ## Estilo

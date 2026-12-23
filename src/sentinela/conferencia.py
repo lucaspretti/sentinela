@@ -10,6 +10,7 @@ O que esta conferência não faz: dizer se o trecho sustenta a frase. Isso é me
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import date
@@ -24,11 +25,8 @@ MAX_MOTIVO = 400
 MAX_LIMITE = 300
 MAX_CONSULTA = 200
 
-_ICONES = re.compile("[✅❌⚠❔❓]")
-_COM_PONTOS = re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/\S*)?", re.I)
-_FINAIS = set(
-    "br com net org info app dev io me ly gl co tv xyz site online shop top link click live store".split()
-)
+_COM_PONTOS = re.compile(r"\b[\w-]+(?:\.[\w-]+)+(?:/\S*)?")
+_FINAL = re.compile(r"[a-z]{2,24}|xn--[a-z0-9-]+")
 # Procurado no texto normalizado: sem acento, maiúscula nem pontuação.
 _ESTA_RESPOSTA = r"\b(?:resposta|checagem|verificacao|analise|conclusao|mensagem|texto|isto|isso|sentinela)\b"
 _NEGA_AUTOMACAO = re.compile(
@@ -43,16 +41,28 @@ _NEGA_AUTOMACAO = re.compile(
 
 
 def _e_endereco(achado: str) -> bool:
-    """O que o WhatsApp transformaria em link. "gov.br" e outros nomes oficiais, sozinhos, passam."""
+    """O que o aplicativo pode transformar em link: qualquer final em letras conta, porque a lista
+    de finais que existem muda. "gov.br" e outros nomes oficiais, sozinhos, passam."""
     host, barra, _ = achado.lower().partition("/")
     if not barra and f".{host}".endswith(FINAIS_OFICIAIS):
         return False
-    partes = host.split(".")
-    return host.startswith("www.") or not _FINAIS.isdisjoint(partes[1:]) or (bool(barra) and partes[-1].isalpha())
+    return host.startswith("www.") or any(map(_FINAL.fullmatch, host.split(".")[1:]))
 
 
 def _tem_endereco(texto: str) -> bool:
-    return bool(re.search(r"https?:", texto, re.I)) or any(_e_endereco(m[0]) for m in _COM_PONTOS.finditer(texto))
+    return "://" in texto or any(_e_endereco(m[0]) for m in _COM_PONTOS.finditer(texto))
+
+
+def desarmar(texto: str) -> str:
+    """Deixa o endereço legível, mas sem virar link no aplicativo de quem recebe."""
+    texto = texto.replace("://", "[:]//")
+    return _COM_PONTOS.sub(lambda m: m[0].replace(".", "[.]") if _e_endereco(m[0]) else m[0], texto)
+
+
+def em_linha(texto: str) -> str:
+    """Uma linha só, sem ícone que imite conclusão nem aspas que fechem a citação antes da hora."""
+    sem_icones = "".join(c for c in sem_invisiveis(texto) if unicodedata.category(c) != "So" or c in "°©®™")
+    return " ".join(re.sub(r"[\"“”«»]", "'", sem_icones).split())
 
 
 class Reprovada(Exception):
@@ -88,11 +98,9 @@ def _campos(conteudo: object, permitidos: set[str]) -> dict:
 
 
 def _linha(valor: object, maximo: int) -> str:
-    """Uma linha só, sem ícone de conclusão nem aspas que fechem a citação antes da hora."""
     if not isinstance(valor, str):
         raise Reprovada("formato_invalido")
-    texto = re.sub(r"[\"“”«»]", "'", _ICONES.sub("", sem_invisiveis(valor)))
-    texto = " ".join(texto.split())
+    texto = em_linha(valor)
     if not texto or len(texto) > maximo:
         raise Reprovada("tamanho_invalido")
     return texto
@@ -118,8 +126,9 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
     for item in lista:
         item = _campos(item, {"texto", "consultas"})
         # O endereço citado numa alegação continua legível, mas não vira link na resposta.
-        texto = filtrar(_linha(item.get("texto"), MAX_ALEGACAO)).texto
-        texto = _COM_PONTOS.sub(lambda m: m[0].replace(".", "[.]") if _e_endereco(m[0]) else m[0], texto)
+        texto = desarmar(filtrar(_linha(item.get("texto"), MAX_ALEGACAO)).texto)
+        if _NEGA_AUTOMACAO.search(normalizar(texto)):
+            continue  # repetida na resposta, a frase pareceria dita pelo Sentinela
         alegacoes.append(Alegacao(texto, _consultas(item.get("consultas")) or (texto[:MAX_CONSULTA],)))
     return alegacoes or Recusa.SEM_ALEGACAO
 

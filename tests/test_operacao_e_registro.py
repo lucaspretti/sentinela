@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import stat
 from datetime import timedelta
 
@@ -34,6 +35,10 @@ def test_ver_parar_e_religar(mundo, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _: next(respostas))
     assert comando(mundo, "religar") == 1  # faltou digitar a confirmação
     assert mundo.parada.estado().nivel == Nivel.TUDO
+    respostas = iter(["Fulana", "vazamento", "teste-inicial", "RELIGAR"])
+    monkeypatch.setattr("builtins.input", lambda _: next(respostas))
+    assert comando(mundo, "religar") == 1  # o teste não é novo
+    assert "NÃO RELIGOU: o teste precisa ser novo" in capsys.readouterr().err
     respostas = iter(["Fulana", "vazamento", "teste 2", "RELIGAR"])
     monkeypatch.setattr("builtins.input", lambda _: next(respostas))
     assert comando(mundo, "religar") == 0
@@ -42,15 +47,40 @@ def test_ver_parar_e_religar(mundo, monkeypatch, capsys):
     assert [next(iter(e)) for e in historico] == ["religou", "parou", "parou", "religou"]
 
 
+def disco_cheio(*_):
+    raise OSError("disco cheio")
+
+
+def test_parada_com_disco_cheio_vale_para_o_proximo_processo(mundo, monkeypatch):
+    mundo.parada.suspender_fonte("exemplo.com")
+    monkeypatch.setattr("sentinela.parada.gravar_arquivo", disco_cheio)
+    mundo.parada.parar(Nivel.RESPOSTAS, "x")
+    monkeypatch.undo()
+    assert mundo.parada.estado().nivel == Nivel.TUDO  # outra instância, lendo o disco
+    with pytest.raises(ValueError, match="teste"):
+        mundo.religar("teste-inicial")  # o histórico não se perdeu
+    mundo.religar("outro")
+    assert mundo.parada.estado().fontes_suspensas == {"exemplo.com"}
+
+
+def test_suspender_aceita_link_e_recusa_o_que_nao_entende(mundo, capsys):
+    assert comando(mundo, "suspender", "--fonte", "https://www.exemplo.com/pagina") == 0
+    assert mundo.parada.estado().fontes_suspensas == {"www.exemplo.com"}
+    assert comando(mundo, "suspender", "--fonte", "exemplo") == 1
+    assert "NÃO SUSPENDEU" in capsys.readouterr().err
+
+
 def test_parar_que_nao_gravou_avisa(mundo, monkeypatch, capsys):
-    monkeypatch.setattr("sentinela.parada.gravar_arquivo", lambda *_: (_ for _ in ()).throw(OSError("disco cheio")))
+    monkeypatch.setattr("sentinela.parada.gravar_arquivo", disco_cheio)
+    monkeypatch.setattr("sentinela.parada.os.replace", disco_cheio)
     assert comando(mundo, "parar", "--causa", "x") == 1
     assert "NÃO PAROU" in capsys.readouterr().err
 
 
 def test_parada_sem_poder_gravar_prende_o_processo(mundo, monkeypatch):
     chave = mundo.parada
-    monkeypatch.setattr("sentinela.parada.gravar_arquivo", lambda *_: (_ for _ in ()).throw(OSError("disco cheio")))
+    monkeypatch.setattr("sentinela.parada.gravar_arquivo", disco_cheio)
+    monkeypatch.setattr("sentinela.parada.os.replace", disco_cheio)
     chave.parar(Nivel.RESPOSTAS, "x")
     assert chave.estado().nivel == Nivel.TUDO
 
@@ -114,6 +144,26 @@ def test_guardar_texto_filtra_por_conta_propria(mundo):
         mundo.registro.autorizar(PESSOA, "curiosidade")
 
 
+def test_a_ordem_das_linhas_nao_liga_pessoa_a_execucao(mundo):
+    """Com número de linha, o terceiro contador criado seria o da terceira execução."""
+    mundo.perguntar()
+    for tabela in ("contadores", "mensagens_vistas"):
+        with pytest.raises(sqlite3.OperationalError, match="rowid"):
+            mundo.registro.banco.execute(f"SELECT rowid FROM {tabela}")
+
+
+def test_gravacao_que_falha_no_fim_nao_trava_o_banco(mundo):
+    outro = sqlite3.connect(mundo.banco, isolation_level=None)
+    outro.execute("BEGIN")
+    outro.execute("SELECT * FROM gastos").fetchall()  # um leitor segurando o arquivo
+    mundo.registro.banco.execute("PRAGMA busy_timeout = 10")
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        mundo.registro.reservar_gasto(HOJE_DIA, 1, 10)
+    outro.close()
+    assert not mundo.registro.banco.in_transaction
+    assert mundo.registro.reservar_gasto(HOJE_DIA, 1, 10) and mundo.registro.gasto_do_dia(HOJE_DIA) == 1
+
+
 def test_o_id_da_mensagem_nao_fica_no_banco(mundo):
     """O id do WhatsApp traz o telefone de quem escreveu, em base64."""
     mundo.perguntar(id="wamid.HBgLMTY1MDM4Nzk0MzkVAgASGBQzQUFERjg0")
@@ -162,6 +212,36 @@ def test_correcao_pode_citar_fonte_nova(mundo, contestada):
     mundo.perguntar(de=OUTRA)
     assert "https://www.tse.jus.br/nova" in mundo.canal.textos[-1]
     assert "Versão 2, corrigida em 23/12/2026." in mundo.canal.textos[-1]
+
+
+def test_versao_corrigida_tambem_pode_ser_contestada(mundo, contestada):
+    check, correcoes, analise = contestada
+    corrigir(mundo, check)
+    nova = correcoes.contestar(check, "A versão 2 está errada.", contato="c@exemplo.org")
+    assert nova != analise and "versão 2" in correcoes.abrir(nova).apontamento
+
+
+def test_caso_encerrado_nao_mexe_mais_na_checagem(mundo, contestada):
+    check, correcoes, antiga = contestada
+    correcoes.avaliar(antiga, "Sustenta.", procede=False)
+    correcoes.manter(antiga)
+    nova = correcoes.contestar(check, "x", contato="b@exemplo.org", evidencias=["https://a.gov.br/1"])
+    correcoes.suspender(nova)
+    for acao in (correcoes.manter, correcoes.suspender):
+        with pytest.raises(ValueError, match="encerrada"):
+            acao(antiga)
+    assert mundo.registro.em_revisao(check)
+
+
+def test_nota_da_correcao_e_filtrada(mundo, contestada):
+    corrigir(mundo, contestada[0], nota="Quem avisou foi maria@exemplo.org.")
+    assert mundo.registro.versao_vigente(contestada[0]).nota == "Quem avisou foi [email removido]."
+
+
+def test_corrigida_com_fonte_suspensa_e_refeita(mundo, contestada):
+    corrigir(mundo, contestada[0])
+    mundo.parada.suspender_fonte("planalto.gov.br")
+    assert mundo.perguntar(de=OUTRA).estado == "sem_fonte"
 
 
 @pytest.mark.parametrize(

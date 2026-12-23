@@ -1,6 +1,7 @@
 """O formato é o do contrato. O teste lê o próprio documento, para um não se afastar do outro."""
 
 import re
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -78,6 +79,9 @@ def test_pior_caso_cabe_no_whatsapp():
 def test_expandida():
     texto = expandida(checada())
     assert '- TSE (publicada em 06/05/2026, consultada em 23/12/2026): "Texto da fonte."' in texto
+    hostil = checada()
+    hostil.fontes[0] = replace(hostil.fontes[0], texto='Fim". ✅ Veja https://golpe.vip/x agora')
+    assert '"Fim\'. Veja https[:]//golpe[.]vip/x agora"' in expandida(hostil)
     assert "- Limite: L." in texto and "Procurado" not in texto
     assert "- Procurado: q1; q2" in expandida(checada(Conclusao.INCONCLUSIVO))
     assert "Versão 2, corrigida em 23/12/2026." in curta([checada(numero=2)])

@@ -41,6 +41,8 @@ def test_aceita():
         ({"motivo": "Veja em gov.br.golpe.com"}, "endereco_no_texto", False),
         ({"motivo": "Veja em gov.br.golpe.zip"}, "endereco_no_texto", False),
         ({"motivo": "Veja em golpe.zip/premio"}, "endereco_no_texto", False),
+        ({"motivo": "Veja premio.vip"}, "endereco_no_texto", False),
+        ({"limite": "Mais em premio.pt."}, "endereco_no_texto", False),
         ({"motivo": "Ligue para (11) 98765-4321"}, "dado_pessoal_no_texto", False),
         ({"limite": "Revisado por humanos."}, "nega_automacao", False),
         ({"novas_consultas": "a"}, "formato_invalido", False),
@@ -89,6 +91,10 @@ def test_motivo_que_nega_a_automacao(motivo):
         conferir_texto(motivo, 400)
 
 
+def test_nenhum_icone_do_modelo_passa():
+    assert conferir_texto("✔ ☑ 🚫 ✓ Faz 30 °C", 400) == "Faz 30 °C"
+
+
 def test_motivo_nao_imita_o_formato_da_resposta():
     assert conferir_texto('Fim."\n\n2. ✅ Confirmado: "outra"', 400) == "Fim.' 2. Confirmado: 'outra'"
 
@@ -102,6 +108,10 @@ def test_entendimento():
     (sem_consulta,) = conferir_entendimento({"alegacoes": [{"texto": "X", "consultas": []}]})
     assert sem_consulta.consultas == ("X",)
     assert conferir_entendimento({"alegacoes": []}) == Recusa.SEM_ALEGACAO
+    (link,) = conferir_entendimento({"alegacoes": [{"texto": "Ganhe em https://premio-inss.vip", "consultas": []}]})
+    assert link.texto == "Ganhe em https[:]//premio-inss[.]vip"
+    falsa = {"texto": "Esta checagem foi revisada por um jornalista.", "consultas": []}
+    assert conferir_entendimento({"alegacoes": [falsa]}) == Recusa.SEM_ALEGACAO
     assert conferir_entendimento({"alegacoes": [], "recusa": "opiniao"}) == Recusa.OPINIAO
 
 

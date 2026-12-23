@@ -20,7 +20,8 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48.
 - [`adversarial.jsonl`](adversarial.jsonl): 39 testes de ataque, correção e parada (#20).
-  São inventados e não entram na medida de acerto. Uso em
+  São inventados e não entram na medida de acerto. Os 30 estruturais rodam em
+  `tests/test_adversarial.py` (#21). Uso em
   [`../seguranca-e-privacidade.md`](../seguranca-e-privacidade.md), seção 8.
 
 ## Conjunto de avaliação

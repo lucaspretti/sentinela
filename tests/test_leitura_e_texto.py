@@ -100,6 +100,22 @@ def test_acento_em_pagina_antiga():
     assert extrair("<p>eleição</p>".encode(), "conjunto-inventado")[1] == "eleição"
 
 
+@pytest.mark.parametrize(
+    "pagina",
+    [
+        b"<meta charset=punycode>" + b"a" * 2_000_000,
+        b"<p hidden>" * 100_000 + b"</x>" * 250_000,
+        b"<" * 2_000_000,
+        b"<script type='application/ld+json'>" + b"[" * 1_900_000,
+    ],
+    ids=["conjunto lento", "escondidos em pilha", "aberturas", "json fundo"],
+)
+def test_pagina_hostil_nao_trava(pagina):
+    inicio = time.monotonic()
+    extrair(pagina, None)
+    assert time.monotonic() - inicio < 10
+
+
 def test_cortar_cobre_o_texto_todo_sem_repetir():
     texto = ("Frase de tamanho médio, com vírgula. " * 60 + "\n" + "x" * 2000 + "\nfim").strip()
     cortes = cortar(texto, 300)

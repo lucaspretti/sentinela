@@ -148,10 +148,30 @@ def test_mensagem_antiga_nao_e_respondida(mundo):
 
 def test_tempo_e_tokens_tem_fim(mundo):
     mundo.modelo.ao_concluir = lambda: mundo.avancar(seconds=200)
-    assert mundo.perguntar().causa == "tempo_esgotado"
+    mundo.modelo.conclusoes = [{**BOA, "conclusao": "talvez"}]  # pediria uma nova tentativa
+    assert mundo.perguntar().causa == "tempo_esgotado" and len(mundo.modelo.pedidos) == 1
     mundo.modelo.ao_concluir = lambda: None
+    mundo.modelo.conclusoes = [BOA]
     mundo.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=499)
     assert mundo.perguntar(de=OUTRA).causa == "tokens_demais"
+
+
+def test_o_tempo_que_acaba_numa_parte_nao_apaga_a_que_ficou_pronta(mundo):
+    mundo.modelo.entendimentos = [mundo.entendeu(ALEGACAO, "Outra coisa.")]
+    quantas = iter([0, 200])
+    mundo.modelo.ao_concluir = lambda: mundo.avancar(seconds=next(quantas))
+    mundo.modelo.conclusoes = [BOA, {**BOA, "conclusao": "talvez"}]
+    r = mundo.perguntar()
+    assert r.estado == "respondida" and '1. ✅ Confirmado: "' in mundo.canal.textos[0]
+
+
+def test_duas_fontes_com_endereco_parecido_nao_param_o_sistema(mundo):
+    curto, longo = "https://x.gov.br/a", "https://x.gov.br/a?id=1234567890123"
+    mundo.usar_paginas(pagina(curto), pagina(longo))
+    mundo.modelo.entendimentos = [mundo.entendeu(ALEGACAO, "Outra coisa.")]
+    mundo.modelo.conclusoes = [BOA, {**BOA, "trechos": [4]}]
+    assert mundo.perguntar().estado == "respondida"
+    assert longo in mundo.canal.textos[0]
 
 
 def test_nivel_4_nao_manda_nem_a_pausa(mundo):
@@ -190,7 +210,6 @@ def test_sem_teto_autorizado_nada_pago_acontece(mundo):
         (lambda t: t.replace("inteligência artificial", "um robô"), "resposta_sem_aviso"),
         (lambda t: t.replace(URL, "fonte omitida"), "resposta_sem_fonte"),
         (lambda t: "CPF 111.444.777-35 " + t, "dado_pessoal_na_resposta"),
-        (lambda t: "segredo-de-teste-do-canal " + t, "chave_em_texto"),
     ],
 )
 def test_defeito_grave_na_saida_para_o_sistema(mundo, monkeypatch, estraga, causa):
@@ -201,6 +220,21 @@ def test_defeito_grave_na_saida_para_o_sistema(mundo, monkeypatch, estraga, caus
     assert (r.estado, r.causa) == ("parada", causa)
     assert mundo.canal.textos == [resposta.PAUSA]
     assert mundo.parada.estado().nivel >= Nivel.RESPOSTAS
+
+
+def test_chave_na_saida_para_tudo_e_nada_sai(mundo, monkeypatch):
+    original = resposta.curta
+    monkeypatch.setattr(resposta, "curta", lambda *a, **k: "segredo-de-teste-do-canal " + original(*a, **k))
+    assert mundo.perguntar().causa == "chave_em_texto"
+    assert mundo.parada.estado().nivel == Nivel.TUDO and mundo.canal.enviadas == []
+
+
+def test_fonte_suspensa_nao_entra_por_redirecionamento(mundo):
+    mundo.leitor.paginas["https://atalho.exemplo.com/x"] = pagina()  # termina no endereço da lei
+    mundo.busca.resultados = ["https://atalho.exemplo.com/x"]
+    mundo.parada.suspender_fonte("planalto.gov.br")
+    r = mundo.perguntar()
+    assert r.estado == "sem_fonte" and "fonte_suspensa" in mundo.registro.codigos(r.run_id)
 
 
 def test_o_dia_e_o_do_brasil(mundo):

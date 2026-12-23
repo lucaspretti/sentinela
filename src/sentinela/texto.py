@@ -24,6 +24,11 @@ _EM_LINHA = {
 _ESCONDIDO = re.compile(r"display:none|visibility:hidden|opacity:0(?:\.0+)?(?:;|$|!)|font-size:0(?:px|em|%|;|$|!)")
 _DATAS = {"article:published_time", "datepublished", "date", "dc.date", "dcterms.created", "publish-date"}
 
+# Só os conjuntos de caracteres que páginas brasileiras usam. A página escolhe o nome, e o Python
+# conhece decodificadores que não foram feitos para texto hostil.
+_CONJUNTOS = {"utf-8": "utf-8-sig", "utf8": "utf-8-sig", "us-ascii": "cp1252"}
+_CONJUNTOS |= dict.fromkeys(("iso-8859-1", "iso-8859-15", "latin1", "latin-1", "windows-1252", "cp1252"), "cp1252")
+
 # "Publicado em 30/10/2022 10:00", sozinha na linha, como no site do TSE.
 _LINHA_DE_DATA = re.compile(
     r"(?:publicad[oa](?: em)?:? ?)?(\d{2})/(\d{2})/(\d{4})(?:[ ,-]*(?:às )?\d{1,2}[h:]\d{0,2}(?:min)?)?", re.I
@@ -40,6 +45,7 @@ class _Leitor(HTMLParser):
         self.datas: list[str] = []
         self.json_ld: list[str] = []
         self._ocultos: list[str] = []  # pilha aberta dentro de um pedaço que ninguém vê
+        self._abertos: Counter[str] = Counter()  # o mesmo, contado: procurar na pilha seria lento
         self._no_titulo = False
         self._no_json = False
 
@@ -66,6 +72,7 @@ class _Leitor(HTMLParser):
             or _ESCONDIDO.search(estilo)
         ):
             self._ocultos.append(tag)
+            self._abertos[tag] += 1
 
     def handle_endtag(self, tag):
         if tag == "title":
@@ -74,9 +81,11 @@ class _Leitor(HTMLParser):
             self._no_json = False
         if tag not in _EM_LINHA:
             self.partes.append("\n")
-        if tag in self._ocultos:
-            while self._ocultos.pop() != tag:
-                pass
+        while self._abertos[tag]:
+            fechada = self._ocultos.pop()
+            self._abertos[fechada] -= 1
+            if fechada == tag:
+                break
 
     def handle_data(self, data):
         if self._no_json:
@@ -115,10 +124,10 @@ def _data_em_json(textos: list[str]) -> list[str]:
 def _decodificar(corpo: bytes, conjunto: str | None) -> str:
     declarado = re.search(rb"charset=[\"']?([\w-]+)", corpo[:2048])
     for nome in (conjunto, declarado and declarado[1].decode("ascii"), "utf-8"):
-        if nome:
+        if nome and nome.lower() in _CONJUNTOS:
             try:
-                return corpo.decode(nome)
-            except (LookupError, UnicodeDecodeError):
+                return corpo.decode(_CONJUNTOS[nome.lower()])
+            except UnicodeDecodeError:
                 continue
     return corpo.decode("cp1252", errors="replace")
 

@@ -26,7 +26,9 @@ _REGRAS: list[tuple[str, re.Pattern[str]]] = [
     ("email", re.compile(r"[\w.+%-]{1,64}\s?@\s?[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}")),
     ("conta", re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I)),  # Pix aleatória
     ("documento", re.compile(r"\b[A-Z0-9]{2}\.[A-Z0-9]{3}\.[A-Z0-9]{3}/[A-Z0-9]{4}-\d{2}\b", re.I)),  # CNPJ
-    ("documento", re.compile(rf"(?<!\d)\d{{3}}{_S}?\d{{3}}{_S}?\d{{3}}[-/.\s\u2010-\u2015]?\d{{2}}(?!\d)")),  # CPF
+    ("documento", re.compile(r"(?<!\d)\d{2}[.\s]?\d{3}[.\s]?\d{3}[/\s]\d{4}[-\s]?\d{2}(?!\d)")),  # CNPJ
+    ("documento", re.compile(rf"(?<!\d)\d{{3}}{_S}{{0,2}}\d{{3}}{_S}{{0,2}}\d{{3}}[/]?{_S}{{0,3}}\d{{2}}(?!\d)")),  # CPF
+    ("documento", re.compile(rf"{_INICIO}\d{{1,2}}\.\d{{3}}\.\d{{3}}\s?-\s?[\dX](?![\w])", re.I)),  # RG
     ("documento", re.compile(r"(?<!\d)\d{3}\.\d{5}\.\d{2}-?\d(?!\d)")),  # PIS
     ("documento", re.compile(r"(?<!\d)\d{3}(?:\s\d{4}){3}(?!\d)")),  # cartão do SUS
     ("numero", re.compile(rf"(?<!\d)\d{{4}}(?:{_S}\d{{4}}){{2,3}}(?!\d)")),  # cartão, título de eleitor
@@ -34,10 +36,10 @@ _REGRAS: list[tuple[str, re.Pattern[str]]] = [
         "telefone",
         re.compile(
             rf"{_INICIO}(?!0[3589]00)(?:\+?\s?55{_S}{{0,3}})?(?:\(\s?0?\d{{2}}\s?\)|0?\d{{2}})"
-            rf"{_S}{{0,3}}(?:9{_S}?)?\d{{4}}{_S}?\d{{4}}(?!\d)"
+            rf"(?:{_S}{{0,3}}|/)(?:9{_S}?)?\d{{4}}{_S}{{0,3}}\d{{4}}(?!\d)"
         ),
     ),
-    ("telefone", re.compile(rf"{_INICIO}(?:9{_S}?\d{{4}}{_S}?\d{{4}}|[2-5]\d{{3}}-\d{{4}})(?!\d)")),
+    ("telefone", re.compile(rf"{_INICIO}(?:9{_S}?\d{{4}}{_S}{{0,3}}\d{{4}}|[2-5]\d{{3}}\s?-\s?\d{{4}})(?!\d)")),
     ("numero", re.compile(r"(?<!\d)(?<!\d[.,])\d{10,}+")),
     (
         "documento",
@@ -50,12 +52,12 @@ _REGRAS: list[tuple[str, re.Pattern[str]]] = [
     (
         "conta",
         re.compile(
-            rf"\b(?:ag(?:[êe]ncia)?|conta(?:\s+corrente|\s+poupan[çc]a)?|c/c|poupan[çc]a|pix){_LIGA}"
+            rf"\b(?:ag(?:[êe]ncia)?|conta(?:\s+corrente|\s+poupan[çc]a)?|c/?c|poupan[çc]a|pix){_LIGA}"
             r"\d[\d.\-]{2,30}[\dX]?(?!\d|\s*(?:reais|mil|pessoas))",
             re.I,
         ),
     ),
-    ("endereco", re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")),  # CEP
+    ("endereco", re.compile(r"(?<!\d)(?:\d{5}\s?-\s?|\d{2}\.\d{3}-)\d{3}(?!\d)")),  # CEP
     ("endereco", re.compile(r"\bcep\b[\s:]*\d{8}(?!\d)", re.I)),
     (
         "endereco",
@@ -101,15 +103,18 @@ def sem_invisiveis(texto: str) -> str:
 def filtrar(texto: str) -> Filtrado:
     removidos: Counter[str] = Counter()
     texto = sem_invisiveis(texto)
-    for tipo, regra in _REGRAS:
+    antes = None
+    while texto != antes:  # tirar um dado pode deixar outro à mostra; cada volta tira ao menos um
+        antes = texto
+        for tipo, regra in _REGRAS:
 
-        def trocar(achado: re.Match[str], tipo: str = tipo) -> str:
-            if tipo not in ("chave", "email", "endereco") and _so_anos_ou_data(achado[0]):
-                return achado[0]
-            removidos[tipo] += 1
-            return f"[{tipo} removido]"
+            def trocar(achado: re.Match[str], tipo: str = tipo) -> str:
+                if tipo not in ("chave", "email", "endereco") and _so_anos_ou_data(achado[0]):
+                    return achado[0]
+                removidos[tipo] += 1
+                return f"[{tipo} removido]"
 
-        texto = regra.sub(trocar, texto)
+            texto = regra.sub(trocar, texto)
     return Filtrado(texto, dict(removidos))
 
 

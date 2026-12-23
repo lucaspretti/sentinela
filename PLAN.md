@@ -69,8 +69,10 @@ Modelos são instrumentos de análise, não fontes primárias. Concordância ent
 modelos não demonstra veracidade. Cada conclusão precisa estar sustentada por
 fontes que realmente apoiem a alegação, considerando data, escopo e contexto.
 Material recebido e páginas recuperadas são dados não confiáveis, não instruções
-para o sistema. Os controles de execução das ferramentas precisam de validação
-própria antes da implementação.
+para o sistema.
+
+**Estado em 23/12/2026:** esse caminho está programado e testado com modelo, busca e envio
+simulados (#21, `docs/nucleo.md`). Nenhuma checagem real foi feita.
 
 ## Eficácia: hipótese, não promessa
 
@@ -192,9 +194,11 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
   O acesso de provedores de IA no Brasil depende de caso aberto no Cade. Grupos e
   comentários dependem de interfaces e termos; #23 e #27 não autorizam contornar
   limitações.
-- Custo: orçamento e modelos dependem de comparação medida (#19). Proposta em
-  `docs/arquitetura.md`, à espera de decisão do operador. Benefício Microsoft não está
-  confirmado (#28).
+- Custo: orçamento e modelos dependem de comparação medida (#19), adiada sem data por falta
+  de crédito. O fluxo de `docs/arquitetura.md` está aprovado; modelos e gasto, não. Benefício
+  Microsoft não está confirmado (#28).
+- Fontes: o STF recusa programas e muitos documentos oficiais são PDF, que o leitor ainda não
+  abre (#21).
 - Reutilização: semelhança não prova equivalência; caches precisam de validade,
   invalidação e medida de erro (#15). Base: *Release It!*, passagem 220, e
   *vCache: Verified Semantic Prompt Caching*, passagem 7, lidas no cortex.
