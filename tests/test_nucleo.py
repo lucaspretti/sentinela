@@ -90,6 +90,47 @@ def test_evidencia_cabe_no_limite_e_prefere_o_que_trata_do_assunto(mundo):
     assert [t.numero for t in trechos] == sorted(t.numero for t in trechos)
 
 
+def _mostrados(mundo, texto, limite=6_000):
+    mundo.usar_paginas(pagina("https://exemplo.com/longa", texto))
+    mundo.limites = Limites(teto_diario=1_000_000, caracteres_de_evidencia=limite)
+    mundo.modelo.conclusoes = [INCERTA | {"novas_consultas": []}]
+    mundo.perguntar()
+    trechos = mundo.modelo.pedidos[0].trechos
+    assert sum(len(t.texto) for t in trechos) <= limite
+    return "\n".join(t.texto for t in trechos)
+
+
+def test_linha_no_meio_da_tabela_chega_com_o_titulo_dela(mundo):
+    """No PDF, a linha do estado não repete o assunto: quem trata dele é o título, vários pedaços antes."""
+    linhas = [f"Estado{n} " + " ".join(f"{n}.{ano}" for ano in range(100, 190)) for n in range(5)]
+    tabela = "Voto de maiores de 70 anos, por estado, obrigado ou não\n" + "\n".join(linhas)
+    outras = [f"Página {n}. " + "Assunto sem relação nenhuma. " * 90 for n in range(8)]
+    mostrado = _mostrados(mundo, "\f".join([*outras[:4], tabela, *outras[4:]]))
+    assert all(li in mostrado.replace("\n", " ") for li in linhas)
+
+
+def test_prova_que_continua_no_pedaco_vizinho_chega_junto(mundo):
+    longe = "Outra coisa qualquer. " * 200
+    meio = "Enchimento sem assunto. " * 27
+    texto = f"{longe}\nVale o que vem abaixo. {meio}\nQuem tem mais de 70 anos não é obrigado a votar. {meio}Salvo o disposto a seguir.\n{longe}"
+    mostrado = _mostrados(mundo, texto, limite=5_000)
+    assert "Vale o que vem abaixo." in mostrado and "Salvo o disposto a seguir." in mostrado
+
+
+def test_contexto_cabe_no_que_sobrou(mundo):
+    """Oito páginas curtas do assunto quase enchem o espaço. O contexto da nona não pode passar do limite."""
+    curtas = [f"Votar com mais de 70 anos: quem não é obrigado, caso {n}. " + "Votar anos obrigado. " * 29 for n in range(8)]
+    comprida = "Mais de 70 anos. " + "Enchimento sem assunto. " * 120
+    _mostrados(mundo, "\f".join([*curtas, comprida]))
+
+
+def test_contexto_nao_expulsa_os_outros_trechos_do_assunto(mundo):
+    """Metade do espaço continua sendo da ordem por assunto."""
+    paginas = [f"Fato{n}: voto de quem tem mais de 70 anos. " + f"Enchimento{n} longo e sem assunto. " * 100 for n in range(6)]
+    mostrado = _mostrados(mundo, "\f".join(paginas), limite=8_000)
+    assert all(f"Fato{n}:" in mostrado for n in range(6))
+
+
 def test_leitura_mais_cara_possivel_cabe_no_limite_de_tokens():
     """Duas rodadas de busca, com uma correção: três leituras. Em português dá cerca de 3 letras por token."""
     limites = Limites()

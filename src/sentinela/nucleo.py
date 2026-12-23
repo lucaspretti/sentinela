@@ -380,16 +380,28 @@ class Nucleo:
         )
 
     def _escolher(self, ex: _Execucao, alegacao: Alegacao, numeros: Sequence[int]) -> list[Trecho]:
-        """Os trechos que mais tratam da alegação, até o tamanho máximo, na ordem da página."""
+        """Os trechos que mais tratam da alegação, até o tamanho máximo, na ordem da página.
+
+        Metade do espaço dá contexto aos primeiros: a regra que continua no pedaço seguinte, a linha da tabela
+        que só faz sentido com o título.
+        """
         todos = self._registro.trechos(ex.run_id, numeros)
         ordem = ordenar_por_assunto([t.texto for t in todos], " ".join([alegacao.texto, *alegacao.consultas]))
-        cabem, tamanho = [], 0
-        for trecho in (todos[i] for i in ordem):
-            if tamanho + len(trecho.texto) > self._limites.caracteres_de_evidencia:
-                break
-            tamanho += len(trecho.texto)
-            cabem.append(trecho)
-        return sorted(cabem, key=lambda t: t.numero)
+        livre = self._limites.caracteres_de_evidencia
+        para_contexto = livre // 2
+        cabem: dict[int, Trecho] = {}
+        for i in ordem:
+            if i not in cabem:
+                if len(todos[i].texto) > livre:
+                    break
+                cabem[i] = todos[i]
+                livre -= len(todos[i].texto)
+            for v in _contexto(todos, i):
+                if v not in cabem and len(todos[v].texto) <= min(para_contexto, livre):
+                    cabem[v] = todos[v]
+                    livre -= len(todos[v].texto)
+                    para_contexto -= len(todos[v].texto)
+        return sorted(cabem.values(), key=lambda t: t.numero)
 
     # Modelos, gasto e parada
 
@@ -529,6 +541,20 @@ def _titulo_seguro(pagina: Pagina) -> str:
         return conferir_texto(titulo, resposta.MAX_TITULO)
     except Reprovada:
         return host_de(pagina.url)
+
+
+def _contexto(trechos: Sequence[Trecho], i: int) -> list[int]:
+    """O que está em volta do trecho, do mais perto ao mais longe: no PDF, a página; fora dele, um de cada lado."""
+    aqui = trechos[i]
+    alcance = len(trechos) if aqui.pagina else 1
+    perto = []
+    for passo in (1, -1):
+        for n in range(1, alcance + 1):
+            v = i + passo * n
+            if not 0 <= v < len(trechos) or (trechos[v].url, trechos[v].pagina) != (aqui.url, aqui.pagina):
+                break
+            perto.append(v)
+    return sorted(perto, key=lambda v: abs(v - i))
 
 
 def _textos(entrada: Sequence) -> list[str]:

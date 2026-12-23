@@ -95,8 +95,9 @@ não existe banco em uso.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
   frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
 - **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
-- **Tabela de PDF vira linhas soltas,** sem o nome das colunas. Um modelo pode ler o número da coluna
-  errada, e a conferência não percebe, porque o trecho existe.
+- **Tabela de PDF vira linhas soltas.** O modelo recebe a página inteira junto com a linha, então o título e os
+  anos chegam. Ainda assim ele pode ler o número da coluna errada, e a conferência não percebe, porque o
+  trecho existe.
 - **Texto riscado é ignorado,** porque nas leis do Planalto ele é o texto revogado. Uma página que risque
   algo ainda válido seria lida sem essa parte.
 - **Frase cortada pelo modelo:** em "A, então B", o código checa a frase inteira mesmo que o modelo devolva só
@@ -136,6 +137,7 @@ não existe banco em uso.
 | PDF lido em processo separado e limitado | Adkins et al., *Building Secure and Reliable Systems*, 2020, cap. 11: separar a parte que trata dado não confiável, inclusive quando usa biblioteca de fora. *The Site Reliability Workbook*: limite de recursos transforma consumo excessivo numa falha contida | Abrir um processo custa cerca de 0,3 s por documento |
 | `pypdf`, e não o leitor do Chrome (`pypdfium2`) | Mesmo texto útil nos cinco documentos do corpus. Escrita só em Python, falha travando, sem dar controle do processo. [Comparação na #21](https://github.com/lucaspretti/sentinela/issues/21#issuecomment-8001890263) | É cerca de seis vezes mais lenta no documento de 424 páginas, e tem [120 avisos de segurança](https://osv.dev/list?q=pypdf&ecosystem=PyPI), quase todos de travamento. O GitHub avisa quando sai correção |
 | Dizer a página na resposta | Shankar e Husain, *Evals for AI Engineers*, 2026: a extração costuma ser a maior fonte de erro em PDF, com tabelas quebradas e ordem trocada. Com a página, a pessoa confere no original | Alguns aplicativos ignoram o `#page=` do link |
+| Entregar o trecho com o que está em volta: a página, no PDF, e um vizinho de cada lado fora dele | Grainger, Turnbull e Irwin, *AI-Powered Search*, cap. 15: pedaço grande dilui o assunto, pequeno perde o contexto na borda. Huyen, *AI Engineering*, "Retrieval Optimization": pedaço solto pode não dizer do que trata | Gasta metade do espaço da evidência. No desenvolvimento, os 57 trechos citados pelo modelo continuaram chegando, todos com o pedaço seguinte (antes, 48) |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 
 **Duas falhas achadas no caminho.** A primeira versão do filtro travava com uma mensagem feita de
