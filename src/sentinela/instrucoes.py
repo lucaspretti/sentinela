@@ -16,7 +16,7 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
 from .tipos import PedidoDeConclusao, Trecho
 
-VERSAO = "v6"
+VERSAO = "v7"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -59,6 +59,8 @@ Regras:
   pessoa, os trechos a contradizem, mesmo sem citar essa pessoa.
 - O calendário e o significado comum das palavras você pode usar. Fato, número e lei, só os dos trechos.
 - Um trecho parecido, de outro ano, lugar ou assunto, não serve de prova.
+- Notícia de antes não prova o que a alegação diz ter acontecido depois. Previsão, projeção ou plano não é anúncio nem
+  fato. Se a alegação apresenta como novo algo antigo, ela é "enganoso_por_contexto". Lei vale até ser mudada.
 - Confira números, datas, unidades e a quem cada número se refere.
 - Se a regra tem etapas ou data para começar, faça a conta e use a que vale na data de referência.
 - Norma e órgão competente valem mais que texto de terceiros.
@@ -97,18 +99,40 @@ def pedir_entendimento(texto: str, paginas: Sequence[str], referencia: date) -> 
     return f"{_dados(partes)}\n\nData de referência: {referencia:%d/%m/%Y}."
 
 
-def _dia(dia: date | None) -> str:
-    return f"publicada em {dia:%d/%m/%Y}" if dia else "sem data de publicação"
+def _quantos(n: int, um: str, varios: str) -> str:
+    return f"{n} {um if n == 1 else varios}"
 
 
-def _cabecalho(trecho: Trecho) -> str:
+def _idade(publicada: date, referencia: date) -> str:
+    """A conta já feita: situar a fonte e a alegação na mesma linha do tempo ajuda quem checa.
+
+    Allein et al., *Implicit Temporal Reasoning for Evidence-Based Fact-Checking*, 2023 (arXiv:2302.12569).
+    """
+    dias = (referencia - publicada).days
+    if dias <= 0:
+        return "no dia de referência"
+    meses = (referencia.year - publicada.year) * 12 + referencia.month - publicada.month - (referencia.day < publicada.day)
+    if dias < 60:
+        quanto = _quantos(dias, "dia", "dias")
+    elif meses < 12:
+        quanto = _quantos(meses, "mês", "meses")
+    else:
+        quanto = _quantos(meses // 12, "ano", "anos")
+        if meses % 12:
+            quanto += f" e {_quantos(meses % 12, 'mês', 'meses')}"
+    return f"{quanto} antes da data de referência"
+
+
+def _cabecalho(trecho: Trecho, referencia: date) -> str:
     oficial = "site oficial" if trecho.oficial else "site não oficial"
-    return f"[{trecho.numero}] {trecho.nome} ({oficial}, {_dia(trecho.publicada_em)})"
+    dia = trecho.publicada_em
+    quando = f"publicada em {dia:%d/%m/%Y}, {_idade(dia, referencia)}" if dia else "sem data de publicação"
+    return f"[{trecho.numero}] {trecho.nome} ({oficial}, {quando})"
 
 
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     """A alegação vai depois das fontes: fica perto da resposta, longe do texto comprido."""
-    linhas = [_dados([f"{_cabecalho(t)}\n{t.texto}" for t in pedido.trechos])]
+    linhas = [_dados([f"{_cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
     linhas.append(f"Data de referência: {pedido.referencia:%d/%m/%Y}. A alegação vale para essa data.")
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:

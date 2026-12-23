@@ -17,7 +17,7 @@ import relatar
 
 from sentinela import instrucoes
 from sentinela.config import Limites
-from sentinela.tipos import Pagina, SaidaDoModelo
+from sentinela.tipos import Pagina, PedidoDeConclusao, SaidaDoModelo, Trecho
 
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -506,3 +506,23 @@ def test_json_hostil_nao_trava():
     inicio = time.perf_counter()
     instrucoes.ler_json("{" + "}" + "[" * 100_000 + "}" * 100_000)
     assert time.perf_counter() - inicio < 1
+
+
+@pytest.mark.parametrize(
+    ("publicada", "dito"),
+    [
+        (None, "sem data de publicação"),
+        (date(2026, 10, 29), "publicada em 29/10/2026, no dia de referência"),
+        (date(2026, 10, 28), "publicada em 28/10/2026, 1 dia antes da data de referência"),
+        (date(2026, 9, 1), "publicada em 01/09/2026, 58 dias antes da data de referência"),
+        (date(2026, 3, 29), "publicada em 29/03/2026, 7 meses antes da data de referência"),
+        (date(2024, 8, 7), "publicada em 07/08/2024, 2 anos e 2 meses antes da data de referência"),
+        (date(2025, 9, 28), "publicada em 28/09/2025, 1 ano e 1 mês antes da data de referência"),
+        (date(2023, 10, 29), "publicada em 29/10/2023, 3 anos antes da data de referência"),
+    ],
+)
+def test_idade_da_fonte_vai_por_extenso_para_o_modelo(publicada, dito):
+    """O modelo confirmou algo de 2026 com notícia de 2024 (eval-w07, segunda medição da #24)."""
+    trecho = Trecho(1, "texto", "https://a.com/", "Título", publicada, date(2026, 12, 1), False)
+    pedido = PedidoDeConclusao("alegação", [trecho], date(2026, 10, 29), None, False)
+    assert f"(site não oficial, {dito})" in instrucoes.pedir_conclusao(pedido)
