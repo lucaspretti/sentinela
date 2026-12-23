@@ -186,8 +186,12 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
 
 - Eficácia social: bons resultados offline não garantem menos compartilhamento.
   #24 e #25 separam as duas perguntas e incluem danos a informação verdadeira.
-- Plataforma: WhatsApp, grupos e comentários dependem de interfaces e termos
-  verificados; #23 e #27 não autorizam contornar limitações.
+- Plataforma: a leitura de 23/12/2026 indica que o WhatsApp é viável com condições
+  (`docs/viabilidade-whatsapp.md`): a Meta pode classificar o serviço como provedor de IA,
+  a política restringe serviços ligados a política, e uma entidade real precisa assinar.
+  O acesso de provedores de IA no Brasil depende de caso aberto no Cade. Grupos e
+  comentários dependem de interfaces e termos; #23 e #27 não autorizam contornar
+  limitações.
 - Custo: orçamento e modelos dependem de comparação medida (#19). Proposta em
   `docs/arquitetura.md`, à espera de decisão do operador. Benefício Microsoft não está
   confirmado (#28).
