@@ -26,11 +26,12 @@ from .conferencia import (
 )
 from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
+from .evidencia import escolher
 from .filtro import filtrar, tem_dado_pessoal
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
-from .texto import ordenar_por_assunto
+from .texto import normalizar
 from .tipos import (
     Busca,
     Canal,
@@ -48,6 +49,11 @@ from .tipos import (
 )
 
 ENVIO_FALHOU = "envio_falhou"
+PALAVRAS_DE_UMA_FONTE = 3  # diferentes, com três letras ou mais, fora as de baixo
+_DE_TABELA = set(
+    "data mes ano dia valor valores total media numero unidade periodo janeiro fevereiro marco abril maio junho julho "
+    "agosto setembro outubro novembro dezembro jan fev mar abr mai jun jul ago set out nov dez".split()
+)
 
 
 @dataclass(frozen=True)
@@ -85,6 +91,7 @@ class _Medidor:
     buscas: int = 0
     paginas: int = 0
     tokens: int = 0
+    ultima_leitura: int = 0  # tokens
     vistas: set[str] = field(default_factory=set)
 
 
@@ -219,6 +226,8 @@ class Nucleo:
             except Reprovada as reprovada:
                 codigo = reprovada.codigo
                 self._registro.evento(ex.run_id, "entender", codigo)
+                if not self._cabe_outra(medidor):
+                    break
         raise FalhaTecnica(codigo)
 
     def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
@@ -256,18 +265,24 @@ class Nucleo:
         consultas: Sequence[str] = alegacao.consultas
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
-            buscas += consultas
-            novos = self._buscar_e_abrir(ex, medidor, consultas)
-            numeros += novos
-            if not numeros:
-                self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
-                return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
-            if parecer and not novos:  # nada mudou: ler de novo gastaria o mesmo para dizer o mesmo
-                break
-            parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
-            if parecer.conclusao != Conclusao.INCONCLUSIVO or not parecer.novas_consultas:
+            try:
+                novos = self._buscar_e_abrir(ex, medidor, consultas)
+                buscas += consultas
+                numeros += novos
+                if not numeros:
+                    self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
+                    return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
+                if parecer and not novos:  # ler de novo gastaria o mesmo para dizer o mesmo
+                    break
+                parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
+            except FalhaTecnica as falha:
+                if not parecer:
+                    raise
+                self._registro.evento(ex.run_id, "alegacao", falha.causa)  # a primeira rodada continua valendo
                 break
             consultas = parecer.novas_consultas
+            if parecer.conclusao != Conclusao.INCONCLUSIVO or not consultas or not self._cabe_outra(medidor):
+                break
 
         versao = self._registro.criar_checagem(
             ex.run_id,
@@ -314,6 +329,9 @@ class Nucleo:
                 if len(pagina.url) > resposta.MAX_URL or not pagina.texto.strip():
                     self._registro.evento(ex.run_id, "abrir", "pagina_sem_uso")
                     continue
+                if not _tem_assunto(pagina):
+                    self._registro.evento(ex.run_id, "abrir", "pagina_sem_assunto")
+                    continue
                 limpa = replace(pagina, titulo=_titulo_seguro(pagina))
                 numeros += self._registro.guardar_pagina(ex.run_id, limpa)
         return numeros
@@ -355,7 +373,8 @@ class Nucleo:
     def _concluir(
         self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
     ) -> Parecer:
-        trechos = self._escolher(ex, alegacao, numeros)
+        assunto = " ".join([alegacao.texto, *alegacao.consultas])
+        trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
         mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
         for _ in range(2):
@@ -373,23 +392,13 @@ class Nucleo:
             except Reprovada as reprovada:
                 problema = reprovada
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+                if not self._cabe_outra(medidor):
+                    break
         if not problema.sem_sustento:
             raise FalhaTecnica(problema.codigo)
         return Parecer(
             Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,)
         )
-
-    def _escolher(self, ex: _Execucao, alegacao: Alegacao, numeros: Sequence[int]) -> list[Trecho]:
-        """Os trechos que mais tratam da alegação, até o tamanho máximo, na ordem da página."""
-        todos = self._registro.trechos(ex.run_id, numeros)
-        ordem = ordenar_por_assunto([t.texto for t in todos], " ".join([alegacao.texto, *alegacao.consultas]))
-        cabem, tamanho = [], 0
-        for trecho in (todos[i] for i in ordem):
-            if tamanho + len(trecho.texto) > self._limites.caracteres_de_evidencia:
-                break
-            tamanho += len(trecho.texto)
-            cabem.append(trecho)
-        return sorted(cabem, key=lambda t: t.numero)
 
     # Modelos, gasto e parada
 
@@ -412,10 +421,15 @@ class Nucleo:
             if servico not in self._config.versoes_aprovadas:
                 self._parar(ex, Nivel.RESPOSTAS, "modelo_nao_aprovado")
             medidor.tokens += saida.tokens
+            medidor.ultima_leitura = saida.tokens
             if medidor.tokens > self._limites.tokens_por_alegacao:
                 raise FalhaTecnica("tokens_demais")
             return saida
         raise FalhaTecnica("fornecedores_fora")
+
+    def _cabe_outra(self, medidor: _Medidor) -> bool:
+        """Outra leitura do tamanho da última passaria do limite? Então não se paga por ela."""
+        return medidor.tokens + medidor.ultima_leitura <= self._limites.tokens_por_alegacao
 
     def _antes_de_pagar(self, ex: _Execucao, custo_maximo: int, *textos: str) -> date:
         """Confere a parada, as chaves e o teto antes de cada chamada que sai do sistema."""
@@ -529,6 +543,16 @@ def _titulo_seguro(pagina: Pagina) -> str:
         return conferir_texto(titulo, resposta.MAX_TITULO)
     except Reprovada:
         return host_de(pagina.url)
+
+
+def _tem_assunto(pagina: Pagina) -> bool:
+    """Uma página só de datas e números não diz do que são os números.
+
+    Na #24, uma série do Banco Central em que negativo quer dizer superávit foi lida como déficit, e uma alegação
+    verdadeira saiu como falsa. Quem abrisse o link também não teria como saber.
+    """
+    palavras = {p for p in normalizar(f"{pagina.titulo} {pagina.texto}").split() if len(p) > 2 and p.isalpha()}
+    return len(palavras - _DE_TABELA) >= PALAVRAS_DE_UMA_FONTE
 
 
 def _textos(entrada: Sequence) -> list[str]:

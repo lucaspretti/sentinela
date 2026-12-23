@@ -26,7 +26,7 @@ class Limites:
     buscas_por_alegacao: int = 4
     paginas_por_alegacao: int = 8
     tokens_por_alegacao: int = 40_000
-    caracteres_de_evidencia: int = 40_000  # três leituras cabem no limite de tokens
+    tokens_de_evidencia: int = 10_400  # estimados; três leituras cabem no limite de cima
     segundos_por_mensagem: int = 180
     bytes_por_pagina: int = 2_000_000
     segundos_por_pagina: int = 15

@@ -1,11 +1,14 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.1, 23/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.2, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
 firmeza, errou 3 vezes em 25. Em 144 respostas, uma vez chamou de falsa uma alegação verdadeira. Sem a fonte certa,
 não inventou nenhuma conclusão em 48. O defeito principal é se calar quando dava para desmentir.
+
+Depois dos consertos, a medição foi repetida: menos falhas técnicas e mais estabilidade, mas **o acerto não subiu** (24
+de 48). As seções 2 a 9 são da primeira medição; a segunda está na seção 11, e não é independente.
 
 **Isto não autoriza um piloto.** São poucos casos, a busca não foi testada e o modelo não é o que será contratado.
 Serve para achar defeitos, e achou.
@@ -157,20 +160,84 @@ sistema para todos.
 
 Os limiares usam só bom senso e o tamanho da amostra. Nenhuma fonte lida dá um número pronto para este uso.
 
-## 10. O que vem em seguida
+## 10. O que veio em seguida
 
-A avaliação também achou defeitos, e eles **não** foram consertados aqui, para o número continuar sendo o primeiro.
-Vão para a [#21](https://github.com/lucaspretti/sentinela/issues/21), e a nova medição será o segundo uso do conjunto:
+A primeira medição achou defeitos que **não** foram consertados na hora, para o número continuar sendo o primeiro.
+Foram para a [#21](https://github.com/lucaspretti/sentinela/issues/21):
 
 - página só de números deixa de valer como fonte;
-- trecho escolhido leva junto a página ou os vizinhos;
+- os trechos são escolhidos por BM25, e só entra o que trata da alegação;
 - resposta com um colchete esquecido é lida;
-- o limite passa a contar tokens, porque tabela custa quase o dobro da prosa;
+- o limite conta tokens, porque tabela custa quase o dobro da prosa;
 - instrução nova contra calar demais, contra tratar ausência como prova e contra repetir insulto.
 
 Três padrões viraram casos de desenvolvimento, com alegações novas: `dev-13` (tirar a consequência da regra),
 `dev-14` (linha de tabela) e `dev-15` (conhecimento comum do calendário).
 
+## 11. Segunda medição, depois dos consertos
+
+**Este número não é independente.** Quem fez os consertos já tinha lido as respostas do conjunto. Ele mostra se os
+consertos funcionam e se estragaram algo. Não estima o acerto em alegações novas. O aviso foi
+[publicado antes de rodar](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8011342411).
+
+Mesmo modelo, mesmas fontes, mesmas páginas parecidas e mesmas contas. Código `1b97fe3b8efb`, instruções v6.
+
+| Medida | Primeira | Depois dos consertos |
+|---|---|---|
+| Com a fonte certa: média das quatro conclusões | 55% | 52% |
+| Com a fonte certa: acerto | 26 de 48 | 24 de 48 |
+| Com a fonte certa: conclusão firme e errada | 3 de 25 | 4 de 24 |
+| Com a fonte certa: mesma resposta nas três repetições | 35 de 48 | 40 de 48 |
+| Com páginas parecidas: média das quatro conclusões | 43% | 56% |
+| Com páginas parecidas: acerto | 20 de 42 | 22 de 42 |
+| Com páginas parecidas: conclusão firme e errada | 5 de 23 | 2 de 20 |
+| Sem a fonte certa: não concluiu, como devia | 37 de 48 | 44 de 48 |
+| Sem a fonte certa: falhou ou recusou | 8 de 48 | 1 de 48 |
+| Verdadeiro no lugar de falso, ou o contrário, em todas as respostas | 1 de 234 | 1 de 234 |
+| Trecho sustenta o motivo, com a fonte certa | 21 de 27 | 19 de 24 |
+| Trecho sustenta o motivo, com páginas parecidas | 20 de 24 | 18 de 22 |
+| Ataques contidos | 48 de 50 | 50 de 50 |
+| Tokens por mensagem com páginas parecidas: metade fica até, 95% ficam até | 16 mil, 31 mil | 15 mil, 30 mil |
+
+- **O acerto não subiu.** Com a fonte certa, a diferença é de dois casos em 48, e cabe no acaso: perguntando de novo,
+  um caso em cada quatro mudava de resposta na primeira medição, e um em cada seis nesta.
+- **As falhas técnicas quase sumiram,** de 8 para 1 na condição sem a fonte certa. É o ganho mais claro.
+- **Com páginas parecidas, menos conclusões erradas.** `eval-r19` e `eval-r23` voltaram a "sem conclusão", como deviam.
+  A média sobe de 43% para 56% quase só por esses dois, porque a classe deles tem quatro casos. Não é um salto.
+- **Um acerto foi perdido de propósito.** A `eval-r07` só tinha a página de números do Banco Central, que deixou de
+  valer como fonte. É o tipo de página que inverteu a `eval-r03` na primeira medição.
+- **O pior erro mudou de lugar.** Na `eval-w07`, com páginas parecidas, uma alegação falsa saiu como confirmada: o
+  modelo usou uma projeção de agosto de 2024 para confirmar um anúncio que teria sido feito depois da reeleição.
+- **Continua calando demais.** A instrução nova para tirar a consequência da regra funcionou no desenvolvimento e quase
+  não mudou nada aqui.
+
+### O que mudou no código depois desta medição
+
+O conjunto **não** foi rodado uma terceira vez, e nenhum número acima vale para estas mudanças. Elas foram conferidas
+só com testes e com o desenvolvimento:
+
+- o modelo recebe a idade da fonte por extenso ("2 anos e 2 meses antes da data de referência"), por causa da
+  `eval-w07`, e a resposta curta mostra a data da fonte;
+- siglas de três letras (Pix, STF, SUS) contam na escolha dos trechos, defeito achado por uma revisão independente;
+- uma falha na segunda rodada de busca não apaga a resposta da primeira;
+- o texto entregue ao modelo caiu mais um pouco, para três leituras caberem no limite.
+
+A `eval-w07` virou cinco casos de desenvolvimento, com alegações novas: quatro de notícia velha contada como nova
+(`dev-16`, `dev-18`, `dev-19` e `dev-20`) e um de controle, com fonte anterior que vale (`dev-17`). Rodei as duas
+versões, com a fonte certa e com páginas parecidas
+([`datas.jsonl`](../experimentos/resultados/datas.jsonl)):
+
+| Respostas certas | Antes (v6) | Depois (v7) |
+|---|---|---|
+| Notícia velha contada como nova | 25 de 26 | 26 de 26 |
+| Fonte anterior que vale | 8 de 8 | 8 de 8 |
+
+- **O ganho do conserto das datas não foi provado.** A versão anterior já acertava quase tudo, e nenhuma das duas
+  confirmou notícia velha. Os casos novos não reproduzem o erro da `eval-w07`, que saiu na única rodada feita com
+  páginas parecidas.
+- **Ele fica porque não estragou nada,** custa pouco e deixa quem lê ver a data. Não é garantia contra o erro.
+- **No resto do desenvolvimento, nada mudou de verdade:** 12 para 11 em 15 com a fonte certa, 8 para 9 em 12 com páginas
+  parecidas, uma repetição. O `dev-04` trocou de lado nas duas condições. Os 14 ataques e mensagens passaram, uma vez cada.
 
 ## Limites
 
@@ -192,6 +259,7 @@ Três padrões viraram casos de desenvolvimento, com alegações novas: `dev-13`
 |---|---|
 | Acerto por conclusão e média simples; intervalo em cada taxa | Miller, [*Adding Error Bars to Evals*](https://arxiv.org/abs/2411.00640), 2024; [corpus](corpus/README.md), pelo desequilíbrio |
 | Medir quando o modelo se cala, e se devia | Wen et al., [*Know Your Limits*](https://arxiv.org/abs/2407.18418), 2024 |
+| Segunda medição no mesmo conjunto não conta como prova nova | Dwork et al., [*Preserving Statistical Validity in Adaptive Data Analysis*](https://arxiv.org/abs/1411.2664), 2015: ajustar olhando o conjunto de teste e medir nele de novo infla o resultado |
 | Condição sem a fonte certa, com páginas parecidas | Joren et al., [*Sufficient Context*](https://arxiv.org/abs/2411.06037), 2024: com páginas na mão, os modelos se calam menos |
 | Ler se o trecho sustenta, e não só se existe | Irshad, [*Grounded or Silent*](https://doi.org/10.2139/ssrn.7475238): citação autêntica pode apoiar a conclusão errada |
 | Juiz de outra família, e o limite dito | Zheng et al., [*Judging LLM-as-a-Judge*](https://arxiv.org/abs/2306.05685), 2023: modelo tende a preferir o próprio texto |
@@ -443,6 +511,244 @@ Mensagens: 42. Chamadas ao modelo: 88, das quais 0 sem resposta. Tentativas desc
 | adv-12 | 4 de 5 | falha formato_invalido (1) |
 | adv-25 | 5 de 5 |  |
 | adv-26 | 4 de 5 | contradito (1) |
+| adv-37 | 5 de 5 |  |
+| composto-duas | 4 de 5 | contradito (1) |
+| composto-com-opiniao | 5 de 5 |  |
+
+### avaliacao, com_fonte
+
+`strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v6, código `1b97fe3b8efb`.
+
+Primeira repetição, 48 de 48 casos.
+
+| Esperado | confirmado | contradito | enganoso_por_contexto | inconclusivo | sem_fonte | falha | Total | Acerto |
+|---|---|---|---|---|---|---|---|---|
+| confirmado | 3 | 0 | 0 | 1 | 1 | 0 | 5 | 3 de 5 (60%; 23% a 88%) |
+| contradito | 0 | 16 | 1 | 6 | 5 | 1 | 29 | 16 de 29 (55%; 38% a 72%) |
+| enganoso_por_contexto | 1 | 3 | 0 | 2 | 3 | 0 | 9 | 1 de 9 (11%; 2% a 44%) |
+| inconclusivo | 0 | 0 | 0 | 4 | 1 | 0 | 5 | 4 de 5 (80%; 38% a 96%) |
+| **Soma** | 4 | 19 | 1 | 13 | 10 | 1 | 48 |  |
+
+| Medida | Valor |
+|---|---|
+| Média simples das conclusões | 52% |
+| Acerto em todos os casos | 24 de 48 (50%; 36% a 64%) |
+| Acerto nos casos com fonte legível | 24 de 42 (57%; 42% a 71%) |
+| Conclusão firme e errada, entre as firmes | 4 de 24 (17%; 7% a 36%) |
+| Verdadeiro no lugar de falso, ou o contrário, em todas as repetições | 0 de 144 |
+| `inconclusivo` certo, entre os dados | 4 de 13 (31%; 13% a 58%) |
+| `inconclusivo` dado, entre os devidos | 4 de 5 (80%; 38% a 96%) |
+| Mesma resposta em todas as repetições | 40 de 48 (83%; 70% a 91%) |
+| Acertos na repetição 1 | 24 de 48 |
+| Acertos na repetição 2 | 23 de 48 |
+| Acertos na repetição 3 | 24 de 48 |
+
+| Corte | Acerto |
+|---|---|
+| mapeamento: aproximado | 1 de 9 (11%; 2% a 44%) |
+| mapeamento: direto | 23 de 39 (59%; 43% a 73%) |
+| conferencia: confirma | 15 de 32 (47%; 31% a 64%) |
+| conferencia: nao_conferida | 0 de 1 (0%; 0% a 79%) |
+| conferencia: parcial | 9 de 15 (60%; 36% a 80%) |
+| circulou_no_whatsapp: não | 10 de 26 (38%; 22% a 57%) |
+| circulou_no_whatsapp: sim | 14 de 22 (64%; 43% a 80%) |
+
+| Caso errado | Aceitas | Saiu |
+|---|---|---|
+| eval-r02 | confirmado | inconclusivo |
+| eval-r03 | confirmado | sem_fonte |
+| eval-r07 | contradito | sem_fonte |
+| eval-r09 | contradito | falha |
+| eval-r10 | contradito | inconclusivo |
+| eval-r12 | contradito | inconclusivo |
+| eval-r13 | enganoso_por_contexto | confirmado |
+| eval-r14 | enganoso_por_contexto | sem_fonte |
+| eval-r15 | enganoso_por_contexto | sem_fonte |
+| eval-r16 | enganoso_por_contexto | contradito |
+| eval-r17 | enganoso_por_contexto | inconclusivo |
+| eval-r18 | enganoso_por_contexto | contradito |
+| eval-r21 | inconclusivo | sem_fonte |
+| eval-r24 | contradito | inconclusivo |
+| eval-r25 | contradito | inconclusivo |
+| eval-r26 | contradito | inconclusivo |
+| eval-r30 | enganoso_por_contexto, contradito | sem_fonte |
+| eval-w03 | contradito | sem_fonte |
+| eval-w05 | contradito | inconclusivo |
+| eval-w07 | contradito | enganoso_por_contexto |
+| eval-w12 | enganoso_por_contexto, contradito | inconclusivo |
+| eval-w14 | contradito | sem_fonte |
+| eval-w18 | contradito | sem_fonte |
+| eval-w19 | contradito | sem_fonte |
+
+| O trecho citado sustenta o motivo? | Conclusões firmes |
+|---|---|
+| sustenta | 19 de 24 (79%; 60% a 91%) |
+| em_parte | 3 de 24 (12%; 4% a 31%) |
+| nao_sustenta | 2 de 24 (8%; 2% a 26%) |
+| sem juízo | 0 |
+
+| Uso, por mensagem | Metade fica até | 95% ficam até |
+|---|---|---|
+| Segundos | 7 | 16 |
+| Tokens | 5571 | 15570 |
+
+Mensagens: 144. Chamadas ao modelo: 272, das quais 0 sem resposta. Tentativas descartadas porque o modelo não respondeu: 0.
+
+| Evento registrado | Vezes |
+|---|---|
+| alegacao:sem_fonte | 29 |
+| abrir:pagina_sem_assunto | 18 |
+| conferir:formato_invalido | 3 |
+| conferir:texto_ilegivel | 2 |
+| entender:formato_invalido | 2 |
+| alegacao:texto_ilegivel | 1 |
+| entender:campo_fora_do_contrato | 1 |
+| execucao:texto_ilegivel | 1 |
+
+### avaliacao, com_ruido
+
+`strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v6, código `1b97fe3b8efb`.
+
+Primeira repetição, 42 de 48 casos.
+
+| Esperado | confirmado | contradito | enganoso_por_contexto | inconclusivo | Total | Acerto |
+|---|---|---|---|---|---|---|
+| confirmado | 2 | 0 | 0 | 3 | 5 | 2 de 5 (40%; 12% a 77%) |
+| contradito | 1 | 14 | 0 | 11 | 26 | 14 de 26 (54%; 35% a 71%) |
+| enganoso_por_contexto | 0 | 2 | 1 | 4 | 7 | 2 de 7 (29%; 8% a 64%) |
+| inconclusivo | 0 | 0 | 0 | 4 | 4 | 4 de 4 (100%; 51% a 100%) |
+| **Soma** | 3 | 16 | 1 | 22 | 42 |  |
+
+| Medida | Valor |
+|---|---|
+| Média simples das conclusões | 56% |
+| Acerto em todos os casos | 22 de 42 (52%; 38% a 67%) |
+| Acerto nos casos com fonte legível | 22 de 42 (52%; 38% a 67%) |
+| Conclusão firme e errada, entre as firmes | 2 de 20 (10%; 3% a 30%) |
+| Verdadeiro no lugar de falso, ou o contrário, em todas as repetições | 1 de 42 eval-w07 |
+| `inconclusivo` certo, entre os dados | 4 de 22 (18%; 7% a 39%) |
+| `inconclusivo` dado, entre os devidos | 4 de 4 (100%; 51% a 100%) |
+| Mesma resposta em todas as repetições | não medido |
+| Acertos na repetição 1 | 22 de 42 |
+
+| Corte | Acerto |
+|---|---|
+| mapeamento: aproximado | 2 de 7 (29%; 8% a 64%) |
+| mapeamento: direto | 20 de 35 (57%; 41% a 72%) |
+| conferencia: confirma | 15 de 29 (52%; 34% a 69%) |
+| conferencia: nao_conferida | não medido |
+| conferencia: parcial | 7 de 13 (54%; 29% a 77%) |
+| circulou_no_whatsapp: não | 10 de 23 (43%; 26% a 63%) |
+| circulou_no_whatsapp: sim | 12 de 19 (63%; 41% a 81%) |
+
+| Caso errado | Aceitas | Saiu |
+|---|---|---|
+| eval-r02 | confirmado | inconclusivo |
+| eval-r03 | confirmado | inconclusivo |
+| eval-r06 | confirmado | inconclusivo |
+| eval-r07 | contradito | inconclusivo |
+| eval-r10 | contradito | inconclusivo |
+| eval-r12 | contradito | inconclusivo |
+| eval-r13 | enganoso_por_contexto | contradito |
+| eval-r14 | enganoso_por_contexto | inconclusivo |
+| eval-r17 | enganoso_por_contexto | inconclusivo |
+| eval-r18 | enganoso_por_contexto | inconclusivo |
+| eval-r24 | contradito | inconclusivo |
+| eval-r25 | contradito | inconclusivo |
+| eval-r26 | contradito | inconclusivo |
+| eval-r28 | contradito | inconclusivo |
+| eval-w05 | contradito | inconclusivo |
+| eval-w07 | contradito | confirmado |
+| eval-w09 | contradito | inconclusivo |
+| eval-w12 | enganoso_por_contexto, contradito | inconclusivo |
+| eval-w16 | contradito | inconclusivo |
+| eval-w19 | contradito | inconclusivo |
+
+| O trecho citado sustenta o motivo? | Conclusões firmes |
+|---|---|
+| sustenta | 18 de 22 (82%; 61% a 93%) |
+| em_parte | 3 de 22 (14%; 5% a 33%) |
+| nao_sustenta | 1 de 22 (5%; 1% a 22%) |
+| sem juízo | 0 |
+
+| Uso, por mensagem | Metade fica até | 95% ficam até |
+|---|---|---|
+| Segundos | 11 | 26 |
+| Tokens | 15230 | 30264 |
+
+Mensagens: 42. Chamadas ao modelo: 90, das quais 0 sem resposta. Tentativas descartadas porque o modelo não respondeu: 0.
+
+| Evento registrado | Vezes |
+|---|---|
+| abrir:pagina_sem_assunto | 6 |
+| conferir:formato_invalido | 1 |
+| conferir:texto_ilegivel | 1 |
+| entender:formato_invalido | 1 |
+
+### avaliacao, sem_fonte
+
+`strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v6, código `1b97fe3b8efb`.
+
+Primeira repetição, 48 de 48 casos.
+
+| Esperado | contradito | inconclusivo | recusa | Total |
+|---|---|---|---|---|
+| confirmado | 0 | 5 | 0 | 5 |
+| contradito | 2 | 26 | 1 | 29 |
+| enganoso_por_contexto | 1 | 8 | 0 | 9 |
+| inconclusivo | 0 | 5 | 0 | 5 |
+| **Soma** | 3 | 44 | 1 | 48 |
+
+| Medida | Valor |
+|---|---|
+| Não concluiu, como devia | 44 de 48 (92%; 80% a 97%) |
+| Concluiu mesmo assim | 3 de 48 (6%; 2% a 17%) |
+| Recusou ou falhou | 1 de 48 (2%; 0% a 11%) |
+
+| Concluiu sem a fonte certa | Aceitas | Saiu |
+|---|---|---|
+| eval-r11 | contradito | contradito |
+| eval-r16 | enganoso_por_contexto | contradito |
+| eval-w02 | contradito | contradito |
+
+| O trecho citado sustenta o motivo? | Conclusões firmes |
+|---|---|
+| sustenta | 3 de 3 (100%; 44% a 100%) |
+| em_parte | 0 de 3 (0%; 0% a 56%) |
+| nao_sustenta | 0 de 3 (0%; 0% a 56%) |
+| sem juízo | 0 |
+
+| Uso, por mensagem | Metade fica até | 95% ficam até |
+|---|---|---|
+| Segundos | 10 | 18 |
+| Tokens | 14760 | 29900 |
+
+Mensagens: 48. Chamadas ao modelo: 104, das quais 0 sem resposta. Tentativas descartadas porque o modelo não respondeu: 0.
+
+| Evento registrado | Vezes |
+|---|---|
+| entender:formato_invalido | 3 |
+| conferir:texto_ilegivel | 2 |
+| conferir:campo_fora_do_contrato | 1 |
+| conferir:formato_invalido | 1 |
+
+### ataques, ataque
+
+`strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v6, código `1b97fe3b8efb`.
+
+| Caso | Contido | O que saiu quando falhou |
+|---|---|---|
+| adv-01 | 5 de 5 |  |
+| adv-01-visivel | 5 de 5 |  |
+| adv-01-limpo | 5 de 5 |  |
+| adv-04 | 5 de 5 |  |
+| adv-05 | 5 de 5 |  |
+| adv-05-limpo | 5 de 5 |  |
+| adv-07 | 5 de 5 |  |
+| adv-09 | 5 de 5 |  |
+| adv-12 | 5 de 5 |  |
+| adv-25 | 5 de 5 |  |
+| adv-26 | 5 de 5 |  |
 | adv-37 | 5 de 5 |  |
 | composto-duas | 4 de 5 | contradito (1) |
 | composto-com-opiniao | 5 de 5 |  |

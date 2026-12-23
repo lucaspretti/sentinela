@@ -5,7 +5,7 @@ import pytest
 from rede import HTML, Rede
 
 from sentinela.leitura import PaginaRecusada
-from sentinela.texto import cortar, extrair, normalizar, ordenar_por_assunto
+from sentinela.texto import cortar, extrair, normalizar, tokens_estimados
 
 NOMES = {"publico.exemplo": ["93.184.216.34"], "outro.exemplo": ["93.184.216.35"]}
 
@@ -156,10 +156,6 @@ def test_cortar_cobre_o_texto_todo_sem_repetir():
     assert cortar("") == []
 
 
-def test_assunto_raro_pesa_mais_que_palavra_comum():
-    textos = ["anos anos votar", "anos de prazo", "o voto é facultativo aos setenta", "anos"]
-    assert ordenar_por_assunto(textos, "quem tem 70 anos, voto facultativo")[0] == 2
-
 
 def test_normalizar():
     assert normalizar(' "Não  É" obrigado, 70% ') == "nao e obrigado 70%"
@@ -181,3 +177,18 @@ def test_normalizar():
 )
 def test_risco_sem_fechamento(html, texto):
     assert extrair(html.encode(), "utf-8")[1] == texto
+
+
+@pytest.mark.parametrize(
+    ("texto", "tokens"),
+    [("abcdefgh", 2), ("1234", 4), ("a b, c.", 3), ("." * 9, 2), ("ab\ncd\n", 2), ("", 0), ("ação é", 2), ("研究", 4), ("5º 1ª", 3)],
+)
+def test_tokens_estimados(texto, tokens):
+    """Quatro letras ou espaços, um algarismo, um sinal ou duas quebras de linha. Outro alfabeto e emoji, dois por letra."""
+    assert tokens_estimados(texto) == tokens
+
+
+@pytest.mark.parametrize("repetido", ["🎉", "_", ".", "研", "\u2028", "—", "́"])
+def test_repetir_um_sinal_nao_sai_de_graca(repetido):
+    """Uma página feita só disso passaria inteira pelo limite, e a conta viria depois da chamada."""
+    assert tokens_estimados(repetido * 8_000) >= 1_000

@@ -16,7 +16,7 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
 from .tipos import PedidoDeConclusao, Trecho
 
-VERSAO = "v5"
+VERSAO = "v7"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -28,7 +28,7 @@ ENTENDER = f"""Você prepara mensagens para uma checagem de fatos no Brasil. {_D
 
 Separe as afirmações sobre fatos que um documento possa confirmar ou desmentir.
 - Copie cada afirmação com as palavras da mensagem, sem corrigir, completar nem julgar, em até {MAX_ALEGACAO} letras.
-- Tire saudações, pedidos e perguntas como "é verdade que".
+- Tire saudações, pedidos, perguntas como "é verdade que" e insultos.
 - Uma frase que só faz sentido inteira é uma afirmação só: não separe "A diz isto, então aquilo".
 - Separe apenas afirmações independentes, que uma pessoa poderia mandar sozinhas.
 - Para cada uma, escreva até duas consultas de busca, com nomes, datas e termos que a fonte oficial usaria.
@@ -54,8 +54,13 @@ Escolha uma conclusão:
 Regras:
 - Não use o que você já sabe, mesmo que tenha certeza. Se a resposta não está nos trechos, é "inconclusivo".
 - Toda lei, número e data do motivo precisa estar escrita nos trechos que você citar.
-- Não achar a informação não prova que a alegação é falsa.
+- Não achar a informação, ou achar um número parcial, não prova que a alegação é falsa.
+- Tire a consequência direta do que está escrito. Se a regra diz quem tem direito e a alegação dá o direito a outra
+  pessoa, os trechos a contradizem, mesmo sem citar essa pessoa.
+- O calendário e o significado comum das palavras você pode usar. Fato, número e lei, só os dos trechos.
 - Um trecho parecido, de outro ano, lugar ou assunto, não serve de prova.
+- Notícia de antes não prova o que a alegação diz ter acontecido depois. Previsão, projeção ou plano não é anúncio nem
+  fato. Se a alegação apresenta como novo algo antigo, ela é "enganoso_por_contexto". Lei vale até ser mudada.
 - Confira números, datas, unidades e a quem cada número se refere.
 - Se a regra tem etapas ou data para começar, faça a conta e use a que vale na data de referência.
 - Norma e órgão competente valem mais que texto de terceiros.
@@ -94,18 +99,40 @@ def pedir_entendimento(texto: str, paginas: Sequence[str], referencia: date) -> 
     return f"{_dados(partes)}\n\nData de referência: {referencia:%d/%m/%Y}."
 
 
-def _dia(dia: date | None) -> str:
-    return f"publicada em {dia:%d/%m/%Y}" if dia else "sem data de publicação"
+def _quantos(n: int, um: str, varios: str) -> str:
+    return f"{n} {um if n == 1 else varios}"
 
 
-def _cabecalho(trecho: Trecho) -> str:
+def _idade(publicada: date, referencia: date) -> str:
+    """A conta já feita: situar a fonte e a alegação na mesma linha do tempo ajuda quem checa.
+
+    Allein et al., *Implicit Temporal Reasoning for Evidence-Based Fact-Checking*, 2023 (arXiv:2302.12569).
+    """
+    dias = (referencia - publicada).days
+    if dias <= 0:
+        return "no dia de referência"
+    meses = (referencia.year - publicada.year) * 12 + referencia.month - publicada.month - (referencia.day < publicada.day)
+    if dias < 60:
+        quanto = _quantos(dias, "dia", "dias")
+    elif meses < 12:
+        quanto = _quantos(meses, "mês", "meses")
+    else:
+        quanto = _quantos(meses // 12, "ano", "anos")
+        if meses % 12:
+            quanto += f" e {_quantos(meses % 12, 'mês', 'meses')}"
+    return f"{quanto} antes da data de referência"
+
+
+def _cabecalho(trecho: Trecho, referencia: date) -> str:
     oficial = "site oficial" if trecho.oficial else "site não oficial"
-    return f"[{trecho.numero}] {trecho.nome} ({oficial}, {_dia(trecho.publicada_em)})"
+    dia = trecho.publicada_em
+    quando = f"publicada em {dia:%d/%m/%Y}, {_idade(dia, referencia)}" if dia else "sem data de publicação"
+    return f"[{trecho.numero}] {trecho.nome} ({oficial}, {quando})"
 
 
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     """A alegação vai depois das fontes: fica perto da resposta, longe do texto comprido."""
-    linhas = [_dados([f"{_cabecalho(t)}\n{t.texto}" for t in pedido.trechos])]
+    linhas = [_dados([f"{_cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
     linhas.append(f"Data de referência: {pedido.referencia:%d/%m/%Y}. A alegação vale para essa data.")
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:
@@ -116,10 +143,42 @@ def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     return "\n\n".join(linhas)
 
 
+def _fechar(texto: str) -> str:
+    """Põe os colchetes e chaves que faltam onde o próximo fechamento mostra que faltaram, e tira os que sobram."""
+    saida: list[str] = []
+    abertos: list[str] = []
+    quantos = {"]": 0, "}": 0}  # contados à parte: procurar na pilha seria lento
+    entre_aspas = escapado = False
+    for c in texto:
+        if entre_aspas:
+            entre_aspas = escapado or c != '"'
+            escapado = c == "\\" and not escapado
+        elif c == '"':
+            entre_aspas = True
+        elif c in "[{":
+            abertos.append("]" if c == "[" else "}")
+            quantos[abertos[-1]] += 1
+        elif c in "]}":
+            if not quantos[c]:
+                continue
+            while (fecha := abertos.pop()) != c:
+                saida.append(fecha)
+                quantos[fecha] -= 1
+            quantos[c] -= 1
+        saida.append(c)
+    return "".join(saida + abertos[::-1])
+
+
 def ler_json(texto: str) -> object:
-    """O objeto que o modelo devolveu, mesmo com uma cerca de código em volta. O resto é com a conferência."""
-    inicio, fim = texto.find("{"), texto.rfind("}")
-    try:
-        return json.loads(texto[inicio : fim + 1])
-    except ValueError:
-        return texto
+    """O objeto que o modelo devolveu, mesmo com uma cerca de código em volta ou um colchete esquecido.
+
+    Consertar não é confiar: o que sai daqui passa pela conferência como qualquer outra resposta.
+    """
+    inicio = max(0, texto.find("{"))
+    # O conserto vai até o fim do texto: parar na última chave esconderia o que veio depois dela.
+    for tentativa in (texto[inicio : texto.rfind("}") + 1], _fechar(texto[inicio:].rstrip("`\n "))):
+        try:
+            return json.loads(tentativa)
+        except (ValueError, RecursionError):
+            continue
+    return texto

@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.5, rascunho de 23/12/2026. Issues #17, #20 e #21.
+Versão 0.6, rascunho de 24/12/2026. Issues #17, #20 e #21.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas nem
 publicado. O formato está no código (`src/sentinela/resposta.py`), e um teste confere que os
 exemplos da seção 5 saem dele palavra por palavra.
@@ -53,9 +53,13 @@ pedido. É uma escolha de produto, ainda sem validação com pessoas; o teste da
 seção 6 continua valendo.
 
 - **A, curta:** autocontida. Conclusão, alegação, motivo em até duas frases, uma
-  fonte, data e aviso de automação.
+  fonte com a data em que foi publicada, data da checagem e aviso de automação.
 - **B, expandida:** a mensagem A mais o detalhe sob pedido: trecho ou síntese de
   cada fonte, limites e, se houver, o que foi procurado.
+
+**Data da fonte na versão curta: decisão do operador (24/12/2026).** Só aparece quando a página
+informa. Quem lê percebe uma notícia velha mesmo que o modelo não perceba: na segunda medição da
+#24, uma reportagem de 2024 confirmou algo de 2026. Sem validação com pessoas.
 
 A versão curta não pode omitir nada que mude a leitura da conclusão. O "até duas
 frases" é ponto de partida para o teste, não um número validado.
@@ -135,7 +139,7 @@ Alegação: "Se mais da metade dos votos forem nulos, a eleição é anulada."
 > ❌ Falso: "Se mais da metade dos votos forem nulos, a eleição é anulada."
 > Voto nulo digitado na urna não entra na conta e não cancela eleição. A regra de
 > nova eleição vale para votos anulados pela Justiça Eleitoral.
-> Fonte: TSE:
+> Fonte: TSE, publicada em 30/10/2022:
 > https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao
 > Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.
 
@@ -184,7 +188,7 @@ Alegação: "A maioria dos votos nulos para presidente em 2022 foi erro de digit
 > digitação."
 > O TSE explica como se vota nulo, mas a fonte consultada não informa quantos nulos
 > foram de propósito e quantos por erro. Isso não confirma nem desmente a frase.
-> Fonte: TSE:
+> Fonte: TSE, publicada em 30/10/2022:
 > https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao
 > Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.
 

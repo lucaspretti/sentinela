@@ -26,8 +26,9 @@ PDF, e os testes usam o `pytest`.
 | Filtro | `filtro.py` | Telefone, e-mail, documento, endereço, conta e chave saem antes do modelo |
 | Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado |
 | Leitura de PDF | `pdf.py`, `pdf_isolado.py` | Em processo separado, com tempo, memória e páginas contados, sem as chaves do projeto |
-| Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados |
+| Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados. Página só de números não vale como fonte |
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
+| Escolha dos trechos | `evidencia.py` | O que o modelo lê cabe no limite de tokens, na ordem do que mais trata da alegação |
 | Conferência | `conferencia.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira |
 | Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
@@ -95,8 +96,11 @@ não existe banco em uso.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
   frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
 - **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
-- **Tabela de PDF vira linhas soltas,** sem o nome das colunas. Um modelo pode ler o número da coluna
-  errada, e a conferência não percebe, porque o trecho existe.
+- **Tabela comprida de PDF é o ponto fraco da escolha de trechos.** O título diz o assunto e a linha só tem o nome e
+  os números, então a linha não é achada: 2 de 3 no teste. Pontuar junto com a página, com o título ou com o começo
+  dela não resolveu. E um modelo ainda pode ler o número da coluna errada, sem que a conferência perceba.
+- **O tamanho da evidência é uma estimativa de tokens,** ajustada no contador de um modelo local. Outro
+  fornecedor conta diferente. Quem barra de verdade é o limite por alegação, com o número que o modelo informa.
 - **Texto riscado é ignorado,** porque nas leis do Planalto ele é o texto revogado. Uma página que risque
   algo ainda válido seria lida sem essa parte.
 - **Frase cortada pelo modelo:** em "A, então B", o código checa a frase inteira mesmo que o modelo devolva só
@@ -110,9 +114,10 @@ não existe banco em uso.
 - Um PDF não diz quando foi publicado. A data em que o arquivo foi criado só serve para barrar o que é
   posterior à data de referência, e não aparece na resposta.
 - Página sem data conhecida é aceita. Só é barrada a que diz, ou que a busca estima, ser posterior.
-- A escolha de trechos compara palavras. Na Constituição, com 1.365 trechos, o artigo certo ficou em
-  1º lugar com uma consulta bem escrita e em 109º só com a frase da pessoa. Depende do modelo
-  escrever boas consultas.
+- **A escolha de trechos compara palavras,** então quase tudo depende das consultas que o modelo escreve. Em 23 fatos
+  escritos como uma pessoa escreveria, a prova chega em 21 com as consultas do Qwen4 local, e em 13 só com a frase
+  (`uv run python experimentos/entregar.py`, com `--so-a-frase` no segundo). Página em outra língua, ou que use outras
+  palavras, tende a ficar de fora. A saída conhecida é somar uma busca por sentido, que precisa de mais um modelo (#19).
 - Se o sistema cair no meio de uma checagem, aquela mensagem fica sem resposta. É de propósito: a
   alternativa seria arriscar responder duas vezes.
 - Entre a última leitura da chave de parada e o envio há um instante em que uma parada não alcança a
@@ -135,7 +140,11 @@ não existe banco em uso.
 | Apagar o dado pessoal antes do modelo | [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), seção 4 | Siyan et al., [PAPILLON](https://arxiv.org/abs/2410.17127), 2024: apagar detalhes pode piorar a resposta do modelo. Ainda não medido: nenhuma alegação do corpus tem dado que o filtro apague |
 | PDF lido em processo separado e limitado | Adkins et al., *Building Secure and Reliable Systems*, 2020, cap. 11: separar a parte que trata dado não confiável, inclusive quando usa biblioteca de fora. *The Site Reliability Workbook*: limite de recursos transforma consumo excessivo numa falha contida | Abrir um processo custa cerca de 0,3 s por documento |
 | `pypdf`, e não o leitor do Chrome (`pypdfium2`) | Mesmo texto útil nos cinco documentos do corpus. Escrita só em Python, falha travando, sem dar controle do processo. [Comparação na #21](https://github.com/lucaspretti/sentinela/issues/21#issuecomment-8001890263) | É cerca de seis vezes mais lenta no documento de 424 páginas, e tem [120 avisos de segurança](https://osv.dev/list?q=pypdf&ecosystem=PyPI), quase todos de travamento. O GitHub avisa quando sai correção |
+| Dizer ao modelo quanto tempo a fonte tem, e mostrar a data dela na resposta | Allein et al., [*Implicit Temporal Reasoning for Evidence-Based Fact-Checking*](https://arxiv.org/abs/2302.12569), 2023: situar alegação e fonte na mesma linha do tempo melhorou a checagem. A data na resposta é decisão do operador | O estudo treinou modelos próprios, em inglês. Aqui a conta vai por escrito no pedido, e [o ganho não foi provado](avaliacao.md#11-segunda-medição-depois-dos-consertos) |
 | Dizer a página na resposta | Shankar e Husain, *Evals for AI Engineers*, 2026: a extração costuma ser a maior fonte de erro em PDF, com tabelas quebradas e ordem trocada. Com a página, a pessoa confere no original | Alguns aplicativos ignoram o `#page=` do link |
+| Ordenar os trechos por BM25, sobre as cinco primeiras letras de cada palavra | Manning, Raghavan e Schütze, *Introduction to Information Retrieval*, cap. 11. Os parâmetros são os de costume | Não acha mais provas que o jeito anterior: entrega as mesmas com 28% menos texto na mediana, e o maior caso cai de 23 mil para 10 mil tokens |
+| Medir se a prova chega ao modelo, separado da conclusão (`experimentos/entregar.py`) | Shankar e Husain, *Evals for AI Engineers*, 2026: separar o erro de busca do erro de resposta, com perguntas reais, porque as copiadas do texto são fáceis demais | São 23 fatos: diferença de um ou dois é acaso |
+| Só os três primeiros trechos levam os vizinhos, e o que não tem relação não entra | Grainger, Turnbull e Irwin, *AI-Powered Search*, cap. 15: pedaço pequeno perde o contexto na borda. [*Context Length Alone Hurts*](https://arxiv.org/abs/2510.05381), 2025: texto comprido atrapalha mesmo com a prova presente | Dar contexto a todos parecia bom e tirava provas do lugar quando havia várias páginas. Reservar um espaço para cada página foi descartado antes de testar |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 
 **Duas falhas achadas no caminho.** A primeira versão do filtro travava com uma mensagem feita de

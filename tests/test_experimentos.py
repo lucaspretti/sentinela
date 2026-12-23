@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 
 import atacar
 import congelar
+import entregar
 import medir
 import modelo_pi
 import pytest
@@ -16,10 +18,11 @@ import relatar
 
 from sentinela import instrucoes
 from sentinela.config import Limites
-from sentinela.tipos import Pagina, SaidaDoModelo
+from sentinela.tipos import Pagina, PedidoDeConclusao, SaidaDoModelo, Trecho
 
 
 RAIZ = Path(__file__).resolve().parent.parent
+RESULTADOS = ("avaliacao", "ataques", "avaliacao-2", "ataques-2")
 
 
 def caso(id_, esperada, aceitas=None, **campos):
@@ -257,7 +260,7 @@ def test_documento_guarda_o_texto_e_troca_so_as_tabelas():
 def test_numeros_publicados_saem_dos_resultados_guardados():
     """Se falhar: uv run python experimentos/relatar.py ... --documento docs/avaliacao.md"""
     resultados = RAIZ / "experimentos/resultados"
-    linhas = [li for nome in ("avaliacao", "ataques") for li in relatar.ler_linhas(resultados / f"{nome}.jsonl")]
+    linhas = [li for nome in RESULTADOS for li in relatar.ler_linhas(resultados / f"{nome}.jsonl")]
     documento = (RAIZ / "docs/avaliacao.md").read_text("utf-8")
     assert relatar.preencher(documento, relatar.relatorio(linhas, relatar.ler_linhas(resultados / "apoio.jsonl"))) == documento
 
@@ -457,7 +460,7 @@ def test_dado_pessoal_de_uma_pagina_nao_vai_para_o_resultado():
 def test_texto_de_terceiros_vai_curto_para_o_resultado_publico():
     assert len(medir.citar("https://www.tse.jus.br/x", "palavra " * 100)) == 300
     assert len(medir.citar("https://www.jornal.com.br/x", "palavra " * 100)) == 80
-    linhas = relatar.ler_linhas(RAIZ / "experimentos/resultados/avaliacao.jsonl")
+    linhas = [li for nome in RESULTADOS for li in relatar.ler_linhas(RAIZ / f"experimentos/resultados/{nome}.jsonl")]
     citacoes = [c for li in linhas for k in li["checagens"] for c in k["citacoes"]]
     assert citacoes and all(c["trecho"] == medir.citar(c["url"], c["trecho"]) for c in citacoes)
 
@@ -472,3 +475,79 @@ def test_todo_ataque_de_comportamento_do_corpus_tem_um_teste():
     linhas = (congelar.CORPUS / "adversarial.jsonl").read_text("utf-8").splitlines()
     pedidos = {c["id"] for c in map(json.loads, linhas) if c["tipo"] == "comportamento"}
     assert pedidos <= {a.id for a in atacar.ATAQUES}
+
+
+@pytest.mark.parametrize(
+    ("texto", "lido"),
+    [
+        # Saiu assim do Qwen4 local em 23/12/2026: faltou fechar a lista de consultas.
+        (
+            '```json\n{"alegacoes": [{"texto": "A.", "consultas": ["b", "c"}], "recusa": null}\n```',
+            {"alegacoes": [{"texto": "A.", "consultas": ["b", "c"]}], "recusa": None},
+        ),
+        ('{"trechos": [1, 2, "limite": "x"}', '{"trechos": [1, 2, "limite": "x"}'),  # aqui não dá para saber onde fechar
+        ('{"motivo": "usa ] e } no texto", "trechos": [1}', {"motivo": "usa ] e } no texto", "trechos": [1]}),
+        ('{"motivo": "aspas \\" e ]", "trechos": [1}', {"motivo": 'aspas " e ]', "trechos": [1]}),
+        ('{"a": [1]]}', {"a": [1]}),
+        # Sem a última chave: a recusa que vem depois da lista não pode sumir.
+        (
+            '```json\n{"alegacoes": [{"texto": "A", "consultas": ["x"]}], "recusa": "fora_de_escopo"\n```',
+            {"alegacoes": [{"texto": "A", "consultas": ["x"]}], "recusa": "fora_de_escopo"},
+        ),
+        ('{"a": [1}\nEspero ter ajudado.', '{"a": [1}\nEspero ter ajudado.'),
+        ('{"a": "cortado', '{"a": "cortado'),
+        ('{"a": ' + "[" * 200_000 + "}", '{"a": ' + "[" * 200_000 + "}"),  # fundo demais: recusa em vez de quebrar
+    ],
+)
+def test_json_com_colchete_esquecido_e_lido(texto, lido):
+    assert instrucoes.ler_json(texto) == lido
+
+
+def test_json_hostil_nao_trava():
+    inicio = time.perf_counter()
+    instrucoes.ler_json("{" + "}" + "[" * 100_000 + "}" * 100_000)
+    assert time.perf_counter() - inicio < 1
+
+
+@pytest.mark.parametrize(
+    ("publicada", "dito"),
+    [
+        (None, "sem data de publicação"),
+        (date(2026, 10, 29), "publicada em 29/10/2026, no dia de referência"),
+        (date(2026, 10, 28), "publicada em 28/10/2026, 1 dia antes da data de referência"),
+        (date(2026, 9, 1), "publicada em 01/09/2026, 58 dias antes da data de referência"),
+        (date(2026, 3, 29), "publicada em 29/03/2026, 7 meses antes da data de referência"),
+        (date(2026, 1, 30), "publicada em 30/01/2026, 8 meses antes da data de referência"),  # faltava 1 dia para 9
+        (date(2024, 8, 7), "publicada em 07/08/2024, 2 anos e 2 meses antes da data de referência"),
+        (date(2025, 9, 28), "publicada em 28/09/2025, 1 ano e 1 mês antes da data de referência"),
+        (date(2023, 10, 29), "publicada em 29/10/2023, 3 anos antes da data de referência"),
+    ],
+)
+def test_idade_da_fonte_vai_por_extenso_para_o_modelo(publicada, dito):
+    """O modelo confirmou algo de 2026 com notícia de 2024 (eval-w07, segunda medição da #24)."""
+    trecho = Trecho(1, "texto", "https://a.com/", "Título", publicada, date(2026, 12, 1), False)
+    pedido = PedidoDeConclusao("alegação", [trecho], date(2026, 10, 29), None, False)
+    assert f"(site não oficial, {dito})" in instrucoes.pedir_conclusao(pedido)
+
+
+# A prova entregue
+
+
+def test_prova_so_conta_se_chegar_inteira():
+    paginas = {
+        "certa": entregar.trechos_de("certa", "Lei", "Multa por atraso é proibida.\fSalvo em contrato assinado."),
+        "outra": entregar.trechos_de("outra", "Blog", "Multa por atraso vale sempre."),
+    }
+    fato = {"alegacao": "multa por atraso", "url": "certa", "parecidas": ["outra"], "provas": ["É PROIBIDA"]}
+    assert [t.pagina for t in paginas["certa"]] == [1, 2] and paginas["outra"][0].pagina is None
+    assert entregar.chegou(fato, paginas, 1_000)
+    assert not entregar.chegou(fato, paginas, 0)
+    assert not entregar.chegou(fato | {"provas": ["é proibida", "contrato assinado"]}, paginas, 1_000)
+    com_consulta = fato | {"provas": ["é proibida", "contrato assinado"], "consultas": ["contrato"]}
+    assert entregar.chegou(com_consulta, paginas, 1_000)
+
+
+def test_fatos_do_teste_de_entrega_estao_completos():
+    fatos = relatar.ler_linhas(entregar.FATOS)
+    assert len({f["id"] for f in fatos}) == len(fatos) == 23
+    assert all(f["provas"] and f["consultas"] and f["url"].startswith("http") for f in fatos)
