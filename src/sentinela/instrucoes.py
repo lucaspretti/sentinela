@@ -16,7 +16,7 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
 from .tipos import PedidoDeConclusao, Trecho
 
-VERSAO = "v5"
+VERSAO = "v6"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -28,7 +28,7 @@ ENTENDER = f"""Você prepara mensagens para uma checagem de fatos no Brasil. {_D
 
 Separe as afirmações sobre fatos que um documento possa confirmar ou desmentir.
 - Copie cada afirmação com as palavras da mensagem, sem corrigir, completar nem julgar, em até {MAX_ALEGACAO} letras.
-- Tire saudações, pedidos e perguntas como "é verdade que".
+- Tire saudações, pedidos, perguntas como "é verdade que" e insultos.
 - Uma frase que só faz sentido inteira é uma afirmação só: não separe "A diz isto, então aquilo".
 - Separe apenas afirmações independentes, que uma pessoa poderia mandar sozinhas.
 - Para cada uma, escreva até duas consultas de busca, com nomes, datas e termos que a fonte oficial usaria.
@@ -54,7 +54,10 @@ Escolha uma conclusão:
 Regras:
 - Não use o que você já sabe, mesmo que tenha certeza. Se a resposta não está nos trechos, é "inconclusivo".
 - Toda lei, número e data do motivo precisa estar escrita nos trechos que você citar.
-- Não achar a informação não prova que a alegação é falsa.
+- Não achar a informação, ou achar um número parcial, não prova que a alegação é falsa.
+- Tire a consequência direta do que está escrito. Se a regra diz quem tem direito e a alegação dá o direito a outra
+  pessoa, os trechos a contradizem, mesmo sem citar essa pessoa.
+- O calendário e o significado comum das palavras você pode usar. Fato, número e lei, só os dos trechos.
 - Um trecho parecido, de outro ano, lugar ou assunto, não serve de prova.
 - Confira números, datas, unidades e a quem cada número se refere.
 - Se a regra tem etapas ou data para começar, faça a conta e use a que vale na data de referência.
