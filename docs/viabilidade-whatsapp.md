@@ -141,12 +141,32 @@ e detalhes por link para uma página, não em mensagens seguidas.
 
 A Fátima usa os três. Automação não oficial do WhatsApp continua fora de questão.
 
-## 7. Recomendação
+## 7. O que a pesquisa diz sobre esse canal
+
+[Kazemi et al., 2022](https://misinforeview.hks.harvard.edu/article/research-note-tiplines-to-uncover-misinformation-on-encrypted-platforms-a-case-study-of-the-2019-indian-general-election-on-whatsapp/)
+compararam o que as pessoas mandaram a um número de checagem no WhatsApp com o que circulou
+em grupos públicos, na eleição indiana de 2019.
+
+- **O canal recebe o que viraliza:** 67% das imagens e **23% dos textos** compartilhados mais
+  de 100 vezes nos grupos apareceram no número de checagem.
+- **Recebe cedo:** 38,9% dos compartilhamentos de imagens e 32% dos de textos nos grupos
+  ocorreram depois do envio ao número. É o máximo que uma resposta imediata poderia alcançar,
+  não um efeito medido.
+- Os autores recomendam filtrar spam e limitar pedidos por pessoa.
+
+**Para o Sentinela:** começar só com texto e links deixa de fora a parte que o canal mais
+recebe, que é imagem. Não muda o recorte aprovado, mas pesa na ordem da #27.
+
+**Limites:** um país, uma eleição, sem medir efeito da resposta sobre quem perguntou. Lidos
+resumo, implicações e boa parte dos resultados; métodos e apêndices não.
+
+## 8. Recomendação
 
 1. **Manter o WhatsApp como canal principal**, com Telegram e página própria de reserva.
 2. **Construir o núcleo sem depender de canal.** Se a Meta ou o Cade mudarem o quadro, troca-se
    só a entrega.
-3. **Testar com o número gratuito** quando o núcleo existir (#21).
+3. **Testar com o número gratuito** quando o núcleo existir (#21), já com limite de pedidos
+   por pessoa.
 4. **Perguntar à Meta por escrito, antes do piloto,** se o Sentinela é provedor de IA. A
    [página dela](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/ai-providers)
    dá um e-mail para isso e pede o número da conta e um site. Só faz sentido depois da
@@ -155,7 +175,7 @@ A Fátima usa os três. Automação não oficial do WhatsApp continua fora de qu
 **O que faria rever a decisão:** decisão final do Cade contra o acesso, recusa da Meta ou
 classificação como provedor de IA com volume alto.
 
-## 8. O que falta para fechar a #23
+## 9. O que falta para fechar a #23
 
 - Resposta da Meta sobre a classificação e sobre a regra de uso político.
 - Demonstração em teste: receber, responder e confirmar entrega, com rastreabilidade. Depende
