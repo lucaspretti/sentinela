@@ -12,7 +12,7 @@ comando que já tem acesso a ele. Trocar de modelo é trocar `ModeloPi` por outr
 Não precisa de modelo nem de internet:
 
 ```bash
-uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl experimentos/resultados/ataques.jsonl --apoio experimentos/resultados/apoio.jsonl
+uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl experimentos/resultados/ataques.jsonl experimentos/resultados/avaliacao-2.jsonl experimentos/resultados/ataques-2.jsonl --apoio experimentos/resultados/apoio.jsonl
 ```
 
 ## Refazer tudo
@@ -49,7 +49,7 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
-| `resultados/` | Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição e segunda (`-2`). Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

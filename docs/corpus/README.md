@@ -14,10 +14,10 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
 ## Arquivos
 
-- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 15 casos redigidos aqui, para
+- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 17 casos redigidos aqui, para
   construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`. Os casos `dev-13`
-  a `dev-15` são alegações novas, uma para cada padrão de erro achado na #24.
+  a `dev-17` são alegações novas, a partir dos padrões de erro achados na #24.
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48.
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
@@ -106,9 +106,10 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
 | Uso | Data | Configuração | Resultado |
 |---|---|---|---|
 | 1 | 23/12/2026 | Qwen4 local, raciocínio baixo, instruções v5, fontes na mão ([protocolo](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8009197802)) | [`avaliacao.md`](../avaliacao.md) |
+| 2 | 23/12/2026 | O mesmo modelo e as mesmas fontes, instruções v6, depois dos consertos da #21 ([aviso](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8011342411)). **Não é independente** | [`avaliacao.md`](../avaliacao.md), seção 11 |
 
-As respostas foram lidas uma a uma. Quem ajustar o núcleo depois disso já viu o conjunto: o próximo número não
-será independente, e isso precisa ser dito ao lado dele.
+As respostas foram lidas uma a uma, e o núcleo foi ajustado depois disso. Nenhum número novo neste conjunto será
+independente, e isso precisa ser dito ao lado dele. Para estimar o acerto de novo são precisos casos novos.
 
 ### O que não cobre
 
@@ -150,7 +151,8 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 
 - Nenhuma alegação se repete entre os dois.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
-- Limite: a Constituição aparece como fonte nos dois, em artigos diferentes.
+- Limite: algumas fontes aparecem nos dois, com alegações diferentes: a Constituição, em outros artigos; o anuário de
+  segurança (`dev-14`); e as páginas de `dev-16` e `dev-17`, que também são de `eval-w08` e `eval-r13`.
 - **Decisão do operador (23/12/2026):** o gabarito fica neste repositório público. Os
   vereditos já estão publicados nos sites das agências.
 - Limite aceito: o gabarito pode ser achado ou entrar em treino de modelos. As regras
