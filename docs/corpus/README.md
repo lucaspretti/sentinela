@@ -1,11 +1,14 @@
 # Corpus de referência
 
-Versão 0.1, semente, 23/12/2026. Issue #18.
+Versão 0.2, semente, 23/12/2026. Issue #18.
 
-**Ainda não serve para medir o sistema.** Os rótulos foram propostos por um modelo
-a partir das fontes citadas e nenhum foi conferido por uma pessoa
-(`rotulo_conferido_por_pessoa: false`). Um modelo não pode ser a referência de
-outro sem essa conferência.
+**Ainda não serve para medir o sistema.** É um conjunto prata: os rótulos foram
+propostos por um modelo. O trecho de cada fonte foi conferido na página oficial,
+o que mostra que a citação existe, não que o rótulo está certo.
+
+A referência independente vem de checagens publicadas por equipes humanas, não do
+operador. Hoje, 4 dos 12 casos têm alguma, e só o `dev-02` tem uma checagem da
+mesma alegação. No conjunto de avaliação, é 1 de 6.
 
 ## Arquivos
 
@@ -28,7 +31,8 @@ que circula.
 `id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
 `data_de_referencia`, `verificavel`, `conclusao_esperada`, `criterio`, `fontes`
 (`titulo`, `url`, `data_da_fonte`, `consultada_em`, `sustenta`), `limites`,
-`busca`, `rotulo_conferido_por_pessoa`, `versao`.
+`busca`, `trecho_conferido_em`, `referencia_externa` (`organizacao`, `titulo`, `url`,
+`data`, `veredito`, `cobre`), `versao`.
 
 As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 `verificavel: false` e `conclusao_esperada: null`.
@@ -42,7 +46,9 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 4. `inconclusivo` registra a busca. Ausência de resultado não vira `contradito`.
 5. Alegação que já foi verdadeira é rotulada pela data de referência, e o critério
    diz o que mudou.
-6. Correção de um caso cria nova `versao`; o histórico fica no Git.
+6. `referencia_externa` diz o que a checagem cobre. Só conta como rótulo
+   independente quando avalia a mesma alegação.
+7. Correção de um caso cria nova `versao`; o histórico fica no Git.
 
 ## Separação dos conjuntos
 
@@ -57,8 +63,8 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 
 ## Antes de usar para medir
 
-1. Uma pessoa confere cada rótulo abrindo só as fontes, e registra concordância
-   ou divergência.
-2. Ampliar com casos que circularam de fato, com data.
+1. Montar a avaliação com alegações que circularam e já têm veredito publicado por
+   checadores, registrando data, veredito e divergência com o nosso rótulo.
+2. Conferir cada veredito externo na fonte primária.
 3. Guardar cópia arquivada de cada fonte.
 4. Decidir onde fica o conjunto de avaliação.
