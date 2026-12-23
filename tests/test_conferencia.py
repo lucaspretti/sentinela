@@ -190,8 +190,20 @@ def test_frase_inteira_leva_as_consultas_das_partes_e_nao_vira_link():
     assert [(a.texto, a.consultas) for a in juntas] == [("O site é falso[.]com, então a multa dobrou", ("a", "c"))]
 
 
-def test_texto_com_palavras_grudadas_e_reprovado():
-    """Saiu assim de um modelo local em 23/12/2026."""
+@pytest.mark.parametrize(
+    "motivo",
+    [
+        "O art. 5º da Constituiçãovedapaenademertesegundagueradeclarada,nos termso doart.84.",
+        "Os trechos mencionam研究 sobre nulos proporcionais.",
+        "O prazo закон terminou.",
+    ],
+)
+def test_texto_que_ninguem_le_e_reprovado(motivo):
+    """Os dois primeiros saíram de um modelo local em 23/12/2026."""
     with pytest.raises(Reprovada, match="texto_ilegivel"):
-        conferir_texto("O art. 5º da Constituiçãovedapaenademertesegundagueradeclarada,nos termso doart.84.", 400)
-    assert conferir_texto("Decisão anticonstitucionalissimamente tomada.", 400)
+        conferir_texto(motivo, 400)
+
+
+@pytest.mark.parametrize("motivo", ["Decisão anticonstitucionalissimamente tomada.", "Art. 5º, 1ª parte: 3 µg de α-tocoferol, ação não vã."])
+def test_palavra_rara_e_simbolo_de_medida_passam(motivo):
+    assert conferir_texto(motivo, 400) == motivo

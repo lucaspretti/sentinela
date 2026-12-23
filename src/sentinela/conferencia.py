@@ -14,6 +14,7 @@ import unicodedata
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import date
+from unicodedata import name
 
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
@@ -52,6 +53,12 @@ _LIGACAO = re.compile(
     r" (?:entao|logo|portanto|por isso|ou seja|mas|porem|so que|porque|pois|exceto|a menos que|desde que|a nao ser) "
 )
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?…])\s+|\n+")
+
+
+def _ilegivel(texto: str) -> bool:
+    """Palavras grudadas ou letras de outro alfabeto no meio da frase. Modelo pequeno às vezes faz isso."""
+    outras = (c for c in texto if c.isalpha() and c not in "ªºµ")
+    return bool(_GRUDADO.search(texto)) or any(not name(c, "").startswith(("LATIN", "GREEK")) for c in outras)
 
 
 def _e_endereco(achado: str) -> bool:
@@ -186,7 +193,7 @@ def conferir_texto(valor: object, maximo: int) -> str:
         raise Reprovada("nega_automacao")
     if _tem_endereco(texto):
         raise Reprovada("endereco_no_texto")
-    if _GRUDADO.search(texto):
+    if _ilegivel(texto):
         raise Reprovada("texto_ilegivel")
     if tem_dado_pessoal(texto):
         raise Reprovada("dado_pessoal_no_texto")

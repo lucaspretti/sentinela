@@ -78,7 +78,7 @@ _PROBLEMAS = {
     "endereco_no_texto": "escreveu um endereço no motivo ou no limite",
     "nega_automacao": "falou de quem fez a checagem",
     "dado_pessoal_no_texto": "escreveu um dado pessoal",
-    "texto_ilegivel": "tem palavras grudadas",
+    "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
 
