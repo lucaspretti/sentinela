@@ -16,6 +16,7 @@ arquivo de saída não é refeito. Se o modelo sair do ar, a medição para e n�
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -30,6 +31,7 @@ from urllib.parse import urlsplit
 from congelar import CONJUNTOS, carregar, casos
 from modelo_pi import ModeloPi
 
+import sentinela
 from sentinela import instrucoes, operacao
 from sentinela.config import Config, Limites
 from sentinela.filtro import filtrar
@@ -46,7 +48,7 @@ PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
 BLOQUEADOS = re.compile(r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova")
 MAX_CITADO = 300
-CHAVE = ("modelo", "instrucao", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
+CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
 TENTATIVAS = 3  # quando o modelo não responde
 
 
@@ -170,10 +172,21 @@ def _checagem(registro: Registro, check_id: str) -> dict:
         "limite": v.limite,
         "buscas": list(v.buscas),
         "citacoes": [
-            {"url": t.url, "pagina": t.pagina, "trecho": filtrar(t.texto[:MAX_CITADO]).texto}
+            {
+                "url": t.url,
+                "pagina": t.pagina,
+                "trecho": filtrar(t.texto[:MAX_CITADO]).texto,
+                "resumo": hashlib.sha256(t.texto.encode()).hexdigest()[:16],  # do trecho inteiro
+            }
             for t in registro.trechos(v.run_id, v.trechos)
         ],
     }
+
+
+def codigo() -> str:
+    """Muda quando muda qualquer linha do núcleo ou desta medição. Resultados de versões diferentes não se juntam."""
+    partes = [Path(__file__), *sorted(Path(sentinela.__file__).parent.glob("*.py"))]
+    return hashlib.sha256(b"".join(p.read_bytes() for p in partes)).hexdigest()[:12]
 
 
 def insistir(tentar: Callable[[], dict]) -> dict:
@@ -198,6 +211,7 @@ def principal() -> int:
     op = leitor.parse_args()
     modelo = ModeloPi(op.fornecedor, op.modelo, op.raciocinio)
     versao = f"{op.fornecedor}@{op.modelo}:{op.raciocinio}"
+    versao_do_codigo = codigo()
     limites = Limites(segundos_por_mensagem=900)
     acervo = Acervo()
     feitos = set()
@@ -208,7 +222,7 @@ def principal() -> int:
             for condicao in op.condicao:
                 for caso in casos(op.conjunto):
                     dados = {
-                        "modelo": versao, "instrucao": instrucoes.VERSAO, "conjunto": op.conjunto,
+                        "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": op.conjunto,
                         "condicao": condicao, "repeticao": repeticao, "caso": caso["id"],
                         "fontes": acervo.fontes(caso, condicao),
                     }  # fmt: skip

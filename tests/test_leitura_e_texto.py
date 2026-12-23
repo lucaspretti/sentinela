@@ -174,6 +174,9 @@ def test_normalizar():
         ("<p>antes</p><p><strike>revogado 1</p><p>revogado 2</strike></p><p>depois</p>", "antes\ndepois"),
         # Fechar uma célula não mostra o que foi escondido por outro motivo.
         ('<div style="display:none"><s>a</td> ordem</div><p>visível</p>', "visível"),
+        ("<p><s hidden></td>ordem</s>visível</p>", "visível"),
+        ("<p><s><b hidden></td>ordem</b></s>visível</p>", "visível"),
+        ("<table><tr><td><strike><font>revogado</td><td>vigente</td></tr></table>", "vigente"),
     ],
 )
 def test_risco_sem_fechamento(html, texto):

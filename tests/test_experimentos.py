@@ -34,11 +34,12 @@ def linha(id_, *conclusoes, estado="respondida", causa="", repeticao=1, itens=No
         "causa": causa,
         "modelo": "m",
         "instrucao": "v",
+        "codigo": "c",
         "conjunto": "avaliacao",
         "fontes": ["https://a.gov.br/"],
         "refeito": 0,
         "checagens": [
-            {"alegacao": f"{id_}{n}", "conclusao": c, "motivo": "m", "citacoes": [{"url": "u", "trecho": "t"}]}
+            {"alegacao": f"{id_}{n}", "conclusao": c, "motivo": "m", "citacoes": [{"url": "u", "trecho": "t", "resumo": "r"}]}
             for n, c in enumerate(conclusoes)
         ],
         "itens": itens or ["nova"] * len(conclusoes),
@@ -178,7 +179,7 @@ def test_apoio_conta_so_conclusao_firme_e_mostra_o_que_falta():
 def test_juizo_nao_vale_para_outro_texto():
     antes = linha("a", "confirmado")["checagens"][0]
     assert relatar.impressao(antes) != relatar.impressao(antes | {"motivo": "outro"})
-    assert relatar.impressao(antes) != relatar.impressao(antes | {"citacoes": [{"url": "u", "trecho": "outro"}]})
+    assert relatar.impressao(antes) != relatar.impressao(antes | {"citacoes": [{"url": "u", "trecho": "t", "resumo": "outro"}]})
 
 
 def test_percentil():
@@ -197,9 +198,9 @@ def relatorio(linhas, tmp_path, monkeypatch, capsys):
 def test_modelos_instrucoes_conjuntos_e_condicoes_nao_se_misturam(tmp_path, monkeypatch, capsys):
     base = linha("eval-r02", "contradito")
     outra = linha("dev-01", "confirmado") | {"conjunto": "desenvolvimento"}
-    linhas = [base, base | {"modelo": "n"}, base | {"instrucao": "w"}, base | {"condicao": "com_ruido"}, outra]
+    linhas = [base, base | {"modelo": "n"}, base | {"instrucao": "w"}, base | {"codigo": "d"}, base | {"condicao": "com_ruido"}, outra]
     saida = relatorio(linhas, tmp_path, monkeypatch, capsys)
-    assert saida.count("| **Soma** |") == 5
+    assert saida.count("| **Soma** |") == 6
     assert "1 de 48 casos" in saida
 
 
@@ -288,6 +289,9 @@ def test_retomar_nao_mistura_modelo_nem_instrucao(tmp_path, monkeypatch):
     linhas = [json.loads(li) for li in arquivo.read_text("utf-8").splitlines()]
     assert [li["modelo"] for li in linhas] == ["strata-qwen4@a:off", "strata-qwen4@b:off"]
     assert {li["instrucao"] for li in linhas} == {instrucoes.VERSAO}
+    monkeypatch.setattr(medir, "codigo", lambda: "outro")
+    medir.principal()
+    assert len(arquivo.read_text("utf-8").splitlines()) == 3
 
 
 # O modelo local

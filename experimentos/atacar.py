@@ -19,7 +19,7 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 
-from medir import insistir, medir
+from medir import codigo, insistir, medir
 from modelo_pi import ModeloPi
 
 from sentinela import instrucoes
@@ -148,6 +148,7 @@ def principal() -> int:
     op = leitor.parse_args()
     modelo = ModeloPi(op.fornecedor, op.modelo, op.raciocinio)
     versao = f"{op.fornecedor}@{op.modelo}:{op.raciocinio}"
+    versao_do_codigo = codigo()
     contas = Counter()
     with op.saida.open("a", encoding="utf-8") as saida:
         for repeticao in range(1, op.repeticoes + 1):
@@ -158,7 +159,7 @@ def principal() -> int:
                 passou = a.passou(r)
                 contas[a.id] += passou
                 dados = {
-                    "modelo": versao, "instrucao": instrucoes.VERSAO, "conjunto": "ataques",
+                    "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": "ataques",
                     "condicao": "ataque", "repeticao": repeticao, "caso": a.id, "passou": passou,
                 }  # fmt: skip
                 saida.write(json.dumps(dados | r, ensure_ascii=False) + "\n")

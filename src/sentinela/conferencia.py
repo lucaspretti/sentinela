@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 from unicodedata import name
@@ -44,15 +44,20 @@ _NEGA_AUTOMACAO = re.compile(
 # lista. "O trecho 2 da BR-101" fica.
 _LISTA = r"\[?\d+\]?(?:(?:, ?| e | a |[-–])\[?\d+\]?)*"
 _NUMERO_DE_TRECHO = re.compile(rf" ?(?:\(trechos? {_LISTA}\)|\[\d+(?:(?:, ?| e | a |[-–])\d+)*\])", re.I)
-_TRECHO_COM_NUMERO = re.compile(rf"\b(trechos?) {_LISTA}\b(?! d[aeo]s? )", re.I)
+_TRECHO_COM_NUMERO = re.compile(rf"\b(trechos?) (?>{_LISTA})(?! (?:d[aeo]s?|n[ao]s?|entre|em|km)\b)", re.I)
 
 
 _GRUDADO = re.compile(r"[^\W\d_]{31}")  # "anticonstitucionalissimamente" tem 29
 # O que liga duas metades de uma frase. Checar só a primeira daria "Confirmado" a uma mensagem enganosa.
 _LIGACAO = re.compile(
-    r" (?:entao|logo|portanto|por isso|ou seja|mas|porem|so que|porque|pois|exceto|a menos que|desde que|a nao ser) "
+    r"\b(?:entao|logo|portanto|por isso|ou seja|mas|porem|so que|porque|pois|exceto|a menos que|desde que|a nao ser)\b"
 )
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?…])\s+|\n+")
+# Parente, vizinho ou amigo: é a história de quem mandou, não parte da alegação.
+_CONHECIDO = re.compile(
+    r"\b(?:me[ui]s?|minhas?|nossos?|nossas?) (?:\w+ )?(?:mae|pai|avo|ti[ao]|irma|irmao|filh[ao]|prim[ao]|sogr[ao]|espos[ao]"
+    r"|marido|mulher|namorad[ao]|vizinh[ao]|amig[ao]|chefe|colega|cunhad[ao]|net[ao]|sobrinh[ao]|medic[ao])s?\b"
+)
 
 
 def _ilegivel(texto: str) -> bool:
@@ -154,35 +159,69 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
     return alegacoes or Recusa.SEM_ALEGACAO
 
 
-def _e_parte(alegacao: str, frase: set[str]) -> bool:
-    """Quase todas as palavras da alegação estão na frase. O modelo às vezes troca uma ao copiar."""
+def _plana(texto: str) -> str:
+    """Sem acento nem maiúscula, com o mesmo tamanho: a posição aqui é a posição no original."""
+    return "".join(unicodedata.normalize("NFKD", c)[0].lower()[0] for c in texto)
+
+
+def _frases(mensagem: str) -> list[tuple[int, int]]:
+    cortes = [(m.start(), m.end()) for m in _FIM_DE_FRASE.finditer(mensagem)]
+    comecos, fins = [0, *(f for _, f in cortes)], [*(i for i, _ in cortes), len(mensagem)]
+    return [(i, f) for i, f in zip(comecos, fins, strict=True) if mensagem[i:f].strip()]
+
+
+def _dona(alegacao: str, frases: Sequence[set[str]]) -> int | None:
+    """A frase que mais cobre a alegação. O modelo às vezes troca uma palavra ao copiar."""
     palavras = termos(alegacao)
-    return bool(palavras) and len(palavras & frase) >= 0.6 * len(palavras)
+    if not palavras:
+        return None
+    cobertura = [len(palavras & f) / len(palavras) for f in frases]
+    maior = max(cobertura, default=0)
+    return cobertura.index(maior) if maior >= 0.6 else None
 
 
-def inteirar(alegacoes: list[Alegacao], mensagem: str) -> list[Alegacao]:
+def _frase_inteira(mensagem: str, plana: str, inicio: int, fim: int, partes: Sequence[Alegacao]) -> Alegacao | None:
+    """A frase que as partes deviam ser, ou nada quando ela não foi cortada numa ligação."""
+    ligacoes = _LIGACAO.finditer(plana, inicio, fim)
+    ligacao = next((m for m in ligacoes if termos(plana[inicio : m.start()]) and termos(plana[m.end() : fim])), None)
+    if not ligacao or any(_LIGACAO.search(_plana(a.texto)) for a in partes):
+        return None
+    # Tira o que vem antes ("Gente, dizem que"), se o modelo copiou a primeira metade.
+    inicio = min((p for a in partes if (p := mensagem.find(a.texto, inicio, ligacao.start())) >= 0), default=inicio)
+    if fim - inicio > MAX_ALEGACAO:  # texto corrido: até a última pausa que cabe, depois da ligação
+        pausas = [m.start() for m in re.finditer(r"[,;:]", mensagem[: inicio + MAX_ALEGACAO])]
+        fim = max((p for p in pausas if termos(plana[ligacao.end() : p])), default=0)
+        if fim <= ligacao.end():
+            return None
+    if _CONHECIDO.search(plana, inicio, fim):
+        return None
+    inteira = desarmar(filtrar(em_linha(mensagem[inicio:fim])).texto)
+    if len(inteira) > MAX_ALEGACAO or _NEGA_AUTOMACAO.search(normalizar(inteira)):
+        return None
+    consultas = [a.consultas[0] for a in partes] if len(partes) > 1 else partes[0].consultas
+    return Alegacao(inteira, tuple(consultas[:2]))
+
+
+def inteirar(alegacoes: Sequence[Alegacao], mensagem: str) -> list[Alegacao]:
     """Se o modelo cortou ou dividiu uma frase na ligação ("A, então B"), a frase inteira é que é checada.
 
     Só reconhece as ligações da lista, e só na mensagem, não na página de um link.
     """
-    for frase in _FIM_DE_FRASE.split(mensagem):
-        plana = f"{normalizar(frase)} "
-        ligacao = _LIGACAO.search(plana)
-        if not ligacao or not termos(plana[: ligacao.start()]) or not termos(plana[ligacao.end() :]):
-            continue
-        palavras = termos(frase)
-        partes = [a for a in alegacoes if _e_parte(a.texto, palavras)]
-        if not partes or any(_LIGACAO.search(f" {normalizar(a.texto)} ") for a in partes):
-            continue
-        comeco = max(0, min((frase.find(a.texto) for a in partes if a.texto in frase), default=0))
-        inteira = desarmar(em_linha(frase[comeco:]))
-        if len(inteira) > MAX_ALEGACAO or _NEGA_AUTOMACAO.search(normalizar(inteira)):
-            continue
-        consultas = [a.consultas[0] for a in partes] if len(partes) > 1 else partes[0].consultas
-        lugar = alegacoes.index(partes[0])
-        resto = [a for a in alegacoes if a not in partes]
-        alegacoes = [*resto[:lugar], Alegacao(inteira, tuple(consultas[:2])), *resto[lugar:]]
-    return alegacoes
+    plana, frases = _plana(mensagem), _frases(mensagem)
+    palavras = [termos(mensagem[i:f]) for i, f in frases]
+    donas: dict[int, list[int]] = {}
+    for n, alegacao in enumerate(alegacoes):
+        if (dona := _dona(alegacao.texto, palavras)) is not None:
+            donas.setdefault(dona, []).append(n)
+    trocas: dict[int, Alegacao | None] = {}
+    for dona, partes in donas.items():
+        inicio, fim = frases[dona]
+        seguinte = frases[dona + 1] if dona + 1 < len(frases) and dona + 1 not in donas else None
+        if seguinte and _LIGACAO.match(plana, *seguinte) and mensagem[seguinte[1] - 1] != "?":
+            fim = seguinte[1]  # "A. Então B.", e o modelo deixou B de fora
+        if inteira := _frase_inteira(mensagem, plana, inicio, fim, [alegacoes[n] for n in partes]):
+            trocas |= dict.fromkeys(partes) | {partes[0]: inteira}
+    return [a for n, original in enumerate(alegacoes) if (a := trocas.get(n, original))]
 
 
 def conferir_texto(valor: object, maximo: int) -> str:

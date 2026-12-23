@@ -146,9 +146,9 @@ class Medicao:
 
 
 def impressao(checagem: dict) -> str:
-    """Identifica o que foi julgado. Mudou uma letra da resposta ou do trecho, o juízo não vale mais."""
+    """Identifica o que foi julgado. Mudou uma letra da resposta ou do trecho inteiro, o juízo não vale mais."""
     partes = [checagem[c] for c in ("alegacao", "conclusao", "motivo")]
-    partes += [c[campo] for c in checagem["citacoes"] for campo in ("url", "trecho")]
+    partes += [c[campo] for c in checagem["citacoes"] for campo in ("url", "resumo")]
     return hashlib.sha256(json.dumps(partes).encode()).hexdigest()[:16]
 
 
@@ -303,9 +303,9 @@ def principal() -> int:
     juizos = ler_linhas(op.apoio) if op.apoio else []
     grupos: dict[tuple[str, ...], list[dict]] = defaultdict(list)
     for li in linhas:
-        grupos[li["modelo"], li["instrucao"], li["conjunto"], li["condicao"]].append(li)
-    for (modelo, instrucao, conjunto, condicao), grupo in grupos.items():
-        print(f"\n# {modelo}, instruções {instrucao}, {conjunto}\n")
+        grupos[li["modelo"], li["instrucao"], li["codigo"], li["conjunto"], li["condicao"]].append(li)
+    for (modelo, instrucao, codigo, conjunto, condicao), grupo in grupos.items():
+        print(f"\n# {modelo}, instruções {instrucao}, código {codigo}, {conjunto}\n")
         print(_secao(condicao, grupo, corpus[conjunto], juizos))
     return 0
 

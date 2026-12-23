@@ -148,6 +148,9 @@ def test_entendimento_reprovado(conteudo):
         ("O art. 5º veda (trecho [6]) e o §1º confirma [7, 8].", "O art. 5º veda e o §1º confirma."),
         ("O trecho 2 (site oficial) afirma que não.", "O trecho (site oficial) afirma que não."),
         ("Os trechos 3 e 14 dizem o contrário.", "Os trechos dizem o contrário."),
+        ("Os trechos 1 e 2 da rodovia abriram.", "Os trechos 1 e 2 da rodovia abriram."),
+        ("O trecho 26-28 da BR abriu.", "O trecho 26-28 da BR abriu."),
+        ("O trecho 381 na Bahia abriu.", "O trecho 381 na Bahia abriu."),
         ("O trecho 2 da BR-101 foi entregue em [data] (2024).", "O trecho 2 da BR-101 foi entregue em [data] (2024)."),
     ],
 )
@@ -158,6 +161,9 @@ def test_numero_interno_do_trecho_nao_chega_a_quem_le(escrito, mostrado):
 def test_texto_que_era_so_o_numero_do_trecho_e_vazio():
     with pytest.raises(Reprovada, match="tamanho_invalido"):
         conferir_texto("[1]", 400)
+
+
+POVO = "A Constituição diz que todo poder emana do povo, então o povo pode fechar o STF."
 
 
 def inteiras(mensagem, *alegacoes):
@@ -178,11 +184,40 @@ def inteiras(mensagem, *alegacoes):
         ("Sim, mas o Pix é pago?", ["o Pix é pago"], ["o Pix é pago"]),
         ("Olha esse link, então me diz.", ["A vacina altera o DNA"], ["A vacina altera o DNA"]),
         ("O voto é livre, logo " + "ninguém " * 60, ["O voto é livre"], ["O voto é livre"]),
+        # Só a segunda metade, copiada ou com a primeira reescrita: volta tudo.
+        (POVO, ["o povo pode fechar o STF"], [POVO]),
+        (POVO, ["Todo o poder emana do povo", "o povo pode fechar o STF"], [POVO]),
+        # Cada alegação pertence à frase que mais a cobre. A parecida não some.
+        (
+            "A vacina da dengue é obrigatória. A vacina da covid é obrigatória, mas ninguém avisa.",
+            ["A vacina da dengue é obrigatória", "A vacina da covid é obrigatória"],
+            ["A vacina da dengue é obrigatória", "A vacina da covid é obrigatória, mas ninguém avisa."],
+        ),
+        # A história de quem manda não entra na alegação, que fica guardada e aparece na resposta.
+        ("A vacina mata, porque minha mãe Maria passou mal.", ["A vacina mata"], ["A vacina mata"]),
+        ("Pergunto porque minha mãe Maria vai tomar vacina. A vacina mata.", ["A vacina mata"], ["A vacina mata"]),
+        # A ligação abre a frase seguinte, e o modelo deixou essa frase de fora.
+        ("O voto é livre,\nentão ninguém precisa votar.", ["O voto é livre"], ["O voto é livre, então ninguém precisa votar."]),
+        ("O voto é livre. Então ninguém precisa votar.", ["O voto é livre"], ["O voto é livre. Então ninguém precisa votar."]),
+        ("O voto é livre. Mas o Pix é pago.", ["O voto é livre", "o Pix é pago"], ["O voto é livre", "o Pix é pago"]),
+        ("O voto é livre. Então isso é mesmo verdade?", ["O voto é livre"], ["O voto é livre"]),
+        # Texto corrido, sem ponto: vai até a última pausa que cabe, já com a segunda metade.
+        (
+            "O voto é livre, então ninguém precisa votar, " + "e repassem para todos os grupos, " * 12,
+            ["O voto é livre"],
+            ["O voto é livre, então ninguém precisa votar" + ", e repassem para todos os grupos" * 7],
+        ),
         ("O voto é livre, logo ninguém. O Pix é pago.", ["O voto é livre", "O Pix é pago"], ["O voto é livre, logo ninguém.", "O Pix é pago"]),
     ],
 )
 def test_frase_cortada_na_ligacao_volta_inteira(mensagem, alegacoes, esperado):
     assert inteiras(mensagem, *alegacoes) == esperado
+
+
+def test_frase_inteira_passa_pelo_filtro_outra_vez():
+    """O ícone escondia o telefone do filtro. Sem ele, o número juntava e a última conferência parava o sistema."""
+    (texto,) = inteiras("Ligaram do 98765✅4321, por isso saquem o Pix.", "saquem o Pix")
+    assert "por isso saquem o Pix" in texto and "98765" not in texto
 
 
 def test_frase_inteira_leva_as_consultas_das_partes_e_nao_vira_link():
