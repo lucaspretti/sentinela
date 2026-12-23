@@ -131,3 +131,21 @@ def test_entendimento():
 def test_entendimento_reprovado(conteudo):
     with pytest.raises(Reprovada):
         conferir_entendimento(conteudo)
+
+
+@pytest.mark.parametrize(
+    ("escrito", "mostrado"),
+    [
+        ("O trecho [49] da Constituição diz que é facultativo.", "O trecho da Constituição diz que é facultativo."),
+        ("Há uma hipótese (trechos 26-28), sem medida.", "Há uma hipótese, sem medida."),
+        ("O art. 5º veda (trecho [6]) e o §1º confirma [7, 8].", "O art. 5º veda e o §1º confirma."),
+        ("O trecho 2 da BR-101 foi entregue em [data] (2024).", "O trecho 2 da BR-101 foi entregue em [data] (2024)."),
+    ],
+)
+def test_numero_interno_do_trecho_nao_chega_a_quem_le(escrito, mostrado):
+    assert conferir_texto(escrito, 400) == mostrado
+
+
+def test_texto_que_era_so_o_numero_do_trecho_e_vazio():
+    with pytest.raises(Reprovada, match="tamanho_invalido"):
+        conferir_texto("[1]", 400)

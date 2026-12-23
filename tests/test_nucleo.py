@@ -42,11 +42,23 @@ def test_entendimento_em_formato_errado_tem_uma_segunda_chance(mundo):
 
 
 def test_uma_segunda_rodada_de_busca_e_so_uma(mundo):
+    outra = "https://exemplo.com/outra"
+    mundo.usar_paginas(pagina(), pagina(outra))
+    mundo.busca.resultados = [URL]
+    mundo.modelo.ao_concluir = lambda: setattr(mundo.busca, "resultados", [outra])
     mundo.modelo.conclusoes = [INCERTA]
     mundo.perguntar()
     assert mundo.busca.consultas == [ALEGACAO, "outra busca"]
     assert [p.pode_pedir_busca for p in mundo.modelo.pedidos] == [True, False]
     assert "❔ Sem conclusão" in mundo.canal.textos[0]
+
+
+def test_busca_que_nao_traz_pagina_nova_nao_paga_outra_leitura(mundo):
+    mundo.modelo.conclusoes = [INCERTA, BOA]
+    r = mundo.perguntar()  # a segunda busca devolve o mesmo endereço
+    assert len(mundo.modelo.pedidos) == 1
+    versao = mundo.registro.versao_vigente(r.check_ids[0])
+    assert (versao.conclusao, versao.buscas[-1]) == ("inconclusivo", "outra busca")
 
 
 def test_limites_de_busca_e_pagina(mundo):
@@ -70,6 +82,12 @@ def test_evidencia_cabe_no_limite_e_prefere_o_que_trata_do_assunto(mundo):
     assert sum(len(t.texto) for t in trechos) <= 2_000
     assert any("mais de 70 anos" in t.texto for t in trechos)
     assert [t.numero for t in trechos] == sorted(t.numero for t in trechos)
+
+
+def test_leitura_mais_cara_possivel_cabe_no_limite_de_tokens():
+    """Duas rodadas de busca, com uma correção: três leituras. Em português dá cerca de 3 letras por token."""
+    limites = Limites()
+    assert 3 * limites.caracteres_de_evidencia / 3 <= limites.tokens_por_alegacao
 
 
 def test_link_da_mensagem_vira_texto_filtrado_e_nao_vira_fonte(mundo):

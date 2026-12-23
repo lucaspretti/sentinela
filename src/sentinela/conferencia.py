@@ -39,6 +39,10 @@ _NEGA_AUTOMACAO = re.compile(
     r"(?:automatic[ao]|robo|bot|maquina|modelo|ia|inteligencia artificial)\b"
 )
 
+# "[49]" e "(trechos 26-28)": a numeração é entre o código e o modelo. Quem lê não vê a lista.
+_LISTA = r"\[?\d+\]?(?:(?:, ?| e | a |[-–])\[?\d+\]?)*"
+_NUMERO_DE_TRECHO = re.compile(rf" ?(?:\(trechos? {_LISTA}\)|\[\d+(?:(?:, ?| e | a |[-–])\d+)*\])", re.I)
+
 
 def _e_endereco(achado: str) -> bool:
     """O que o aplicativo pode transformar em link: qualquer final em letras conta, porque a lista
@@ -135,7 +139,7 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
 
 def conferir_texto(valor: object, maximo: int) -> str:
     """Motivo ou limite, escrito pelo modelo ou por quem corrige."""
-    texto = _linha(valor, maximo)
+    texto = _linha(_NUMERO_DE_TRECHO.sub("", _linha(valor, maximo)), maximo)
     if _NEGA_AUTOMACAO.search(normalizar(texto)):
         raise Reprovada("nega_automacao")
     if _tem_endereco(texto):

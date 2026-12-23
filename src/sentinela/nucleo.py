@@ -248,10 +248,13 @@ class Nucleo:
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
             buscas += consultas
-            numeros += self._buscar_e_abrir(ex, medidor, consultas)
+            novos = self._buscar_e_abrir(ex, medidor, consultas)
+            numeros += novos
             if not numeros:
                 self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
                 return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
+            if parecer and not novos:  # nada mudou: ler de novo gastaria o mesmo para dizer o mesmo
+                break
             parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
             if parecer.conclusao != Conclusao.INCONCLUSIVO or not parecer.novas_consultas:
                 break
