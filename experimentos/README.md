@@ -49,7 +49,7 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
-| `resultados/` | Primeira medição e segunda (`-2`). Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`) e os casos de data (`datas`, só desenvolvimento). Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

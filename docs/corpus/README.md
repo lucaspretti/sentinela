@@ -14,10 +14,10 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
 ## Arquivos
 
-- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 17 casos redigidos aqui, para
+- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 20 casos redigidos aqui, para
   construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`. Os casos `dev-13`
-  a `dev-17` são alegações novas, a partir dos padrões de erro achados na #24.
+  a `dev-20` são alegações novas, a partir dos padrões de erro achados na #24.
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48.
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
@@ -152,7 +152,8 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 - Nenhuma alegação se repete entre os dois.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
 - Limite: algumas fontes aparecem nos dois, com alegações diferentes: a Constituição, em outros artigos; o anuário de
-  segurança (`dev-14`); e as páginas de `dev-16` e `dev-17`, que também são de `eval-w08` e `eval-r13`.
+  segurança (`dev-14`); e as páginas de `dev-16` a `dev-20`, que também são de `eval-w08`,
+  `eval-r13`, `eval-w01` e `eval-r29`.
 - **Decisão do operador (23/12/2026):** o gabarito fica neste repositório público. Os
   vereditos já estão publicados nos sites das agências.
 - Limite aceito: o gabarito pode ser achado ou entrar em treino de modelos. As regras

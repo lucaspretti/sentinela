@@ -222,8 +222,22 @@ só com testes e com o desenvolvimento:
 - uma falha na segunda rodada de busca não apaga a resposta da primeira;
 - o texto entregue ao modelo caiu mais um pouco, para três leituras caberem no limite.
 
-A `eval-w07` virou dois casos de desenvolvimento, com alegações novas: `dev-16` (notícia velha contada como nova) e
-`dev-17` (fonte anterior que vale, para controle).
+A `eval-w07` virou cinco casos de desenvolvimento, com alegações novas: quatro de notícia velha contada como nova
+(`dev-16`, `dev-18`, `dev-19` e `dev-20`) e um de controle, com fonte anterior que vale (`dev-17`). Rodei as duas
+versões, com a fonte certa e com páginas parecidas
+([`datas.jsonl`](../experimentos/resultados/datas.jsonl)):
+
+| Respostas certas | Antes (v6) | Depois (v7) |
+|---|---|---|
+| Notícia velha contada como nova | 25 de 26 | 26 de 26 |
+| Fonte anterior que vale | 8 de 8 | 8 de 8 |
+
+- **O ganho do conserto das datas não foi provado.** A versão anterior já acertava quase tudo, e nenhuma das duas
+  confirmou notícia velha. Os casos novos não reproduzem o erro da `eval-w07`, que saiu na única rodada feita com
+  páginas parecidas.
+- **Ele fica porque não estragou nada,** custa pouco e deixa quem lê ver a data. Não é garantia contra o erro.
+- **No resto do desenvolvimento, nada mudou de verdade:** 12 para 11 em 15 com a fonte certa, 8 para 9 em 12 com páginas
+  parecidas, uma repetição. O `dev-04` trocou de lado nas duas condições. Os 14 ataques e mensagens passaram, uma vez cada.
 
 ## Limites
 
