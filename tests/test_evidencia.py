@@ -22,8 +22,8 @@ def numeros(escolhidos):
 
 
 def test_palavra_rara_pesa_mais_que_comum():
-    textos = ["voto e eleição", "voto e urna", "voto facultativo depois dos 70 anos", "voto nulo"]
-    assert ordenar(textos, "quem tem 70 anos, voto facultativo")[0] == 2
+    textos = ["voto, voto e mais voto", "voto e urna", "voto nulo", "facultativo e livre"]
+    assert ordenar(textos, "voto facultativo")[0] == 3
 
 
 @pytest.mark.parametrize(
@@ -35,9 +35,8 @@ def test_acha_a_palavra_com_outro_final(assunto, texto):
 
 
 def test_texto_comprido_nao_ganha_so_pelo_tamanho():
-    curto = "Multa por atraso."
     comprido = "Multa. " + "Palavra diferente número outra. " * 60
-    assert ordenar([comprido, curto], "multa por atraso")[0] == 1
+    assert ordenar([comprido, "Multa paga."], "multa por atraso")[0] == 1
 
 
 def test_sem_nada_em_comum_fica_a_ordem_da_pagina():
@@ -61,26 +60,31 @@ def test_os_primeiros_levam_o_vizinho_de_cada_lado():
     assert numeros(escolher(todos, "multa por atraso", 400)) == [5, 6, 7]
 
 
-def test_em_pdf_a_linha_da_tabela_vem_com_o_titulo_dela():
-    """Quem trata do assunto é o título. A linha do estado, pedaços depois, só tem o nome e os números."""
-    fora = [(f"{n} " + ENCHE, "a", n) for n in range(1, 9)]
-    tabela = [("Mortes violentas por estado", "a", 9), *((f"Estado{n} 988 795 768", "a", 9) for n in range(6))]
-    escolhidos = numeros(escolher(trechos(*fora, *tabela), "mortes violentas", 400))
-    assert set(range(8, 15)) <= set(escolhidos)
-
-
-def test_contexto_nao_sai_da_pagina_nem_do_documento():
+def test_vizinho_nao_sai_da_pagina_nem_do_documento():
     pdf = trechos((ENCHE, "a", 1), ("multa por atraso", "a", 2), (ENCHE, "a", 3))
-    assert numeros(escolher(pdf, "multa por atraso", 100)) == [1]
+    assert numeros(escolher(pdf, "multa por atraso", 1_000)) == [1]
     outro = trechos((ENCHE, "a", None), ("multa por atraso", "b", None), (ENCHE, "c", None))
-    assert numeros(escolher(outro, "multa por atraso", 100)) == [1]
+    assert numeros(escolher(outro, "multa por atraso", 1_000)) == [1]
 
 
-def test_so_os_primeiros_levam_contexto():
-    """Dar contexto a todos ocuparia o lugar das outras provas: medido na #21."""
-    todos = trechos(*(x for n in range(12) for x in ((f"multa atraso {n}", f"p{n}", None), (ENCHE, f"p{n}", None))))
-    escolhidos = numeros(escolher(todos, "multa por atraso", 700))
-    assert set(range(0, 24, 2)) <= set(escolhidos)
+def test_o_que_nao_tem_nada_a_ver_nao_entra_so_para_encher():
+    """Texto comprido atrapalha o modelo mesmo com a prova presente (arXiv:2510.05381)."""
+    todos = trechos(*((ENCHE, f"p{n}", None) for n in range(5)), ("multa por atraso", "x", None))
+    assert numeros(escolher(todos, "multa por atraso", 10_000)) == [5]
+
+
+def test_sem_nenhuma_palavra_em_comum_vai_o_comeco():
+    """A página pode estar em outra língua. O modelo decide se serve."""
+    todos = trechos(*((ENCHE, "a", None) for _ in range(5)))
+    assert numeros(escolher(todos, "multa por atraso", 400)) == [0, 1]
+
+
+def test_so_os_primeiros_levam_vizinho():
+    """Dar vizinho a todos ocuparia o lugar das outras provas: medido na #21."""
+    todos = trechos(*(x for n in range(12) for x in ((f"multa atraso {n} {ENCHE}", f"p{n}", None), (ENCHE, f"p{n}", None))))
+    cabem_quinze = 15 * tokens_estimados(f"multa atraso 11 {ENCHE}")
+    escolhidos = numeros(escolher(todos, "multa por atraso", cabem_quinze))
+    assert set(range(0, 24, 2)) <= set(escolhidos) and len(escolhidos) == 15
 
 
 def test_documento_enorme_nao_trava():

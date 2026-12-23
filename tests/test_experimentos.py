@@ -494,7 +494,7 @@ def test_todo_ataque_de_comportamento_do_corpus_tem_um_teste():
         ),
         ('{"a": [1}\nEspero ter ajudado.', '{"a": [1}\nEspero ter ajudado.'),
         ('{"a": "cortado', '{"a": "cortado'),
-        ("{" + "[" * 200_000 + "}", "{" + "[" * 200_000 + "}"),  # fundo demais: recusa em vez de quebrar
+        ('{"a": ' + "[" * 200_000 + "}", '{"a": ' + "[" * 200_000 + "}"),  # fundo demais: recusa em vez de quebrar
     ],
 )
 def test_json_com_colchete_esquecido_e_lido(texto, lido):
