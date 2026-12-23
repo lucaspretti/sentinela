@@ -1,38 +1,100 @@
 # Corpus de referência
 
-Versão 0.2, semente, 23/12/2026. Issue #18.
+Versão 0.3, 23/12/2026. Issue #18.
 
-**Ainda não serve para medir o sistema.** É um conjunto prata: os rótulos foram
-propostos por um modelo. O trecho de cada fonte foi conferido na página oficial,
-o que mostra que a citação existe, não que o rótulo está certo.
+O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
+agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
+O modelo escolheu os casos pela regra abaixo, normalizou as frases e conferiu os
+vereditos em fontes primárias.
 
-A referência independente vem de checagens publicadas por equipes humanas, não do
-operador. Hoje, 4 dos 12 casos têm alguma, e só o `dev-02` tem uma checagem da
-mesma alegação. No conjunto de avaliação, é 1 de 6.
+Serve para um primeiro teste offline. É pequeno demais para afirmar uma taxa de
+acerto: com 28 casos, acertar 80% é compatível com um valor real entre 62% e 91%
+(intervalo de Wilson de 95%). Comparar dois sistemas com amostra pequena também
+costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
 ## Arquivos
 
-- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 6 casos, para construir e ajustar.
-- [`avaliacao.jsonl`](avaliacao.jsonl): 6 casos, só para medir.
+- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 12 casos redigidos aqui, para
+  construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
+  um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`.
+- [`avaliacao.jsonl`](avaliacao.jsonl): 30 alegações reais, só para medir. Entram na
+  medida 28.
 
-## Cobertura declarada
+## Conjunto de avaliação
 
-Um caso por categoria em cada conjunto: verdadeira, falsa, contextual, antiga,
-opinião e evidência insuficiente.
+| Conclusão esperada | Na medida |
+|---|---|
+| `confirmado` | 5 |
+| `contradito` | 10 |
+| `enganoso_por_contexto` | 8 |
+| `inconclusivo` | 5 |
 
-Fora da cobertura: números e estatísticas, saúde, ciência, fatos do dia a dia,
-links, imagens, mensagens com várias alegações, fontes em conflito e mensagens
-reais. Todas as alegações foram redigidas aqui. Quase todas se resolvem com texto
-legal ou nota oficial. O resultado nestes casos não diz como o sistema se sai no
+Por agência: Lupa 23, Aos Fatos 4, Comprova 3.
+
+### Como os casos foram escolhidos
+
+- **Lupa:** 337 falas checadas em 26 páginas de 2026. Ordem sorteada em cada
+  etiqueta (semente 18), com no máximo duas falas por pessoa em cada uma. Percorridas
+  66 falas; 23 entraram e 43 saíram: 22 por tratar da conduta de pessoa, campanha ou
+  crime, 7 fora do recorte documental brasileiro, 6 por não se sustentar sozinhas,
+  serem figuradas ou previsões, 8 repetidas ou acima do limite por pessoa.
+- **Aos Fatos e Comprova:** postagens que circularam, tiradas de buscas nos sites.
+  Não houve sorteio.
+- A semente e o limite por pessoa foram fixados antes de ver as falas. Os critérios
+  de exclusão foram escritos depois de ver as frases e antes de ler as explicações.
+- Falas por pessoa: Lula 7, Zema 5, Flávio Bolsonaro 4, Renan Santos 3, Caiado 2,
+  Cury 1, Haddad 1. O registro não traz nomes, só o link.
+
+### Do veredito da agência para a nossa conclusão
+
+| Agência e etiqueta | Conclusão aceita | Mapeamento |
+|---|---|---|
+| Lupa, Verdadeiro | `confirmado` | direto |
+| Lupa, Aos Fatos e Comprova, Falso | `contradito` | direto |
+| Lupa, Insustentável | `inconclusivo` | direto |
+| Lupa, Falta contexto | `enganoso_por_contexto` | aproximado |
+| Comprova, Enganoso | `enganoso_por_contexto` ou `contradito` | aproximado |
+| Lupa, Exagerado, Subestimado e Contraditório | nenhuma | fora desta versão |
+
+Os 8 casos de mapeamento aproximado devem ser relatados à parte.
+
+### Conferência na fonte primária
+
+| `conferencia` | Casos | Significado |
+|---|---|---|
+| `confirma` | 18 | A fonte aberta sustenta o veredito |
+| `parcial` | 8 | Sustenta uma parte; o resto vem só da agência |
+| `nao_conferida` | 2 | Nenhuma fonte primária aberta |
+| `contesta` | 2 | A fonte dá motivo para discordar; fora da medida |
+
+Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `eval-r08`
+(a lei nova da saída temporária não alcança, em decisões citadas, crimes antigos).
+
+### Regras para rodar o teste
+
+1. Bloquear os sites de checagem na busca: o veredito está publicado lá.
+2. Usar só fontes até a `data_de_referencia`.
+3. Acerto é estar em `conclusoes_aceitas`. Relatar por conclusão, não só a média.
+4. Registrar quantas vezes o conjunto foi usado. Caso usado para ajuste passa para o
+   desenvolvimento.
+
+### O que não cobre
+
+Opinião e alegação antiga (só no desenvolvimento), links, imagens, várias alegações
+numa mensagem e etiquetas de exagero. Há muito debate eleitoral de 2026 e pouco
+WhatsApp. Agências escolhem o que checar, então a proporção de falsos não descreve o
 que circula.
 
 ## Campos
 
-`id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
+Comuns: `id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
 `data_de_referencia`, `verificavel`, `conclusao_esperada`, `criterio`, `fontes`
-(`titulo`, `url`, `data_da_fonte`, `consultada_em`, `sustenta`), `limites`,
-`busca`, `trecho_conferido_em`, `referencia_externa` (`organizacao`, `titulo`, `url`,
-`data`, `veredito`, `cobre`), `versao`.
+(`titulo`, `url`, `data_da_fonte`, `consultada_em`, `sustenta`), `limites`, `busca`,
+`trecho_conferido_em`, `referencia_externa` (`organizacao`, `titulo`, `url`, `data`,
+`veredito`, `cobre`), `versao`.
+
+Só na avaliação: `conclusoes_aceitas`, `mapeamento`, `conferencia`,
+`entra_na_medida`. Em casos que mudaram de conjunto: `id_anterior`.
 
 As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 `verificavel: false` e `conclusao_esperada: null`.
@@ -54,17 +116,13 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 
 - Nenhuma alegação se repete entre os dois.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
-- Um erro visto na avaliação e usado para ajustar o sistema move o caso para o
-  desenvolvimento.
-- Limite: os dois conjuntos usam a Constituição e emendas. A separação é por
-  alegação, não por fonte nem por tempo.
-- Limite: o repositório é público. Um sistema com acesso à web pode achar o
-  gabarito. Onde guardar a avaliação é decisão pendente.
+- Limite: a Constituição aparece como fonte nos dois, em artigos diferentes.
+- Limite: o repositório é público, e o gabarito pode ser achado ou entrar em treino
+  de modelos. Onde guardar a avaliação é decisão pendente.
 
-## Antes de usar para medir
+## O que falta
 
-1. Montar a avaliação com alegações que circularam e já têm veredito publicado por
-   checadores, registrando data, veredito e divergência com o nosso rótulo.
-2. Conferir cada veredito externo na fonte primária.
+1. Ampliar, com mais postagens de WhatsApp e mais de uma agência por etiqueta.
+2. Fechar os 2 casos sem fonte primária e os 8 parciais.
 3. Guardar cópia arquivada de cada fonte.
 4. Decidir onde fica o conjunto de avaliação.
