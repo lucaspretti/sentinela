@@ -79,10 +79,12 @@ def _bloco(item: Item) -> str:
     if isinstance(item, NaoChecada):
         return f'Não checado: "{item.alegacao}"\n{item.razao}'
     v = item.versao
+    fonte = item.fontes[0]
+    publicada = f", publicada em {_data(fonte.publicada_em)}" if fonte.publicada_em else ""
     corrigida = f"\nVersão {v.numero}, corrigida em {_data(v.verificado_em)}." if v.numero > 1 else ""
     return (
         f'{ROTULOS[v.conclusao]}: "{v.alegacao}"\n{v.motivo}\n'
-        f"Fonte: {item.fontes[0].nome}:\n{item.fontes[0].endereco}{corrigida}"
+        f"Fonte: {fonte.nome}{publicada}:\n{fonte.endereco}{corrigida}"
     )
 
 

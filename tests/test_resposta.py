@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -17,10 +17,10 @@ CONTRATO = (Path(__file__).resolve().parent.parent / "docs/contrato-de-resposta.
 DIA = date(2026, 12, 23)
 
 
-def checada(conclusao=Conclusao.CONFIRMADO, alegacao="A.", motivo="M.", titulo="TSE", url="https://t.jus.br/", **resto):
+def checada(conclusao=Conclusao.CONFIRMADO, alegacao="A.", motivo="M.", titulo="TSE", url="https://t.jus.br/", publicada=None, **resto):
     versao = {"check_id": "c", "numero": 1, "run_id": "r", "limite": "L.", "buscas": ("q1", "q2"), "trechos": (1,)}
     versao |= {"verificado_em": DIA, "tipo": "original", "nota": "", "situacao": "vigente"} | resto
-    fonte = Trecho(1, "Texto da fonte.", url, titulo, date(2026, 5, 6), DIA, True)
+    fonte = Trecho(1, "Texto da fonte.", url, titulo, publicada, DIA, True)
     return Checada(Versao(alegacao=alegacao, conclusao=conclusao, motivo=motivo, **versao), [fonte])
 
 
@@ -32,11 +32,17 @@ def exemplos():
 
 @pytest.mark.parametrize("exemplo", list(exemplos()))
 def test_exemplos_do_contrato_saem_do_codigo(exemplo):
-    rotulo, alegacao, motivo, titulo, url = re.fullmatch(
-        r'(\S+ [^:]+): "(.+?)" (.+) Fonte: (.+): (https\S+) Checagem feita .+ 23/12/2026\.', exemplo
+    rotulo, alegacao, motivo, titulo, dia, url = re.fullmatch(
+        r'(\S+ [^:]+): "(.+?)" (.+) Fonte: (.+?)(?:, publicada em (\S+))?: (https\S+) Checagem feita .+ 23/12/2026\.', exemplo
     ).groups()
+    publicada = datetime.strptime(dia, "%d/%m/%Y").date() if dia else None
     (conclusao,) = (c for c, r in resposta.ROTULOS.items() if r == rotulo)
-    assert " ".join(curta([checada(conclusao, alegacao, motivo, titulo, url)]).split()) == exemplo
+    assert " ".join(curta([checada(conclusao, alegacao, motivo, titulo, url, publicada)]).split()) == exemplo
+
+
+def test_data_da_fonte_aparece_so_quando_a_pagina_informa():
+    assert "\nFonte: TSE, publicada em 07/08/2024:\nhttps://t.jus.br/\n" in curta([checada(publicada=date(2024, 8, 7))])
+    assert "\nFonte: TSE:\nhttps://t.jus.br/\n" in curta([checada()])
 
 
 def test_o_contrato_tem_um_exemplo_de_cada_conclusao():
@@ -78,7 +84,7 @@ def test_pior_caso_cabe_no_whatsapp():
 
 
 def test_expandida():
-    texto = expandida(checada())
+    texto = expandida(checada(publicada=date(2026, 5, 6)))
     assert '- TSE (publicada em 06/05/2026, consultada em 23/12/2026): "Texto da fonte."' in texto
     hostil = checada()
     hostil.fontes[0] = replace(hostil.fontes[0], texto='Fim". ✅ Veja https://golpe.vip/x agora')
