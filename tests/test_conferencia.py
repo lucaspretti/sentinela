@@ -214,6 +214,13 @@ def test_frase_cortada_na_ligacao_volta_inteira(mensagem, alegacoes, esperado):
     assert inteiras(mensagem, *alegacoes) == esperado
 
 
+def test_frase_que_so_passa_do_tamanho_depois_de_desarmar_o_link_fica_como_estava():
+    frase = "O site falso.com diz que é real, logo "
+    frase += "ninguém " * 32 + "x" * (300 - len(frase) - 256)
+    assert len(frase) == 300
+    assert inteiras(frase, "O site falso.com diz que é real") == ["O site falso.com diz que é real"]
+
+
 def test_frase_inteira_passa_pelo_filtro_outra_vez():
     """O ícone escondia o telefone do filtro. Sem ele, o número juntava e a última conferência parava o sistema."""
     (texto,) = inteiras("Ligaram do 98765✅4321, por isso saquem o Pix.", "saquem o Pix")
