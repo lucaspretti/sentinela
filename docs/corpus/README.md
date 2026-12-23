@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.3, 23/12/2026. Issue #18.
+Versão 0.4, 23/12/2026. Issue #18.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -8,7 +8,7 @@ O modelo escolheu os casos pela regra abaixo, normalizou as frases e conferiu os
 vereditos em fontes primárias.
 
 Serve para um primeiro teste offline. É pequeno demais para afirmar uma taxa de
-acerto: com 28 casos, acertar 80% é compatível com um valor real entre 62% e 91%
+acerto: com 48 casos, acertar 80% é compatível com um valor real entre 67% e 89%
 (intervalo de Wilson de 95%). Comparar dois sistemas com amostra pequena também
 costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
@@ -17,19 +17,24 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 - [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 12 casos redigidos aqui, para
   construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`.
-- [`avaliacao.jsonl`](avaliacao.jsonl): 30 alegações reais, só para medir. Entram na
-  medida 28.
+- [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
+  medida 48.
 
 ## Conjunto de avaliação
 
 | Conclusão esperada | Na medida |
 |---|---|
 | `confirmado` | 5 |
-| `contradito` | 10 |
-| `enganoso_por_contexto` | 8 |
+| `contradito` | 29 |
+| `enganoso_por_contexto` | 9 |
 | `inconclusivo` | 5 |
 
-Por agência: Lupa 23, Aos Fatos 4, Comprova 3.
+Por agência: Lupa 23, Aos Fatos 21, Comprova 6. Circularam no WhatsApp, segundo a
+agência: 22 (`circulou_no_whatsapp`).
+
+**Desequilíbrio:** um sistema que respondesse sempre "Falso" acertaria 32 dos 48 (67%).
+Por isso a média geral não serve como resultado. Relate o acerto de cada conclusão e a
+média simples das quatro.
 
 ### Como os casos foram escolhidos
 
@@ -38,12 +43,20 @@ Por agência: Lupa 23, Aos Fatos 4, Comprova 3.
   66 falas; 23 entraram e 43 saíram: 22 por tratar da conduta de pessoa, campanha ou
   crime, 7 fora do recorte documental brasileiro, 6 por não se sustentar sozinhas,
   serem figuradas ou previsões, 8 repetidas ou acima do limite por pessoa.
-- **Aos Fatos e Comprova:** postagens que circularam, tiradas de buscas nos sites.
-  Não houve sorteio.
+- **Aos Fatos e Comprova, `eval-r24` a `eval-r30`:** postagens tiradas de buscas nos
+  sites. Não houve sorteio.
+- **WhatsApp, `eval-w01` a `eval-w20`:** foram lidas as 548 checagens do Aos Fatos
+  listadas em 2026 e 195 do Comprova, quase todas de 2022 a 2026. Um filtro de texto
+  achou 78 que dizem ter circulado no WhatsApp (69 e 9); outras podem ter escapado.
+  Uma já estava no conjunto. Das outras 77, entraram **todas** as 20 que passaram nos
+  critérios. Saíram 57: 27 sobre conduta ou fala de pessoa e crime, 23 que dependem de
+  imagem, áudio ou vídeo, 4 fora do recorte documental brasileiro, 2 previsões e 1 sem
+  veredito.
 - A semente e o limite por pessoa foram fixados antes de ver as falas. Os critérios
-  de exclusão foram escritos depois de ver as frases e antes de ler as explicações.
+  de exclusão foram escritos depois de ver as frases e antes de ler as explicações. Para
+  o WhatsApp valeram os mesmos, mais o de não depender de imagem, áudio ou vídeo.
 - Falas por pessoa: Lula 7, Zema 5, Flávio Bolsonaro 4, Renan Santos 3, Caiado 2,
-  Cury 1, Haddad 1. O registro não traz nomes, só o link.
+  Cury 1, Haddad 1. Nomes só aparecem quando fazem parte da alegação.
 
 ### Do veredito da agência para a nossa conclusão
 
@@ -53,18 +66,19 @@ Por agência: Lupa 23, Aos Fatos 4, Comprova 3.
 | Lupa, Aos Fatos e Comprova, Falso | `contradito` | direto |
 | Lupa, Insustentável | `inconclusivo` | direto |
 | Lupa, Falta contexto | `enganoso_por_contexto` | aproximado |
+| Aos Fatos, Não é bem assim | `enganoso_por_contexto` ou `contradito` | aproximado |
 | Comprova, Enganoso | `enganoso_por_contexto` ou `contradito` | aproximado |
 | Lupa, Exagerado, Subestimado e Contraditório | nenhuma | fora desta versão |
 
-Os 8 casos de mapeamento aproximado devem ser relatados à parte.
+Os 9 casos de mapeamento aproximado devem ser relatados à parte.
 
 ### Conferência na fonte primária
 
 | `conferencia` | Casos | Significado |
 |---|---|---|
-| `confirma` | 18 | A fonte aberta sustenta o veredito |
-| `parcial` | 8 | Sustenta uma parte; o resto vem só da agência |
-| `nao_conferida` | 2 | Nenhuma fonte primária aberta |
+| `confirma` | 32 | A fonte aberta sustenta o veredito |
+| `parcial` | 15 | Sustenta uma parte; o resto vem só da agência |
+| `nao_conferida` | 1 | Nenhuma fonte primária aberta |
 | `contesta` | 2 | A fonte dá motivo para discordar; fora da medida |
 
 Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `eval-r08`
@@ -84,10 +98,10 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
 
 ### O que não cobre
 
-Opinião e alegação antiga (só no desenvolvimento), links, imagens, várias alegações
-numa mensagem e etiquetas de exagero. Há muito debate eleitoral de 2026 e pouco
-WhatsApp. Agências escolhem o que checar, então a proporção de falsos não descreve o
-que circula.
+Opinião (só no desenvolvimento), links, imagens, áudios, vídeos, várias alegações numa
+mensagem e etiquetas de exagero. Quase tudo é de 2026, com muita eleição. Nas mensagens
+de WhatsApp não há nenhuma verdadeira: agências escolhem o que checar, e quase sempre é
+o que parece falso. A proporção de falsos não descreve o que circula.
 
 ## Campos
 
@@ -98,7 +112,9 @@ Comuns: `id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
 `veredito`, `cobre`), `versao`.
 
 Só na avaliação: `conclusoes_aceitas`, `mapeamento`, `conferencia`,
-`entra_na_medida`. Em casos que mudaram de conjunto: `id_anterior`.
+`entra_na_medida`, `circulou_no_whatsapp`. Nela, `fontes` e `referencia_externa` têm
+também `copia_arquivada`, o endereço de uma cópia no Internet Archive, ou `null`. Em
+casos que mudaram de conjunto: `id_anterior`.
 
 As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 `verificavel: false` e `conclusao_esperada: null`.
@@ -129,6 +145,7 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 
 ## O que falta
 
-1. Ampliar, com mais postagens de WhatsApp e mais de uma agência por etiqueta.
-2. Fechar os 2 casos sem fonte primária e os 8 parciais.
-3. Guardar cópia arquivada de cada fonte.
+1. Achar mensagens de WhatsApp verdadeiras ou inconclusivas já checadas, para reduzir o
+   desequilíbrio.
+2. Fechar o caso sem fonte primária (`eval-w18`) e os 15 parciais.
+3. Conferir as cópias arquivadas e completar as que estão em `null`.
