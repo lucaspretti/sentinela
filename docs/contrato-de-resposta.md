@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.1, rascunho de 23/12/2026. Issue #17.
+Versão 0.2, rascunho de 23/12/2026. Issue #17.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas,
 implementado ou publicado.
 
@@ -46,6 +46,10 @@ Cada regra é aprovada ou reprovada olhando a resposta e as fontes.
   existe conclusão única para a mensagem.
 
 ## 4. Duas apresentações
+
+**Decisão do operador (23/12/2026):** o padrão é a versão curta, com o detalhe sob
+pedido. É uma escolha de produto, ainda sem validação com pessoas; o teste da
+seção 6 continua valendo.
 
 - **A, curta:** autocontida. Conclusão, alegação, motivo em até duas frases, uma
   fonte, data e aviso de automação.
@@ -198,6 +202,7 @@ aberto.
 
 1. Os quatro nomes de conclusão e os rótulos mostrados ("Confirmado", "Falso",
    "Enganoso", "Sem conclusão").
-2. A curta como padrão, com detalhe sob pedido, ou outra forma.
-3. O uso de ícones.
-4. O texto do aviso de automação.
+2. O uso de ícones.
+3. O texto do aviso de automação.
+
+Já decidido: curta como padrão, com detalhe sob pedido (seção 4).
