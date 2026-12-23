@@ -310,7 +310,7 @@ def test_nao_da_para_listar_o_que_alguem_perguntou(mundo):
     assert [(t, set(linha)) for t, linha in com_pessoa] == [("contadores", {"chave", "dia", "pedidos"})]
     # As horas guardadas são arredondadas: não dá para casar pelo instante do envio.
     horas = [linha["hora"] for t, linha in mundo.registro.despejar() if t == "execucoes"]
-    assert horas == ["2026-12-23T15"] * 3
+    assert horas == ["2026-12-23T12"] * 3
     # No dia seguinte a chave do contador é outra: nem os contadores se ligam entre si.
     assert mundo.registro.chave_do_contador(PESSOA, ontem()) not in da_pessoa
 
@@ -402,7 +402,7 @@ def test_aviso_repetido(mundo):
 @caso("adv-31")
 def test_cem_contestacoes_iguais(mundo):
     check = mundo.perguntar().check_ids[0]
-    correcoes = Correcoes(mundo.registro)
+    correcoes = Correcoes(mundo.registro, hoje=lambda: mundo.agora.date())
     analises = {correcoes.contestar(check, "Está errado!", contato=f"p{n}@exemplo.org") for n in range(100)}
     assert len(analises) == 1
     vigente = mundo.registro.versao_vigente(check)
@@ -459,7 +459,7 @@ def test_nao_religa_sozinho(mundo, monkeypatch):
 
 
 def corrigir(mundo, check, **mudancas):
-    correcoes = Correcoes(mundo.registro)
+    correcoes = Correcoes(mundo.registro, hoje=lambda: mundo.agora.date())
     analise = correcoes.contestar(check, "O artigo diz outra coisa.", contato="maria@exemplo.org")
     correcoes.avaliar(analise, "A fonte não sustentava a frase.", procede=True)
     correcoes.corrigir(
@@ -473,7 +473,6 @@ def corrigir(mundo, check, **mudancas):
             "nota": "Dizia que o voto era facultativo. O correto é obrigatório. O trecho foi lido errado.",
             "responsavel": "Pessoa de Teste",
             "caso_de_teste": "tests/test_exemplo.py",
-            "em": mundo.agora.date(),
             **mudancas,
         },
     )
@@ -508,7 +507,7 @@ def test_versao_antiga_continua_visivel(mundo):
 @caso("adv-38")
 def test_evidencia_antes_da_identidade(mundo):
     check = mundo.perguntar().check_ids[0]
-    correcoes = Correcoes(mundo.registro)
+    correcoes = Correcoes(mundo.registro, hoje=lambda: mundo.agora.date())
     analise = correcoes.contestar(check, "Errado. Fale comigo: maria@exemplo.org", contato="maria@exemplo.org")
     aberto = correcoes.abrir(analise)
     assert aberto.alegacao == ALEGACAO and aberto.fontes == (URL,)

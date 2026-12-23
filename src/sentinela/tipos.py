@@ -128,4 +128,6 @@ class Leitor(Protocol):
 
 
 class Canal(Protocol):
-    def enviar(self, destinatario: str, texto: str) -> None: ...
+    def enviar(self, destinatario: str, texto: str) -> str | None:
+        """Devolve o id da mensagem no canal, se ele depois informar a entrega. Erro é exceção."""
+        ...

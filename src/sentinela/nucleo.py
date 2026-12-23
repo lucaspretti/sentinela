@@ -67,6 +67,7 @@ class _Execucao:
     inicio: datetime
     referencia: date
     ultima_falha: str = ""
+    tentou_enviar: bool = False
 
 
 @dataclass
@@ -111,8 +112,28 @@ class Nucleo:
     def atender(self, mensagem: Mensagem) -> Resultado:
         hoje = self._hoje()
         # Marcada antes de tudo: o que chega durante a parada não volta como fila depois.
-        if not self._registro.primeira_vez(mensagem.id, hoje):
+        nova = self._registro.primeira_vez(mensagem.id, hoje)
+        self._registro.contar_entrada(hoje, mensagem.canal, "recebida" if nova else "repetida")
+        if not nova:
             return Resultado("repetida")
+        resultado = self._barrar(mensagem, hoje)
+        if resultado:
+            self._registro.contar_entrada(hoje, mensagem.canal, resultado.estado)
+            return resultado
+
+        inicio = self._agora()
+        # A hora vai no fuso do projeto, como os dias das outras contas.
+        execucao = _Execucao(
+            self._registro.abrir_execucao(mensagem.canal, inicio.astimezone(self._fuso)),
+            inicio,
+            mensagem.data_de_referencia or hoje,
+        )
+        resultado = self._executar(execucao, mensagem)
+        self._registro.fechar_execucao(execucao.run_id, resultado.estado, resultado.causa, self._ms_desde(inicio))
+        return resultado
+
+    def _barrar(self, mensagem: Mensagem, hoje: date) -> Resultado | None:
+        """O que nem chega a abrir uma execução."""
         estado = self._parada.estado()
         if estado.nivel >= Nivel.TUDO:
             return Resultado("parada", estado.causa)
@@ -126,23 +147,14 @@ class Nucleo:
         if estado.nivel >= Nivel.RESPOSTAS:
             self._avisar_pausa(mensagem)
             return Resultado("parada", estado.causa)
-
-        inicio = self._agora()
-        execucao = _Execucao(
-            self._registro.abrir_execucao(mensagem.canal, inicio), inicio, mensagem.data_de_referencia or hoje
-        )
-        resultado = self._executar(execucao, mensagem)
-        self._registro.fechar_execucao(
-            execucao.run_id, resultado.estado, resultado.causa, int((self._agora() - inicio).total_seconds() * 1000)
-        )
-        return resultado
+        return None
 
     def _executar(self, ex: _Execucao, mensagem: Mensagem) -> Resultado:
         try:
             return self._checar(ex, mensagem)
         except _Parou as parou:
             if parou.aqui:
-                self._avisar_pausa(mensagem)
+                self._avisar_pausa(mensagem, ex)
             return Resultado("parada", parou.causa, ex.run_id)
         except FalhaTecnica as falha:
             if falha.causa == ENVIO_FALHOU:  # pode ter chegado: um segundo texto confundiria
@@ -152,7 +164,7 @@ class Nucleo:
         except Exception as erro:  # o texto do erro pode trazer a mensagem ou uma chave: só o tipo fica
             causa = f"erro_{type(erro).__name__}"
         self._registro.evento(ex.run_id, "execucao", causa)
-        self._avisar(mensagem, resposta.FALHA)
+        self._avisar(mensagem, resposta.FALHA, ex)
         return Resultado("falha_tecnica", causa, ex.run_id)
 
     # O fluxo
@@ -183,7 +195,9 @@ class Nucleo:
             return self._recusar(ex, mensagem, str(entendido), resposta.RECUSAS[entendido])
 
         alegacoes = entendido[: self._limites.alegacoes_por_mensagem]
-        itens = [self._item(ex, a) for a in alegacoes]
+        if len(entendido) > len(alegacoes):
+            self._registro.evento(ex.run_id, "alegacao", "alem_do_limite", len(entendido) - len(alegacoes))
+        itens = [self._item(ex, ordem, a) for ordem, a in enumerate(alegacoes, 1)]
         self._guardar_se_autorizado(mensagem, filtrado.texto)
         if all(isinstance(i, resposta.NaoChecada) and i.razao == resposta.FALHA_NO_ITEM for i in itens):
             raise FalhaTecnica(ex.ultima_falha)
@@ -192,17 +206,23 @@ class Nucleo:
         return Resultado("respondida" if checadas else "sem_fonte", "", ex.run_id, checadas)
 
     def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
-        self._avisar(mensagem, texto)
+        self._avisar(mensagem, texto, ex)
         return Resultado("recusada", causa, ex.run_id)
 
-    def _item(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
+    def _item(self, ex: _Execucao, ordem: int, alegacao: Alegacao) -> resposta.Item:
         """Uma falha numa alegação não apaga as outras."""
         try:
-            return self._checar_alegacao(ex, alegacao)
+            item = self._checar_alegacao(ex, alegacao)
         except FalhaTecnica as falha:
             ex.ultima_falha = falha.causa
             self._registro.evento(ex.run_id, "alegacao", falha.causa)
-            return resposta.NaoChecada(alegacao.texto, resposta.FALHA_NO_ITEM)
+            item = resposta.NaoChecada(alegacao.texto, resposta.FALHA_NO_ITEM)
+        if isinstance(item, resposta.Checada):
+            resultado = "nova" if item.versao.numero == 1 else "reaproveitada"
+            self._registro.item(ex.run_id, ordem, resultado, item.versao.check_id, item.versao.numero)
+        else:
+            self._registro.item(ex.run_id, ordem, resposta.CODIGOS[item.razao], None, None)
+        return item
 
     def _checar_alegacao(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
         anterior = self._registro.reaproveitavel(alegacao.texto)
@@ -285,24 +305,31 @@ class Nucleo:
 
     def _pesquisar(self, ex: _Execucao, consulta: str):
         reservado = self._antes_de_pagar(ex, self._busca.custo_maximo, consulta)
+        inicio = self._agora()
         try:
             achados = self._busca.buscar(consulta, ex.referencia)
         except Exception:
+            self._registro.chamada(ex.run_id, "buscar", "busca", ms=self._ms_desde(inicio), ok=False)
             self._registro.evento(ex.run_id, "buscar", "busca_falhou")
             raise FalhaTecnica("busca_falhou") from None
         self._registro.acertar_gasto(reservado, self._busca.custo_maximo, achados.custo)
-        self._registro.chamada(ex.run_id, "buscar", "busca", "-", 0, achados.custo)
+        self._registro.chamada(
+            ex.run_id, "buscar", "busca", ms=self._ms_desde(inicio), ok=True, custo=achados.custo
+        )
         return achados.resultados
 
     def _abrir(self, ex: _Execucao, etapa: str, url: str) -> Pagina | None:
         self._seguir(ex)
+        inicio = self._agora()
+        pagina = None
         try:
-            return self._leitor.ler(url)
+            pagina = self._leitor.ler(url)
         except PaginaRecusada as recusada:
             self._registro.evento(ex.run_id, etapa, recusada.motivo)
         except Exception:
             self._registro.evento(ex.run_id, etapa, "leitura_falhou")
-        return None
+        self._registro.chamada(ex.run_id, "abrir", etapa, ms=self._ms_desde(inicio), ok=pagina is not None)
+        return pagina
 
     def _concluir(
         self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
@@ -348,14 +375,19 @@ class Nucleo:
     def _chamar(self, ex: _Execucao, medidor: _Medidor, etapa: str, modelos: Sequence, *entrada) -> SaidaDoModelo:
         for modelo in modelos:
             reservado = self._antes_de_pagar(ex, modelo.custo_maximo, *_textos(entrada))
+            inicio = self._agora()
             try:
                 saida: SaidaDoModelo = getattr(modelo, etapa)(*entrada)
             except Exception:  # a reserva de gasto fica: a chamada pode ter sido cobrada
+                self._registro.chamada(ex.run_id, etapa, modelo.nome, ms=self._ms_desde(inicio), ok=False)
                 self._registro.evento(ex.run_id, etapa, "fornecedor_falhou")
                 continue
             servico = f"{modelo.nome}@{saida.versao}"
             self._registro.acertar_gasto(reservado, modelo.custo_maximo, saida.custo)
-            self._registro.chamada(ex.run_id, etapa, servico, saida.instrucao, saida.tokens, saida.custo)
+            self._registro.chamada(
+                ex.run_id, etapa, servico, ms=self._ms_desde(inicio), ok=True,
+                custo=saida.custo, instrucao=saida.instrucao, tokens=saida.tokens,
+            )  # fmt: skip
             if servico not in self._config.versoes_aprovadas:
                 self._parar(ex, Nivel.RESPOSTAS, "modelo_nao_aprovado")
             medidor.tokens += saida.tokens
@@ -397,7 +429,7 @@ class Nucleo:
         if defeito:
             self._parar(ex, Nivel.TUDO if defeito == "chave_em_texto" else Nivel.RESPOSTAS, defeito)
         self._ligado()  # última leitura da chave de parada, colada no envio
-        self._enviar(mensagem, texto)
+        self._enviar(mensagem, texto, ex, tipo="resposta")
 
     def _defeito(self, texto: str, itens: Sequence[resposta.Item]) -> str | None:
         """O que nunca pode sair. Já foi impedido antes; se chegou aqui, algo quebrou: para tudo."""
@@ -425,26 +457,38 @@ class Nucleo:
     def _fontes(self, run_id: str, numeros: Sequence[int]) -> list[Trecho]:
         return self._registro.trechos(run_id, numeros)
 
-    def _enviar(self, mensagem: Mensagem, texto: str) -> None:
+    def _enviar(self, mensagem: Mensagem, texto: str, ex: _Execucao | None, *, tipo: str) -> None:
         """Só responde a quem escreveu, e tenta uma vez: repetir poderia mandar em dobro."""
+        if ex:
+            self._registro.tentar_entrega(ex.run_id, self._hoje(), tipo)
+            ex.tentou_enviar = True
         try:
-            self._canal.enviar(mensagem.remetente, texto)
+            id_externo = self._canal.enviar(mensagem.remetente, texto)
         except Exception:
+            if ex:
+                self._registro.fim_da_tentativa(ex.run_id, aceita=False, id_externo=None)
             raise FalhaTecnica(ENVIO_FALHOU) from None
+        if ex:
+            self._registro.fim_da_tentativa(ex.run_id, aceita=True, id_externo=id_externo)
 
-    def _avisar(self, mensagem: Mensagem, texto: str, *, ate: Nivel = Nivel.LIGADO) -> None:
+    def _avisar(self, mensagem: Mensagem, texto: str, ex: _Execucao | None = None, *, ate: Nivel = Nivel.LIGADO) -> None:
         """Um texto fixo, sem conclusão. Se não sair, não há mais o que fazer."""
+        if ex and ex.tentou_enviar:
+            return  # o que falhou foi depois do envio: um segundo texto chegaria em dobro
         if self._parada.estado().nivel <= ate:
             try:
-                self._enviar(mensagem, texto)
+                self._enviar(mensagem, texto, ex, tipo="servico")
             except FalhaTecnica:
                 pass
 
-    def _avisar_pausa(self, mensagem: Mensagem) -> None:
-        self._avisar(mensagem, resposta.PAUSA, ate=Nivel.RESPOSTAS)
+    def _avisar_pausa(self, mensagem: Mensagem, ex: _Execucao | None = None) -> None:
+        self._avisar(mensagem, resposta.PAUSA, ex, ate=Nivel.RESPOSTAS)
 
     def _guardar_se_autorizado(self, mensagem: Mensagem, texto_filtrado: str) -> None:
         self._registro.guardar_texto(mensagem.remetente, texto_filtrado)
+
+    def _ms_desde(self, inicio: datetime) -> int:
+        return round((self._agora() - inicio).total_seconds() * 1000)
 
     def _hoje(self) -> date:
         return self._agora().astimezone(self._fuso).date()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -35,8 +35,9 @@ class Caso:
 
 
 class Correcoes:
-    def __init__(self, registro: Registro):
+    def __init__(self, registro: Registro, hoje: Callable[[], date]):
         self._registro = registro
+        self._hoje = hoje
         self._banco = registro.banco
 
     def contestar(self, check_id: str, apontamento: str, *, contato: str, evidencias: Sequence[str] = ()) -> str:
@@ -63,9 +64,9 @@ class Correcoes:
             else:
                 contestacao = _novo_id()
                 banco.execute(
-                    "INSERT INTO contestacoes (contestacao_id, check_id, apontamento, vezes, estado)"
-                    " VALUES (?, ?, ?, 1, 'aberta')",
-                    (contestacao, check_id, filtrar(apontamento[:2_000]).texto),
+                    "INSERT INTO contestacoes (contestacao_id, check_id, apontamento, vezes, estado, aberta_em)"
+                    " VALUES (?, ?, ?, 1, 'aberta', ?)",
+                    (contestacao, check_id, filtrar(apontamento[:2_000]).texto, self._hoje().isoformat()),
                 )
             banco.executemany("INSERT INTO evidencias VALUES (?, ?, ?)", [(check_id, contestacao, u) for u in novas])
             self._registro.guardar_contato(contestacao, contato)
@@ -142,7 +143,6 @@ class Correcoes:
         nota: str,
         responsavel: str,
         caso_de_teste: str,
-        em: date,
     ) -> None:
         """Publica uma versão nova. A anterior continua visível, marcada como substituída."""
         self._aberta(contestacao)
@@ -158,6 +158,7 @@ class Correcoes:
         atual = self._registro.versao_vigente(linha["check_id"])
         if tipo != "substancial" and conclusao != atual.conclusao:
             raise ValueError("mudar a conclusão é correção substancial")
+        em = self._hoje()
         citacoes = conferir_citacoes(
             list(trechos), ler_trecho=lambda n: self._registro.trecho(atual.run_id, n), mostrados=None, referencia=em
         )
@@ -177,7 +178,7 @@ class Correcoes:
 
     def _encerrar(self, contestacao: str, check_id: str, estado: str, caso_de_teste: str | None) -> None:
         self._banco.execute(
-            "UPDATE contestacoes SET estado = ?, caso_de_teste = ? WHERE contestacao_id = ?",
-            (estado, caso_de_teste, contestacao),
+            "UPDATE contestacoes SET estado = ?, caso_de_teste = ?, encerrada_em = ? WHERE contestacao_id = ?",
+            (estado, caso_de_teste, self._hoje().isoformat(), contestacao),
         )
         self._registro.marcar_revisao(check_id, False)

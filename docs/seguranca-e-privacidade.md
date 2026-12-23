@@ -70,6 +70,7 @@ chave aparece no texto enviado a um modelo.
 | Alegação delimitada, sem dado pessoal | Checagem e reaproveitamento | Sim | Fica com a checagem |
 | Páginas e trechos públicos | Provar a conclusão | Sim, os trechos | Fica com a checagem |
 | Registro da execução | Medir e investigar | Não | Prazo a definir com a consulta jurídica; nunca contém texto recebido nem identificador |
+| Resumo do id da mensagem que enviamos | Saber se a resposta chegou. O id traz o telefone de quem recebeu, por isso só um resumo com chave | Não | Quando o canal confirma, ou em oito dias |
 | Contestação e contato | Analisar e responder | Não | Depois de resolvida, mais o prazo legal que a consulta jurídica indicar |
 | Contagens agregadas | Painel e transparência | Não | Permanentes, sem grupos pequenos que identifiquem alguém |
 

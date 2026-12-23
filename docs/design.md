@@ -198,7 +198,7 @@ fontes reputadas, número de modelos, alcance ou volume de checagens.
 ## 6. Rastreabilidade: o que registrar
 
 Proposta de registros estruturados. Os quatro identificadores existem no banco do núcleo
-(`src/sentinela/registro.py`); entrega e avaliação ainda não:
+(`src/sentinela/registro.py`), e a entrega também; avaliação ainda não:
 
 - `request_id`: solicitação recebida e canal, sem expor contatos privados.
 - `claim_id`: alegação delimitada; duplicatas não viram automaticamente novos fatos.
@@ -215,6 +215,9 @@ Registrar evidências e decisões reproduzíveis, não exigir exposição de rac
 interno privado dos modelos. Corrigir gera nova versão ligada à anterior.
 
 ## 7. Dashboard operacional desde o início
+
+O painel interno existe desde 23/12/2026 (#22): [`painel.md`](painel.md) traz a conta de cada número e
+o que falta. A tabela abaixo continua sendo o alvo.
 
 | Camada | Indicadores propostos | Leitura correta |
 |---|---|---|

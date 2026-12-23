@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import re
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from .segredos import Segredo
@@ -19,8 +20,20 @@ MAX_BYTES = 3_000_000
 _ASSINATURA = re.compile(r"sha256=([0-9a-f]{64})", re.ASCII)
 
 
+# "read" sem "delivered" acontece: quem leu recebeu.
+_ESTADOS = {"sent": "aceita", "delivered": "confirmada", "read": "confirmada", "failed": "falhou"}
+
+
 class AvisoRecusado(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class Entrega:
+    """O que o canal informou sobre uma mensagem que enviamos."""
+
+    id: str = field(repr=False)
+    estado: str
 
 
 class Receptor:
@@ -31,6 +44,14 @@ class Receptor:
         return "sha256=" + hmac.new(self._chave, corpo, hashlib.sha256).hexdigest()
 
     def receber(self, corpo: bytes, assinatura: str | None) -> list[Mensagem]:
+        """As mensagens que as pessoas mandaram."""
+        return self._ler(corpo, assinatura, _mensagens)
+
+    def entregas(self, corpo: bytes, assinatura: str | None) -> list[Entrega]:
+        """As notícias sobre o que enviamos. Podem vir no mesmo aviso que uma mensagem."""
+        return self._ler(corpo, assinatura, _entregas)
+
+    def _ler(self, corpo: bytes, assinatura: str | None, separar):
         """`corpo` são os bytes como chegaram: conferir o JSON refeito daria outra assinatura."""
         if len(corpo) > MAX_BYTES:
             raise AvisoRecusado("aviso grande demais")
@@ -39,32 +60,57 @@ class Receptor:
         if not hmac.compare_digest(self.assinar(corpo), assinatura):
             raise AvisoRecusado("assinatura inválida")
         try:
-            return _mensagens(json.loads(corpo))
+            return separar(json.loads(corpo))
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
             raise AvisoRecusado("formato desconhecido") from None
 
 
+def _valores(aviso: dict) -> list[dict]:
+    return [m["value"] for conta in aviso["entry"] for m in conta["changes"] if m.get("field") == "messages"]
+
+
 def _mensagens(aviso: dict) -> list[Mensagem]:
     mensagens = []
-    for conta in aviso["entry"]:
-        for mudanca in conta["changes"]:
-            if mudanca.get("field") != "messages":
+    for valor in _valores(aviso):
+        for m in valor.get("messages", []):
+            # O telefone pode faltar; `from_user_id` é o identificador próprio da empresa.
+            remetente = m.get("from_user_id") or m.get("from")
+            if m.get("type") != "text" or not remetente:
                 continue
-            for m in mudanca["value"].get("messages", []):
-                # O telefone pode faltar; `from_user_id` é o identificador próprio da empresa.
-                remetente = m.get("from_user_id") or m.get("from")
-                if m.get("type") != "text" or not remetente:
-                    continue
-                mensagens.append(
-                    Mensagem(
-                        id=str(m["id"]),
-                        remetente=str(remetente),
-                        texto=str(m["text"]["body"]),
-                        recebida_em=datetime.fromtimestamp(int(m["timestamp"]), UTC),
-                        canal="whatsapp",
-                    )
+            mensagens.append(
+                Mensagem(
+                    id=str(m["id"]),
+                    remetente=str(remetente),
+                    texto=str(m["text"]["body"]),
+                    recebida_em=datetime.fromtimestamp(int(m["timestamp"]), UTC),
+                    canal="whatsapp",
                 )
+            )
     return mensagens
+
+
+def _entregas(aviso: dict) -> list[Entrega]:
+    return [
+        Entrega(str(s["id"]), _ESTADOS[s["status"]])
+        for valor in _valores(aviso)
+        for s in valor.get("statuses", [])
+        if s["status"] in _ESTADOS
+    ]
+
+
+def _aviso(valor: dict) -> bytes:
+    return json.dumps(
+        {
+            "object": "whatsapp_business_account",
+            "entry": [{"id": "0", "changes": [{"value": valor, "field": "messages"}]}],
+        }
+    ).encode()
+
+
+def exemplo_de_entrega(id_da_mensagem: str, estado: str, destinatario: str) -> bytes:
+    """Um aviso de estado no formato da referência da Meta, para teste."""
+    estado_da_mensagem = {"id": id_da_mensagem, "status": estado, "timestamp": "0", "recipient_user_id": destinatario}
+    return _aviso({"messaging_product": "whatsapp", "statuses": [estado_da_mensagem]})
 
 
 def exemplo(id_da_mensagem: str, remetente: str, texto: str, em: datetime) -> bytes:
@@ -82,9 +128,4 @@ def exemplo(id_da_mensagem: str, remetente: str, texto: str, em: datetime) -> by
         "contacts": [{"profile": {"name": "Nome do Perfil"}, "user_id": remetente}],
         "messages": [mensagem],
     }
-    return json.dumps(
-        {
-            "object": "whatsapp_business_account",
-            "entry": [{"id": "0", "changes": [{"value": valor, "field": "messages"}]}],
-        }
-    ).encode()
+    return _aviso(valor)

@@ -13,12 +13,14 @@ existe quando a pessoa pede aviso de correção ou contesta.
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import hmac
 import json
 import os
 import re
 import sqlite3
+import time
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
@@ -35,75 +37,92 @@ DIAS_DE_MENSAGEM_VISTA = 8  # a Meta repete um aviso por até 7 dias
 AUTORIZACOES = ("teste_interno", "melhoria")
 TIPOS_DE_CORRECAO = ("forma", "acrescimo", "substancial")
 
+VERSAO_DO_BANCO = 2
+
 _CODIGO = re.compile(r"[\w./:@+-]{1,100}")
 
 _ESQUEMA = """
-CREATE TABLE IF NOT EXISTS execucoes (
+CREATE TABLE execucoes (
     run_id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, canal TEXT NOT NULL,
-    hora TEXT NOT NULL, estado TEXT, causa TEXT, duracao_ms INTEGER
+    hora TEXT NOT NULL, estado TEXT, causa TEXT, duracao_ms INTEGER, coleta_us INTEGER
 ) STRICT;
-CREATE TABLE IF NOT EXISTS eventos (
+-- Quantas mensagens por dia, sem nada que diga de quem.
+CREATE TABLE entradas (
+    dia TEXT NOT NULL, canal TEXT NOT NULL, estado TEXT NOT NULL, quantas INTEGER NOT NULL,
+    PRIMARY KEY (dia, canal, estado)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE eventos (
     run_id TEXT NOT NULL REFERENCES execucoes, etapa TEXT NOT NULL, codigo TEXT NOT NULL,
     valor INTEGER NOT NULL
 ) STRICT;
-CREATE TABLE IF NOT EXISTS chamadas (
+CREATE TABLE chamadas (
     run_id TEXT NOT NULL REFERENCES execucoes, etapa TEXT NOT NULL, servico TEXT NOT NULL,
-    instrucao TEXT NOT NULL, tokens INTEGER NOT NULL, custo INTEGER NOT NULL
+    instrucao TEXT NOT NULL, tokens INTEGER NOT NULL, custo INTEGER, -- vazio: não se sabe
+    ms INTEGER NOT NULL, ok INTEGER NOT NULL
 ) STRICT;
-CREATE TABLE IF NOT EXISTS gastos (dia TEXT PRIMARY KEY, microdolares INTEGER NOT NULL) STRICT;
-CREATE TABLE IF NOT EXISTS mensagens_vistas (
+CREATE TABLE itens (
+    run_id TEXT NOT NULL REFERENCES execucoes, ordem INTEGER NOT NULL, resultado TEXT NOT NULL,
+    check_id TEXT, versao INTEGER, PRIMARY KEY (run_id, ordem)
+) STRICT;
+-- `resumo` identifica a mensagem enviada até o canal confirmar, e então é apagado.
+CREATE TABLE entregas (
+    run_id TEXT PRIMARY KEY REFERENCES execucoes, dia TEXT NOT NULL, tipo TEXT NOT NULL,
+    estado TEXT NOT NULL, confirmavel INTEGER NOT NULL DEFAULT 0, resumo TEXT UNIQUE
+) STRICT;
+CREATE TABLE gastos (dia TEXT PRIMARY KEY, microdolares INTEGER NOT NULL) STRICT;
+CREATE TABLE mensagens_vistas (
     resumo TEXT PRIMARY KEY, dia TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE IF NOT EXISTS alegacoes (
+CREATE TABLE alegacoes (
     claim_id TEXT PRIMARY KEY, texto TEXT NOT NULL, forma TEXT NOT NULL UNIQUE
 ) STRICT;
-CREATE TABLE IF NOT EXISTS paginas (
+CREATE TABLE paginas (
     pagina_id INTEGER PRIMARY KEY, run_id TEXT NOT NULL REFERENCES execucoes, url TEXT NOT NULL,
     titulo TEXT NOT NULL, texto TEXT NOT NULL, publicada_em TEXT, consultada_em TEXT NOT NULL,
     oficial INTEGER NOT NULL
 ) STRICT;
-CREATE TABLE IF NOT EXISTS trechos (
+CREATE TABLE trechos (
     run_id TEXT NOT NULL, numero INTEGER NOT NULL, pagina_id INTEGER NOT NULL REFERENCES paginas,
     inicio INTEGER NOT NULL, fim INTEGER NOT NULL, PRIMARY KEY (run_id, numero)
 ) STRICT;
-CREATE TABLE IF NOT EXISTS checagens (
+CREATE TABLE checagens (
     check_id TEXT PRIMARY KEY, claim_id TEXT NOT NULL REFERENCES alegacoes,
     em_revisao INTEGER NOT NULL DEFAULT 0
 ) STRICT;
-CREATE TABLE IF NOT EXISTS versoes (
+CREATE TABLE versoes (
     check_id TEXT NOT NULL REFERENCES checagens, versao INTEGER NOT NULL, run_id TEXT NOT NULL,
     conclusao TEXT NOT NULL, motivo TEXT NOT NULL, limite TEXT NOT NULL, buscas TEXT NOT NULL,
     trechos TEXT NOT NULL, verificado_em TEXT NOT NULL, tipo TEXT NOT NULL, nota TEXT NOT NULL,
     responsavel TEXT NOT NULL, PRIMARY KEY (check_id, versao)
 ) STRICT;
-CREATE TRIGGER IF NOT EXISTS versao_nao_muda BEFORE UPDATE ON versoes
+CREATE TRIGGER versao_nao_muda BEFORE UPDATE ON versoes
     BEGIN SELECT RAISE(ABORT, 'versão publicada não muda'); END;
-CREATE TRIGGER IF NOT EXISTS versao_nao_some BEFORE DELETE ON versoes
+CREATE TRIGGER versao_nao_some BEFORE DELETE ON versoes
     BEGIN SELECT RAISE(ABORT, 'versão publicada não muda'); END;
 
 -- WITHOUT ROWID aqui e em mensagens_vistas: a ordem de chegada casaria com a das execuções.
-CREATE TABLE IF NOT EXISTS contadores (
+CREATE TABLE contadores (
     chave TEXT PRIMARY KEY, dia TEXT NOT NULL, pedidos INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS autorizacoes (pessoa TEXT PRIMARY KEY, motivo TEXT NOT NULL) STRICT;
-CREATE TABLE IF NOT EXISTS textos_autorizados (
+CREATE TABLE autorizacoes (pessoa TEXT PRIMARY KEY, motivo TEXT NOT NULL) STRICT;
+CREATE TABLE textos_autorizados (
     pessoa TEXT NOT NULL REFERENCES autorizacoes ON DELETE CASCADE, texto TEXT NOT NULL
 ) STRICT;
-CREATE TABLE IF NOT EXISTS avisos_pedidos (
+CREATE TABLE avisos_pedidos (
     check_id TEXT NOT NULL REFERENCES checagens, pessoa TEXT NOT NULL, destinatario TEXT NOT NULL,
     PRIMARY KEY (check_id, pessoa)
 ) STRICT;
-CREATE TABLE IF NOT EXISTS contestacoes (
+CREATE TABLE contestacoes (
     contestacao_id TEXT PRIMARY KEY, check_id TEXT NOT NULL REFERENCES checagens,
     apontamento TEXT NOT NULL, vezes INTEGER NOT NULL, avaliacao TEXT, procede INTEGER,
-    estado TEXT NOT NULL, caso_de_teste TEXT
+    estado TEXT NOT NULL, caso_de_teste TEXT, aberta_em TEXT NOT NULL, encerrada_em TEXT
 ) STRICT;
-CREATE TABLE IF NOT EXISTS evidencias (
+CREATE TABLE evidencias (
     check_id TEXT NOT NULL, contestacao_id TEXT NOT NULL REFERENCES contestacoes, url TEXT NOT NULL,
     PRIMARY KEY (check_id, url)
 ) STRICT;
-CREATE TABLE IF NOT EXISTS contatos (
+CREATE TABLE contatos (
     contestacao_id TEXT NOT NULL REFERENCES contestacoes, pessoa TEXT NOT NULL, contato TEXT NOT NULL,
     PRIMARY KEY (contestacao_id, pessoa)
 ) STRICT;
@@ -136,6 +155,30 @@ def _codigo(texto: str) -> str:
     return texto if _CODIGO.fullmatch(texto) else "invalido"
 
 
+def conferir_versao(banco: sqlite3.Connection) -> bool:
+    """Diz se o banco já tem o esquema. Um de outra versão é recusado, não adivinhado."""
+    if not banco.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]:
+        return False
+    versao = banco.execute("PRAGMA user_version").fetchone()[0]
+    if versao != VERSAO_DO_BANCO:
+        raise ValueError(f"banco na versão {versao}, e o programa espera a {VERSAO_DO_BANCO}")
+    return True
+
+
+def _coleta(metodo):
+    """Soma o tempo gasto gravando números, para o painel mostrar quanto custa medir."""
+
+    @functools.wraps(metodo)
+    def medido(self, *args, **nomeados):
+        inicio = time.perf_counter_ns()
+        try:
+            return metodo(self, *args, **nomeados)
+        finally:
+            self._coleta_ns += time.perf_counter_ns() - inicio
+
+    return medido
+
+
 class Registro:
     def __init__(self, caminho: Path, chave_de_pseudonimo: Segredo):
         self._chave = chave_de_pseudonimo.revelar().encode()
@@ -145,7 +188,9 @@ class Registro:
         # secure_delete sobrescreve o que foi apagado; sem WAL, não sobra cópia num segundo arquivo.
         for ajuste in ("secure_delete = ON", "journal_mode = DELETE", "foreign_keys = ON", "busy_timeout = 5000"):
             self.banco.execute(f"PRAGMA {ajuste}").fetchall()
-        self.banco.executescript(_ESQUEMA)
+        if not conferir_versao(self.banco):
+            self.banco.executescript(f"BEGIN; {_ESQUEMA}; PRAGMA user_version = {VERSAO_DO_BANCO}; COMMIT;")
+        self._coleta_ns = 0
 
     def fechar(self) -> None:
         self.banco.close()
@@ -173,12 +218,14 @@ class Registro:
         with self.transacao() as banco:
             banco.execute("DELETE FROM mensagens_vistas WHERE dia < ?", (limite,))
             banco.execute("DELETE FROM contadores WHERE dia < ?", (dia.isoformat(),))
+            banco.execute("UPDATE entregas SET resumo = NULL WHERE resumo IS NOT NULL AND dia < ?", (limite,))
             novas = banco.execute("INSERT OR IGNORE INTO mensagens_vistas VALUES (?, ?)", (resumo, dia.isoformat()))
             return novas.rowcount == 1
 
     def abrir_execucao(self, canal: str, agora: datetime) -> str:
         """A hora vai sem minutos, para não casar com o instante em que alguém escreveu."""
         run_id = _novo_id()
+        self._coleta_ns = 0
         self.banco.execute(
             "INSERT INTO execucoes (run_id, request_id, canal, hora) VALUES (?, ?, ?, ?)",
             (run_id, _novo_id(), _codigo(canal), agora.strftime("%Y-%m-%dT%H")),
@@ -187,20 +234,69 @@ class Registro:
 
     def fechar_execucao(self, run_id: str, estado: str, causa: str, duracao_ms: int) -> None:
         self.banco.execute(
-            "UPDATE execucoes SET estado = ?, causa = ?, duracao_ms = ? WHERE run_id = ?",
-            (estado, _codigo(causa) if causa else "", duracao_ms, run_id),
+            "UPDATE execucoes SET estado = ?, causa = ?, duracao_ms = ?, coleta_us = ? WHERE run_id = ?",
+            (estado, _codigo(causa) if causa else "", duracao_ms, self._coleta_ns // 1000, run_id),
         )
 
+    def contar_entrada(self, dia: date, canal: str, estado: str) -> None:
+        self.banco.execute(
+            "INSERT INTO entradas VALUES (?, ?, ?, 1) ON CONFLICT DO UPDATE SET quantas = quantas + 1",
+            (dia.isoformat(), _codigo(canal), _codigo(estado)),
+        )
+
+    @_coleta
+    def item(self, run_id: str, ordem: int, resultado: str, check_id: str | None, versao: int | None) -> None:
+        """O que aconteceu com cada alegação da mensagem."""
+        self.banco.execute(
+            "INSERT INTO itens VALUES (?, ?, ?, ?, ?)", (run_id, ordem, _codigo(resultado), check_id, versao)
+        )
+
+    @_coleta
+    def tentar_entrega(self, run_id: str, dia: date, tipo: str) -> None:
+        """Gravada antes do envio: se o programa cair durante, a tentativa aparece."""
+        self.banco.execute(
+            "INSERT INTO entregas (run_id, dia, tipo, estado) VALUES (?, ?, ?, 'tentada')",
+            (run_id, dia.isoformat(), _codigo(tipo)),
+        )
+
+    @_coleta
+    def fim_da_tentativa(self, run_id: str, *, aceita: bool, id_externo: str | None) -> None:
+        self.banco.execute(
+            "UPDATE entregas SET estado = ?, confirmavel = ?, resumo = ? WHERE run_id = ?",
+            (
+                "aceita" if aceita else "nao_enviada",
+                int(id_externo is not None),
+                self._pseudonimo("entrega", id_externo) if id_externo is not None else None,
+                run_id,
+            ),
+        )
+
+    def confirmar_entrega(self, id_externo: str, estado: str) -> bool:
+        """Aplica o que o canal informou depois. Falso quando a mensagem não é nossa ou já terminou."""
+        if estado not in ("aceita", "confirmada", "falhou"):
+            raise ValueError("estado de entrega desconhecido")
+        mudou = self.banco.execute(
+            "UPDATE entregas SET estado = ?1, resumo = CASE ?1 WHEN 'aceita' THEN resumo END WHERE resumo = ?2",
+            (estado, self._pseudonimo("entrega", id_externo)),
+        )
+        return mudou.rowcount == 1
+
+    @_coleta
     def evento(self, run_id: str, etapa: str, codigo: str, valor: int = 1) -> None:
         self.banco.execute("INSERT INTO eventos VALUES (?, ?, ?, ?)", (run_id, etapa, _codigo(codigo), valor))
 
     def codigos(self, run_id: str) -> list[str]:
         return [li["codigo"] for li in self.banco.execute("SELECT codigo FROM eventos WHERE run_id = ?", (run_id,))]
 
-    def chamada(self, run_id: str, etapa: str, servico: str, instrucao: str, tokens: int, custo: int) -> None:
+    @_coleta
+    def chamada(
+        self, run_id: str, etapa: str, servico: str, *, ms: int, ok: bool, custo: int | None = None,
+        instrucao: str = "-", tokens: int = 0,
+    ) -> None:  # fmt: skip
+        """`custo` vazio é "não se sabe": a chamada falhou e pode ter sido cobrada."""
         self.banco.execute(
-            "INSERT INTO chamadas VALUES (?, ?, ?, ?, ?, ?)",
-            (run_id, etapa, _codigo(servico), _codigo(instrucao), tokens, custo),
+            "INSERT INTO chamadas VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_id, etapa, _codigo(servico), _codigo(instrucao), tokens, custo, ms, int(ok)),
         )
 
     # Gasto
