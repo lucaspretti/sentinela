@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.4, 23/12/2026. Issue #18.
+Versão 0.5, 23/12/2026. Issue #18.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -148,4 +148,7 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 1. Achar mensagens de WhatsApp verdadeiras ou inconclusivas já checadas, para reduzir o
    desequilíbrio.
 2. Fechar o caso sem fonte primária (`eval-w18`) e os 15 parciais.
-3. Conferir as cópias arquivadas e completar as que estão em `null`.
+3. Arquivar as 11 fontes primárias que estão em `null`, de 50. As três consultas à API do
+   Banco Central não foram enviadas. As outras oito, sete de tribunais brasileiros e uma da
+   SEC, foram pedidas e o Internet Archive não devolveu cópia. As 44 checagens têm cópia, e
+   em todas o título confere com o do corpus. As 39 cópias de fontes abrem.
