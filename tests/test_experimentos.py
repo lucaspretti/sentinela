@@ -160,7 +160,7 @@ def test_as_colunas_somam_a_amostra(medicao):
 
 def test_erros_graves_e_abstencao(medicao):
     assert medicao.firmes_erradas() == (["v2", "f2", "i2"], 6)
-    assert medicao.opostas() == ["v2", "f2"]
+    assert medicao.opostas() == (["v2", "f2"], 11)
     assert medicao.contar(lambda _, li: relatar.resposta_de(li) == "inconclusivo") == (1, 2)
     assert medicao.contar(lambda _, li: relatar.resposta_de(li) != "sem_fonte") == (4, 8)
 
@@ -168,6 +168,13 @@ def test_erros_graves_e_abstencao(medicao):
 def test_repeticao_mede_estabilidade_e_nao_aumenta_a_amostra(medicao):
     assert medicao.estaveis() == (1, 2)
     assert medicao.contar(lambda *_: True) == (4, 9)
+
+
+def test_troca_grave_conta_mesmo_fora_da_primeira_repeticao():
+    corpus = {"v": caso("v", "confirmado")}
+    m = relatar.Medicao([linha("v", "confirmado"), linha("v", "contradito", repeticao=2)], corpus)
+    assert m.opostas() == (["v"], 2)
+    assert m.contar(lambda *_: True) == (1, 1)
 
 
 def test_apoio_conta_so_conclusao_firme_e_mostra_o_que_falta():

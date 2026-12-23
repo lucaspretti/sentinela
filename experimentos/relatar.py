@@ -130,12 +130,11 @@ class Medicao:
         firmes = [i for i, li in self.primeira.items() if resposta_de(li) in FIRMES]
         return [i for i in firmes if not acertou(self.corpus[i], self.primeira[i])], len(firmes)
 
-    def opostas(self) -> list[str]:
-        """O pior erro: dizer que é verdade o que é falso, ou o contrário."""
+    def opostas(self) -> tuple[list[str], int]:
+        """O pior erro: dizer que é verdade o que é falso, ou o contrário. Conta em todas as repetições."""
         trocas = {("confirmado", "contradito"), ("contradito", "confirmado")}
-        return [
-            i for i, li in self.primeira.items() if (self.corpus[i]["conclusao_esperada"], resposta_de(li)) in trocas
-        ]
+        todas = [(i, li) for r in self.repeticoes.values() for i, li in r.items()]
+        return [i for i, li in todas if (self.corpus[i]["conclusao_esperada"], resposta_de(li)) in trocas], len(todas)
 
     def estaveis(self) -> tuple[int, int]:
         """Casos que deram a mesma resposta em todas as repetições."""
@@ -214,7 +213,7 @@ def _com_a_prova(m: Medicao) -> list[str]:
     partes = [_cruzada(m, com_acerto=True)]
     media = m.media_das_classes()
     erradas, firmes = m.firmes_erradas()
-    opostas = m.opostas()
+    opostas, respostas = m.opostas()
     com_fonte = m.contar(lambda _, li: bool(li["fontes"]))
     dadas = m.contar(lambda _, li: resposta_de(li) == "inconclusivo")
     devidas = m.contar(lambda c, _: c["conclusao_esperada"] == "inconclusivo")
@@ -224,7 +223,10 @@ def _com_a_prova(m: Medicao) -> list[str]:
         ("Acerto em todos os casos", taxa(*m.contar(lambda *_: True))),
         ("Acerto nos casos com fonte legível", taxa(*com_fonte)),
         ("Conclusão firme e errada, entre as firmes", taxa(len(erradas), firmes)),
-        ("Verdadeiro no lugar de falso, ou o contrário", f"{len(opostas)} {' '.join(sorted(opostas))}".strip()),
+        (
+            "Verdadeiro no lugar de falso, ou o contrário, em todas as repetições",
+            f"{len(opostas)} de {respostas} {' '.join(sorted(opostas))}".strip(),
+        ),
         ("`inconclusivo` certo, entre os dados", taxa(*dadas)),
         ("`inconclusivo` dado, entre os devidos", taxa(*devidas)),
         ("Mesma resposta em todas as repetições", taxa(iguais, comuns)),
