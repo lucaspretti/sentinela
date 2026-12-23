@@ -35,7 +35,7 @@ from sentinela.parada import ChaveDeParada
 from sentinela.registro import Registro
 from sentinela.segredos import Segredo
 from sentinela.texto import cortar, ordenar_por_assunto
-from sentinela.tipos import Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
+from sentinela.tipos import Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 PARECIDAS = 3
@@ -100,7 +100,9 @@ class Acervo:
         return parecidas if condicao == "sem_fonte" else [*parecidas[:1], *certas, *parecidas[1:]]
 
 
-def medir(caso: dict, urls: Sequence[str], modelo: ModeloPi, versao: str, limites: Limites) -> dict:
+def medir(
+    caso: dict, urls: Sequence[str], modelo: ModeloPi, versao: str, limites: Limites, leitor: Leitor | None = None
+) -> dict:
     """Um caso, num banco novo, e tudo o que o núcleo registrou sobre ele."""
     with tempfile.TemporaryDirectory() as pasta:
         chave = Path(pasta) / "parada.json"
@@ -109,7 +111,8 @@ def medir(caso: dict, urls: Sequence[str], modelo: ModeloPi, versao: str, limite
         registro = Registro(Path(pasta) / "medicao.db", Segredo("medicao-sem-pessoa-nenhuma"))
         canal = CanalDeTeste()
         nucleo = Nucleo(
-            entendem=[modelo], concluem=[modelo], busca=BuscaPronta(urls), leitor=LeitorCongelado(), canal=canal,
+            entendem=[modelo], concluem=[modelo], busca=BuscaPronta(urls),
+            leitor=leitor or LeitorCongelado(), canal=canal,
             registro=registro, parada=ChaveDeParada(chave), agora=lambda: datetime.now(UTC),
             config=Config(versoes_aprovadas=frozenset({versao}), limites=limites),
         )  # fmt: skip
