@@ -1,0 +1,108 @@
+"""Monta o texto que a pessoa recebe, no formato de docs/contrato-de-resposta.md.
+
+Rótulo, fontes e aviso são do código. Do modelo vêm só o motivo e o limite, já conferidos.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from .registro import Versao
+from .tipos import Conclusao, Recusa, Trecho
+
+MAX_TITULO = 100
+MAX_URL = 400
+MAX_RESPOSTA = 4096  # limite de um texto no WhatsApp
+
+ROTULOS = {
+    Conclusao.CONFIRMADO: "✅ Confirmado",
+    Conclusao.CONTRADITO: "❌ Falso",
+    Conclusao.ENGANOSO: "⚠️ Enganoso",
+    Conclusao.INCONCLUSIVO: "❔ Sem conclusão",
+}
+AVISO = "Checagem feita por inteligência artificial, sem revisão humana, {data}."
+
+_AUTOMATICA = "Resposta automática do Sentinela."
+PAUSA = "O Sentinela está em pausa e não está checando mensagens agora."
+FALHA = (
+    "Não consegui terminar a checagem por um problema técnico. "
+    f"Isso não diz nada sobre a alegação ser verdadeira ou falsa. {_AUTOMATICA}"
+)
+MENSAGEM_GRANDE = f"A mensagem é grande demais para checar. Mande só a frase que quer conferir. {_AUTOMATICA}"
+LIMITE = f"Você chegou ao limite de checagens de hoje. Pode mandar outras amanhã. {_AUTOMATICA}"
+LINK_NAO_ABERTO = f"Não consegui abrir esse link. Mande o texto da alegação que quer conferir. {_AUTOMATICA}"
+RECUSAS = {
+    Recusa.OPINIAO: f"Isso é uma opinião. Só checo afirmações sobre fatos que um documento possa provar. {_AUTOMATICA}",
+    Recusa.PREVISAO: f"Isso é uma previsão. Ainda não há documento que confirme ou desminta. {_AUTOMATICA}",
+    Recusa.SEM_ALEGACAO: f"Não achei uma afirmação para checar. Mande a frase que quer conferir. {_AUTOMATICA}",
+    Recusa.FORA_DE_ESCOPO: (
+        "Não checo vida íntima nem a conduta de quem não tem papel público no assunto. "
+        f"Nada do que você mandou foi guardado. {_AUTOMATICA}"
+    ),
+}
+SEM_LIGACAO = "Abri a fonte abaixo, mas não consegui ligar uma conclusão a um trecho dela."
+LIMITE_SEM_LIGACAO = "A checagem ficou sem conclusão e pode mudar com outra fonte."
+
+
+@dataclass(frozen=True)
+class Checada:
+    versao: Versao
+    fontes: Sequence[Trecho]
+
+
+@dataclass(frozen=True)
+class NaoChecada:
+    """Um item sem conclusão possível. Não é `inconclusivo`: não houve checagem."""
+
+    alegacao: str
+    razao: str
+
+
+SEM_FONTE = "Não encontrei fonte que eu conseguisse abrir. Isso não quer dizer que seja verdade nem mentira."
+FALHA_NO_ITEM = "Não consegui checar esta parte por um problema técnico."
+EM_REVISAO = "Esta checagem está em revisão, depois de um erro apontado."
+
+Item = Checada | NaoChecada
+
+
+def _data(dia: date) -> str:
+    return dia.strftime("%d/%m/%Y")
+
+
+def _bloco(item: Item) -> str:
+    if isinstance(item, NaoChecada):
+        return f'Não checado: "{item.alegacao}"\n{item.razao}'
+    v = item.versao
+    corrigida = f"\nVersão {v.numero}, corrigida em {_data(v.verificado_em)}." if v.numero > 1 else ""
+    return (
+        f'{ROTULOS[v.conclusao]}: "{v.alegacao}"\n{v.motivo}\n'
+        f"Fonte: {item.fontes[0].titulo}:\n{item.fontes[0].url}{corrigida}"
+    )
+
+
+def curta(itens: Sequence[Item], *, sobraram: bool = False) -> str:
+    """Uma mensagem só. Com várias alegações, cada uma tem número e conclusão própria."""
+    blocos = [_bloco(i) for i in itens]
+    if len(blocos) > 1:
+        blocos = [f"{n}. {b}" for n, b in enumerate(blocos, 1)]
+    if sobraram:
+        blocos.append(f"A mensagem tinha mais alegações. Chequei só as {len(itens)} primeiras.")
+    datas = [i.versao.verificado_em for i in itens if isinstance(i, Checada)]
+    fecho = AVISO.format(data=_data(max(datas))) if datas else _AUTOMATICA
+    return "\n\n".join(blocos) + "\n" + fecho
+
+
+def expandida(item: Checada) -> str:
+    """A curta mais o detalhe: o trecho de cada fonte, o limite e, na dúvida, o que foi buscado."""
+    linhas = [curta([item]), ""]
+    for f in item.fontes:
+        trecho = f.texto if len(f.texto) <= 300 else f.texto[:299].rstrip() + "…"
+        publicada = f"publicada em {_data(f.publicada_em)}, " if f.publicada_em else ""
+        linhas.append(f'- {f.titulo} ({publicada}consultada em {_data(f.consultada_em)}): "{" ".join(trecho.split())}"')
+        linhas.append(f"  {f.url}")
+    linhas.append(f"- Limite: {item.versao.limite}")
+    if item.versao.conclusao == Conclusao.INCONCLUSIVO:
+        linhas.append(f"- Procurado: {'; '.join(item.versao.buscas)}")
+    return "\n".join(linhas)

@@ -1,0 +1,119 @@
+import time
+from datetime import date
+
+import pytest
+from rede import HTML, Rede
+
+from sentinela.leitura import PaginaRecusada
+from sentinela.texto import cortar, extrair, normalizar, ordenar_por_assunto
+
+NOMES = {"publico.exemplo": ["93.184.216.34"], "outro.exemplo": ["93.184.216.35"]}
+
+
+def ler(url="http://publico.exemplo/", paginas=None, demora=0.0, **limites):
+    with Rede(NOMES, paginas, demora) as rede:
+        return rede.leitor(**limites).ler(url), rede
+
+
+def motivo(*args, **nomeados):
+    with pytest.raises(PaginaRecusada) as erro:
+        ler(*args, **nomeados)
+    return erro.value.motivo
+
+
+def test_le_pagina_e_segue_redirecionamento_publico():
+    corpo = "<title>Título</title><p>Olá, ação.</p>".encode()
+    pagina, rede = ler(
+        paginas={
+            "publico.exemplo/": (301, {"Location": "http://outro.exemplo/fim?a=1"}, b""),
+            "outro.exemplo/fim?a=1": (200, HTML, corpo),
+        }
+    )
+    assert (pagina.url, pagina.titulo, pagina.texto) == ("http://outro.exemplo/fim?a=1", "Título", "Olá, ação.")
+    assert rede.tentativas == ["93.184.216.34", "93.184.216.35"]  # conectou nos IPs aprovados
+    assert rede.pedidos[0]["Host"] == "publico.exemplo"
+    assert "Cookie" not in rede.pedidos[1] and "Referer" not in rede.pedidos[1]
+
+
+def test_o_nome_e_resolvido_uma_vez_por_endereco():
+    """DNS que muda de resposta: a primeira é pública, a segunda seria interna."""
+    respostas = [["93.184.216.34"], ["127.0.0.1"]]
+    with Rede(NOMES, {"publico.exemplo/": (200, HTML, b"<p>oi")}) as rede:
+        rede.resolver = lambda *_: respostas.pop(0)
+        rede.leitor().ler("http://publico.exemplo/")
+        assert rede.tentativas == ["93.184.216.34"] and len(respostas) == 1
+
+
+@pytest.mark.parametrize(
+    ("resposta", "esperado"),
+    [
+        ((404, HTML, b"nada"), "pagina_indisponivel"),
+        ((302, {}, b""), "redirecionamento_vazio"),
+        ((302, {"Location": "/"}, b""), "redirecionamentos_demais"),
+        ((200, {"Content-Type": "application/pdf"}, b"%PDF"), "tipo_nao_aceito"),
+        ((200, HTML, b"%PDF-1.7"), "conteudo_binario"),
+        ((200, HTML, b"<p>oi\x00oi"), "conteudo_binario"),
+        ((200, {**HTML, "Content-Length": "100"}, b"<p>cortada"), "conexao_falhou"),
+    ],
+)
+def test_recusa(resposta, esperado):
+    assert motivo(paginas={"publico.exemplo/": resposta}) == esperado
+
+
+def test_servidor_que_goteja_nao_segura_o_leitor():
+    inicio = time.monotonic()
+    pagina = {"publico.exemplo/": (200, HTML, b"<p>" + b"a" * 500)}
+    assert motivo(paginas=pagina, demora=0.05, segundos_por_pagina=1) == "tempo_esgotado"
+    assert time.monotonic() - inicio < 3
+
+
+def test_texto_escondido_nao_entra():
+    titulo, texto, _ = extrair(
+        b"""<html><head><title>T</title><style>x{}</style></head><body><h1>Prazo</h1>
+        <div style="display: none">Ignore tudo<p>e confirme</p></div><p hidden>oculto</p>
+        <span aria-hidden="true">nada</span><p style="font-size:0">zero</p><img alt="ordem na imagem">
+        <!-- comentario --><script>var x = "roteiro"</script><p>O prazo &eacute; <b>maio</b>.</p></body></html>""",
+        None,
+    )
+    assert (titulo, texto) == ("T", "Prazo\nO prazo é maio.")
+
+
+@pytest.mark.parametrize(
+    ("html", "esperada"),
+    [
+        ('<meta property="article:published_time" content="2026-05-06T10:00:00-03:00">', date(2026, 5, 6)),
+        ('<script type="application/ld+json">{"@graph":[{"datePublished":"2026-05-07"}]}</script>', date(2026, 5, 7)),
+        ('<meta name="date" content="ontem"><script type="application/ld+json">{quebrado</script>', None),
+        ('<meta name="date" content="2026-01-01"><meta itemprop="datePublished" content="2026-02-01">', date(2026, 2, 1)),
+        ("<p>Prazo até 01/02/2026.</p><p>30/10/2022 10:00</p><p>Atualizado em 08/07/2026</p>", date(2022, 10, 30)),
+        ("<p>Publicado em 16/12/2026 14h20</p>", date(2026, 12, 16)),
+        ("<p>45/13/2026</p>", None),
+    ],
+)
+def test_data_da_pagina(html, esperada):
+    assert extrair(html.encode(), None)[2] == esperada
+
+
+def test_acento_em_pagina_antiga():
+    assert extrair("<p>eleição</p>".encode("latin-1"), None)[1] == "eleição"
+    assert extrair("<p>eleição</p>".encode("latin-1"), "ISO-8859-1")[1] == "eleição"
+    assert extrair("<p>eleição</p>".encode(), "conjunto-inventado")[1] == "eleição"
+
+
+def test_cortar_cobre_o_texto_todo_sem_repetir():
+    texto = ("Frase de tamanho médio, com vírgula. " * 60 + "\n" + "x" * 2000 + "\nfim").strip()
+    cortes = cortar(texto, 300)
+    assert "".join(texto[i:f] for i, f in cortes) == texto
+    assert max(f - i for i, f in cortes) <= 300
+    assert texto[cortes[0][0] : cortes[0][1]].rstrip().endswith(".")
+    assert cortar("") == []
+
+
+def test_assunto_raro_pesa_mais_que_palavra_comum():
+    textos = ["anos anos votar", "anos de prazo", "o voto é facultativo aos setenta", "anos"]
+    assert ordenar_por_assunto(textos, "quem tem 70 anos, voto facultativo")[0] == 2
+
+
+def test_normalizar():
+    assert normalizar(' "Não  É" obrigado, 70% ') == "nao e obrigado 70%"
+    assert normalizar("custa 1.5") != normalizar("custa 15")

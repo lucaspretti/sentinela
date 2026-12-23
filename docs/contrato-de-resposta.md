@@ -1,8 +1,9 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.4, rascunho de 23/12/2026. Issues #17 e #20.
-Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas,
-implementado ou publicado.
+Versão 0.5, rascunho de 23/12/2026. Issues #17, #20 e #21.
+Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas nem
+publicado. O formato está no código (`src/sentinela/resposta.py`), e um teste confere que os
+exemplos da seção 5 saem dele palavra por palavra.
 
 Vale para o primeiro recorte: texto e links sobre alegações brasileiras com fontes
 documentais (`../PLAN.md`).
@@ -30,8 +31,8 @@ diz que não são verificáveis e por quê.
 
 Cada regra é aprovada ou reprovada olhando a resposta e as fontes.
 
-- **R1.** Toda resposta traz a alegação, a conclusão em palavras, ao menos uma
-  fonte com link, a data da checagem e um limite.
+- **R1.** Toda resposta traz a alegação por extenso, a conclusão em palavras, ao menos
+  uma fonte com link e a data da checagem. O limite aparece no detalhe expandido.
 - **R2.** Toda fonte citada foi aberta na execução e sustenta a frase a que está
   ligada.
 - **R3.** `confirmado` também explica o motivo, não só o selo.
@@ -74,6 +75,33 @@ frases" é ponto de partida para o teste, não um número validado.
 - Toda resposta termina com: "Checagem feita por inteligência artificial, sem revisão humana, <data>."
   O texto anterior dizia "automática". A troca segue o art. 50 do regulamento europeu de IA e está
   justificada em [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), decisão 5.
+
+### 4.2. Textos de serviço
+
+Saem quando não há checagem. Nenhum traz conclusão, e nenhum é `inconclusivo`. São fixos no
+código, e o modelo não escreve nenhum deles. **Rascunho da #21**, sem validação com pessoas.
+
+| Quando | Texto |
+|---|---|
+| Sistema em pausa | O Sentinela está em pausa e não está checando mensagens agora. |
+| Falha técnica | Não consegui terminar a checagem por um problema técnico. Isso não diz nada sobre a alegação ser verdadeira ou falsa. Resposta automática do Sentinela. |
+| Mensagem grande demais | A mensagem é grande demais para checar. Mande só a frase que quer conferir. Resposta automática do Sentinela. |
+| Limite do dia | Você chegou ao limite de checagens de hoje. Pode mandar outras amanhã. Resposta automática do Sentinela. |
+| Link que não abre | Não consegui abrir esse link. Mande o texto da alegação que quer conferir. Resposta automática do Sentinela. |
+| Opinião | Isso é uma opinião. Só checo afirmações sobre fatos que um documento possa provar. Resposta automática do Sentinela. |
+| Previsão | Isso é uma previsão. Ainda não há documento que confirme ou desminta. Resposta automática do Sentinela. |
+| Sem alegação | Não achei uma afirmação para checar. Mande a frase que quer conferir. Resposta automática do Sentinela. |
+| Fora de escopo | Não checo vida íntima nem a conduta de quem não tem papel público no assunto. Nada do que você mandou foi guardado. Resposta automática do Sentinela. |
+
+Dentro de uma resposta com várias alegações, a parte que não foi checada aparece como
+"Não checado", com uma destas razões:
+
+- Não encontrei fonte que eu conseguisse abrir. Isso não quer dizer que seja verdade nem mentira.
+- Não consegui checar esta parte por um problema técnico.
+- Esta checagem está em revisão, depois de um erro apontado.
+
+Quando o modelo cita um trecho que não existe, duas vezes seguidas, a conclusão é `inconclusivo`
+com este motivo: "Abri a fonte abaixo, mas não consegui ligar uma conclusão a um trecho dela."
 
 ## 5. Exemplos
 
@@ -127,8 +155,9 @@ constitucionais, então elas podem intervir quando um Poder passa dos limites."
 
 **Curta**
 
-> ⚠️ Enganoso: a primeira parte está no art. 142, a conclusão não.
-> O STF decidiu, por unanimidade, que as Forças Armadas não exercem poder moderador
+> ⚠️ Enganoso: "A Constituição diz que as Forças Armadas garantem os poderes
+> constitucionais, então elas podem intervir quando um Poder passa dos limites."
+> A primeira parte está no art. 142, a conclusão não. O STF decidiu, por unanimidade, que as Forças Armadas não exercem poder moderador
 > entre Executivo, Legislativo e Judiciário.
 > Fonte: STF, ADI 6457:
 > https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=531731
