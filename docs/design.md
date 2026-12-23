@@ -322,7 +322,8 @@ são horizontes de revisão, não promessas de entrega ou resultados.
   [`arquitetura.md`](arquitetura.md), ainda sem aprovação. Microsoft Decision-1.1 teve
   disponibilidade e preço verificados em 23/12/2026; a proposta o deixa fora da primeira
   versão. Cobertura por benefícios segue sem confirmação.
-- Segurança, privacidade, correções e suspensão em #20. Núcleo em #21 e instrumentação
+- Segurança, privacidade, correções e suspensão em #20, com proposta em
+  [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md). Núcleo em #21 e instrumentação
   em #22, desenvolvidos juntos. Avaliação offline e critérios de avanço em #24.
 - WhatsApp oficial em teste em #23, com viabilidade em
   [`viabilidade-whatsapp.md`](viabilidade-whatsapp.md); piloto consentido de impacto em #25. Não
