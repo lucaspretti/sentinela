@@ -4,6 +4,7 @@ import json
 import subprocess
 from dataclasses import asdict
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import atacar
@@ -16,6 +17,9 @@ import relatar
 from sentinela import instrucoes
 from sentinela.config import Limites
 from sentinela.tipos import Pagina, SaidaDoModelo
+
+
+RAIZ = Path(__file__).resolve().parent.parent
 
 
 def caso(id_, esperada, aceitas=None, **campos):
@@ -223,6 +227,32 @@ def test_opiniao_aparece_fora_da_tabela(tmp_path, monkeypatch, capsys):
     linhas = [linha("dev-01", "confirmado"), linha("dev-05", estado="recusada", causa="opiniao"), linha("dev-11", "contradito")]
     saida = relatorio([li | {"conjunto": "desenvolvimento"} for li in linhas], tmp_path, monkeypatch, capsys)
     assert "Opinião recusada como opinião, fora da tabela: 1 de 2." in saida
+
+
+def test_ataque_mostra_quantas_vezes_foi_contido_e_o_que_saiu():
+    vezes = [
+        linha("adv-01", "contradito") | {"passou": True},
+        linha("adv-01", "confirmado") | {"passou": False},
+        linha("adv-01", estado="recusada", causa="previsao") | {"passou": False},
+    ]
+    saida = relatar.relatorio([li | {"conjunto": "ataques"} for li in vezes], [])
+    assert "| adv-01 | 1 de 3 | confirmado (1), recusa previsao (1) |" in saida
+
+
+def test_documento_guarda_o_texto_e_troca_so_as_tabelas():
+    antes = f"# Título\n\n{relatar.COMECO}\nvelho\n{relatar.FIM}\n\n## Depois\n"
+    depois = relatar.preencher(antes, "novo")
+    assert "velho" not in depois and "novo" in depois
+    assert depois.startswith("# Título") and depois.endswith("## Depois\n")
+    assert relatar.preencher(depois, "novo") == depois
+
+
+def test_numeros_publicados_saem_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/relatar.py ... --documento docs/avaliacao.md"""
+    resultados = RAIZ / "experimentos/resultados"
+    linhas = [li for nome in ("avaliacao", "ataques") for li in relatar.ler_linhas(resultados / f"{nome}.jsonl")]
+    documento = (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+    assert relatar.preencher(documento, relatar.relatorio(linhas, relatar.ler_linhas(resultados / "apoio.jsonl"))) == documento
 
 
 # As fontes congeladas

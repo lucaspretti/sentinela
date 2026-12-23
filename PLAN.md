@@ -73,7 +73,8 @@ para o sistema.
 
 **Estado em 23/12/2026:** esse caminho está programado e testado com modelo, busca e envio
 simulados (#21, `docs/nucleo.md`), com painel interno e trilha de cada caso (#22, `docs/painel.md`).
-Nenhuma checagem real foi feita.
+As conclusões foram medidas com um modelo local e as fontes já na mão, sem busca (#24,
+`docs/avaliacao.md`). Nenhuma checagem foi enviada a alguém.
 
 ## Eficácia: hipótese, não promessa
 

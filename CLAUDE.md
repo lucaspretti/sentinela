@@ -2,8 +2,9 @@
 
 Projeto de verificação automatizada de alegações, para reduzir a disseminação de
 desinformação. O repositório tem a documentação e o **núcleo em Python**, que ainda não
-fala com modelo, busca nem WhatsApp: essas peças são simuladas nos testes. Modelos e gasto
-não estão escolhidos nem autorizados (#19), e a eficácia do produto não está validada.
+fala com modelo contratado, busca nem WhatsApp: essas peças são simuladas nos testes. A medição
+usa um modelo local (#24). Modelos e gasto não estão escolhidos nem autorizados (#19), e a
+eficácia do produto não está validada.
 
 Repositório público: `github.com/lucaspretti/sentinela`.
 Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
@@ -18,6 +19,7 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 | `docs/politica-de-fontes.md` e `docs/corpus/` | Política de fontes e corpus de referência, com conjuntos separados (#18) |
 | `docs/nucleo.md` | O código: caminho de uma mensagem, como operar a parada, o que foi provado, limites e fontes das decisões (#21) |
 | `docs/painel.md` | Painel interno, trilha de um caso e a conta de cada número (#22) |
+| `docs/avaliacao.md` e `experimentos/` | O que foi medido com um modelo local, os erros achados e como refazer (#24) |
 | `docs/arquitetura.md` | Arquitetura (fluxo aprovado), orçamento e modelos do protótipo (à espera de decisão) (#19) |
 | `docs/seguranca-e-privacidade.md` | Ameaças, dados, correção, parada e testes, com as decisões tomadas e suas fontes (#20) |
 | `docs/viabilidade-whatsapp.md` | Regras, custos e limites do WhatsApp como canal, e canais de reserva (#23) |
@@ -42,6 +44,9 @@ uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo 
 - O que vem do modelo, da página ou da mensagem é texto de desconhecido: passa por
   `filtro.py` e `conferencia.py` antes de qualquer outro uso.
 - Nada de texto recebido, identificador ou chave em erro, registro ou `repr`.
+- Instrução ao modelo fica em `instrucoes.py`. Mudou o texto, suba `VERSAO`. Ajuste só com o conjunto de
+  desenvolvimento; cada uso do de avaliação é anotado em `docs/corpus/README.md`.
+- Número de medição sai de `experimentos/relatar.py`, nunca digitado. Leia as respostas, não só a taxa.
 - Número novo no painel entra em `indicadores.py` com definição e denominador, e na tabela de
   `docs/painel.md`. O que não foi medido aparece como não medido, nunca como zero.
 - Mudou o esquema do banco, suba `VERSAO_DO_BANCO` em `registro.py`.

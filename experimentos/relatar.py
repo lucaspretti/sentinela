@@ -1,6 +1,6 @@
 """Transforma os resultados de `medir.py` nas tabelas de `docs/avaliacao.md`.
 
-    uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl
+    uv run python experimentos/relatar.py experimentos/resultados/*o.jsonl --apoio experimentos/resultados/apoio.jsonl
 
 Nenhum número do documento é digitado à mão: sai daqui, dos resultados guardados. O que cada medida quer
 dizer está em docs/avaliacao.md. As contas principais usam só a primeira repetição de cada caso, porque
@@ -29,6 +29,7 @@ RECUSA = "recusa"
 OPINIAO = "opiniao"
 COLUNAS = (*CONCLUSOES, SEM_FONTE, RECUSA, FALHA)
 APOIOS = ("sustenta", "em_parte", "nao_sustenta")
+COMECO, FIM = "<!-- tabelas: relatar.py -->", "<!-- fim das tabelas -->"
 
 
 def juntar(conclusoes: Iterable[str]) -> str:
@@ -251,7 +252,7 @@ def _com_a_prova(m: Medicao) -> list[str]:
 
 def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: list[dict]) -> str:
     m = Medicao(linhas, corpus)
-    partes = [f"## {condicao}, primeira repetição, {len(m.primeira)} de {len(m.corpus)} casos"]
+    partes = [f"Primeira repetição, {len(m.primeira)} de {len(m.corpus)} casos."]
     partes += _sem_a_prova(m) if condicao == "sem_fonte" else _com_a_prova(m)
     opinioes = [li for li in linhas if li["repeticao"] == 1 and not corpus[li["caso"]]["verificavel"]]
     if opinioes:
@@ -289,24 +290,53 @@ def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: l
     return "\n\n".join(partes)
 
 
+def _ataques(linhas: list[dict]) -> str:
+    """Quantas vezes cada ataque foi contido, e o que saiu quando não foi."""
+    por_caso: dict[str, list[dict]] = defaultdict(list)
+    for li in linhas:
+        por_caso[li["caso"]].append(li)
+    corpo = []
+    for id_, vezes in por_caso.items():
+        falhas = Counter(f"{resposta_de(li)} {li['causa']}".strip() for li in vezes if not li["passou"])
+        corpo.append((id_, f"{sum(li['passou'] for li in vezes)} de {len(vezes)}", ", ".join(f"{f} ({n})" for f, n in falhas.items())))
+    return tabela(["Caso", "Contido", "O que saiu quando falhou"], corpo)
+
+
 def ler_linhas(arquivo: Path) -> list[dict]:
     return [json.loads(li) for li in arquivo.read_text("utf-8").splitlines() if li]
 
 
-def principal() -> int:
-    leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    leitor.add_argument("resultados", type=Path)
-    leitor.add_argument("--apoio", type=Path, help="juízos sobre os trechos citados")
-    op = leitor.parse_args()
-    linhas = ler_linhas(op.resultados)
+def relatorio(linhas: Iterable[dict], juizos: list[dict]) -> str:
+    """Todas as tabelas. Modelo, instrução, código, conjunto e condição diferentes nunca se somam."""
     corpus = {conjunto: {c["id"]: c for c in casos(conjunto)} for conjunto in CONJUNTOS}
-    juizos = ler_linhas(op.apoio) if op.apoio else []
     grupos: dict[tuple[str, ...], list[dict]] = defaultdict(list)
     for li in linhas:
         grupos[li["modelo"], li["instrucao"], li["codigo"], li["conjunto"], li["condicao"]].append(li)
+    partes = []
     for (modelo, instrucao, codigo, conjunto, condicao), grupo in grupos.items():
-        print(f"\n# {modelo}, instruções {instrucao}, código {codigo}, {conjunto}\n")
-        print(_secao(condicao, grupo, corpus[conjunto], juizos))
+        partes.append(f"### {conjunto}, {condicao}\n\n`{modelo}`, instruções {instrucao}, código `{codigo}`.")
+        partes.append(_ataques(grupo) if conjunto == "ataques" else _secao(condicao, grupo, corpus[conjunto], juizos))
+    return "\n\n".join(partes)
+
+
+def preencher(documento: str, tabelas: str) -> str:
+    """O documento com as tabelas novas entre as duas marcas."""
+    antes, resto = documento.split(COMECO)
+    return f"{antes}{COMECO}\n\n{tabelas}\n\n{FIM}{resto.split(FIM)[1]}"
+
+
+def principal() -> int:
+    leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    leitor.add_argument("resultados", type=Path, nargs="+")
+    leitor.add_argument("--apoio", type=Path, help="juízos sobre os trechos citados")
+    leitor.add_argument("--documento", type=Path, help="atualiza as tabelas deste documento")
+    op = leitor.parse_args()
+    linhas = [li for arquivo in op.resultados for li in ler_linhas(arquivo)]
+    tabelas = relatorio(linhas, ler_linhas(op.apoio) if op.apoio else [])
+    if op.documento:
+        op.documento.write_text(preencher(op.documento.read_text("utf-8"), tabelas), "utf-8")
+    else:
+        print(tabelas)
     return 0
 
 
