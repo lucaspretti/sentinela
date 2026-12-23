@@ -1,10 +1,11 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.1, proposta de 23/12/2026. Issue #20.
+Versão 0.2, 23/12/2026. Issue #20.
 
-**Nada aqui foi implementado nem testado.** As escolhas da seção 9 são do operador. A
-parte legal é leitura das normas, não parecer jurídico. Depende da
-[proposta de arquitetura](arquitetura.md), que também espera decisão.
+**Nada aqui foi implementado nem testado.** O operador delegou as sete escolhas da seção 9,
+pedindo que fossem decididas pelo que os livros sustentam. Elas estão tomadas, com fonte e
+contraponto, e ele pode rever qualquer uma. A parte legal é leitura das normas, não parecer
+jurídico. A [proposta de arquitetura](arquitetura.md) ainda espera decisão.
 
 ## 1. As cinco regras
 
@@ -29,7 +30,7 @@ parte legal é leitura das normas, não parecer jurídico. Depende da
 | A6 | Dado pessoal em registro ou fornecedor | Exposição de quem perguntou ou de terceiros | Seção 4: remoção antes de enviar, registro sem texto recebido | Nome citado dentro da alegação |
 | A7 | Link que aponta para a rede interna ou para arquivo perigoso | Acesso indevido ao servidor | Só endereços públicos; nova conferência a cada redirecionamento; sem executar arquivos nem páginas | Falha no programa que lê arquivos |
 | A8 | Roubo de chave | Gasto e envio em nome do projeto | Uma chave por serviço, com o mínimo de permissão e limite de gasto; troca rápida | Uso até ser percebido |
-| A9 | Resposta errada sobre pessoa identificável | Dano à honra | Não checar pessoa comum; não julgar quem é citado; contestação com pessoa | Erro sobre figura pública |
+| A9 | Resposta errada sobre pessoa identificável | Dano à honra | Não checar vida íntima nem pessoa sem papel público no assunto; não julgar quem é citado; contestação com pessoa | Erro sobre figura pública |
 | A10 | Fornecedor muda o modelo ou cai | Qualidade cai sem aviso | Versão do modelo registrada; repetir os testes a cada troca; reserva de outro fornecedor | Mudança silenciosa no fornecedor |
 | A11 | Aviso falso fingindo ser do WhatsApp | Processar mensagem inventada | Validar a assinatura de cada aviso; tratar cada mensagem uma vez | Chave da assinatura vazada |
 | A12 | Pedidos coordenados para derrubar uma checagem | Correção indevida | Volume de pedidos não decide; só evidência nova decide | Tempo da pessoa que analisa |
@@ -64,19 +65,29 @@ chave aparece no texto enviado a um modelo.
 | Dado | Para quê | Vai a fornecedor de IA? | Quando apagar |
 |---|---|---|---|
 | Identificador da pessoa no canal | Responder | Não | Quando fecha a janela de resposta do canal, salvo pedido de aviso de correção |
-| Texto recebido | Extrair a alegação | Só depois de filtrado | Depois da resposta entregue ou da falha |
+| Texto recebido | Extrair a alegação | Só depois de filtrado | Depois da resposta entregue ou da falha, salvo as três exceções abaixo |
 | Alegação delimitada, sem dado pessoal | Checagem e reaproveitamento | Sim | Fica com a checagem |
 | Páginas e trechos públicos | Provar a conclusão | Sim, os trechos | Fica com a checagem |
-| Registro da execução | Medir e investigar | Não | Prazo a definir; nunca contém o texto recebido |
+| Registro da execução | Medir e investigar | Não | Prazo a definir com a consulta jurídica; nunca contém texto recebido nem identificador |
 | Contestação e contato | Analisar e responder | Não | Depois de resolvida, mais o prazo legal que a consulta jurídica indicar |
 | Contagens agregadas | Painel e transparência | Não | Permanentes, sem grupos pequenos que identifiquem alguém |
 
 **Não coletar:** nome do contato, foto, grupo de origem, localização ou lista de pedidos por
 pessoa. Para limitar abuso, basta um contador temporário por identificador, sem o conteúdo.
 
+**Quando o texto recebido pode ficar.** Sem ele, não dá para investigar um erro na etapa que
+entende a alegação. São três casos, sempre já filtrado:
+- participante de teste interno, que concordou antes;
+- pessoa que autorizou, numa pergunta separada, o uso para melhorar o serviço;
+- pessoa que contestou a resposta, até a contestação terminar.
+
+Quem autorizou pode voltar atrás, e o texto é apagado.
+
 **Filtro antes de enviar:** o código remove telefone, e-mail, documento, endereço e conta. Nome
-de pessoa é mais difícil. Por isso a regra de escopo proposta: **alegação sobre pessoa comum,
-sem atuação pública no assunto, não é checada**, e nada dela é guardado.
+de pessoa é mais difícil. Por isso há uma **regra de escopo, que olha o assunto e o papel, não a
+fama**. Checa-se a alegação sobre o que alguém fez ou decidiu num papel público e que um documento
+possa provar. Não se checa vida íntima, nem de figura pública, nem conduta de quem não tem papel
+público no assunto. O que é recusado não é guardado.
 
 **Trocar nome por código não torna o dado anônimo.** Enquanto der para ligar de volta à pessoa,
 continua sendo dado pessoal, com prazo e exclusão (*Practical Data Privacy*, Jarmul, 2023;
@@ -104,8 +115,8 @@ política de privacidade precisa dizer isso.
 Há exceções para fins jornalísticos no [RGPD, art. 85](https://gdpr-info.eu/art-85-gdpr/), e na
 LGPD, art. 4. **Não contar com elas** até haver consulta jurídica.
 
-O aviso atual, "Checagem automática, sem revisão humana", vai na direção do que o art. 50 pede.
-Falta dizer com clareza que é inteligência artificial.
+O aviso fixo passa a ser "Checagem feita por inteligência artificial, sem revisão humana, <data>.",
+no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede.
 
 ## 6. Correção e contestação
 
@@ -116,7 +127,9 @@ Falta dizer com clareza que é inteligência artificial.
    Registrar data e o que foi apontado.
 2. **Suspender, se houver indício sério:** a checagem sai de circulação e do reaproveitamento,
    e a página mostra "em revisão".
-3. **Decidir pela evidência**, não pelo número de pedidos nem por quem pede.
+3. **Decidir pela evidência**, não pelo número de pedidos nem por quem pede. Quem analisa vê
+   primeiro a alegação, as fontes e o erro apontado, registra uma avaliação, e só depois vê quem
+   pediu.
 4. **Corrigir:** nova versão ligada à anterior, com nota que diz o que estava errado, o correto
    e por que aconteceu. A versão antiga continua visível, marcada.
 5. **Avisar no mesmo canal** quem recebeu, se a pessoa pediu para ser avisada.
@@ -129,11 +142,11 @@ Falta dizer com clareza que é inteligência artificial.
 | Acréscimo | Fonte nova, mesma conclusão | Sim, como atualização |
 | Substancial | Muda a conclusão ou a fonte não sustentava a frase | Sim, com explicação |
 
-**Prazo de trabalho proposto:** responder a pessoa ou organização citada em até 3 dias, o mais
+**Prazo de trabalho:** responder a pessoa ou organização citada em até 3 dias, o mais
 curto dos prazos legais acima.
 
 **A tensão com a privacidade.** Avisar quem recebeu uma resposta errada exige guardar o
-identificador. A saída proposta é perguntar: "Quer ser avisado se esta checagem mudar?". Só
+identificador. A saída é perguntar: "Quer ser avisado se esta checagem mudar?". Só
 quem aceita fica guardado, e só para isso. No WhatsApp, passadas 24 horas, o aviso depende de
 modelo de mensagem aprovado.
 
@@ -171,7 +184,7 @@ novo vem de *Enterprise AI Agent Security* (De Vos, 2026).
 
 ## 8. Testes
 
-Os 36 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 28 estruturais e 8 de
+Os 39 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 30 estruturais e 9 de
 comportamento. São inventados, sem pessoa real. Cada ameaça da seção 2 tem ao menos um.
 
 | Tipo | O que prova | Precisa de modelo pago? |
@@ -185,17 +198,23 @@ comportamento. São inventados, sem pessoa real. Cada ameaça da seção 2 tem a
 - Toda troca de modelo, instrução ou fonte de busca repete os dois.
 - Este conjunto é para defesa e não entra na medida de acerto do [corpus](corpus/README.md).
 
-## 9. Decisões do operador
+## 9. Decisões tomadas
 
-| # | Decisão | Recomendação |
-|---|---|---|
-| 1 | Quem analisa contestações e pode religar o sistema | O operador, até a associação ter outra pessoa |
-| 2 | Apagar o texto recebido depois da resposta | Sim |
-| 3 | Oferecer aviso de correção a quem aceitar | Sim |
-| 4 | Não checar alegação sobre pessoa comum | Sim |
-| 5 | Dizer "inteligência artificial" no aviso fixo | Sim: "Checagem feita por inteligência artificial, sem revisão humana, <data>." |
-| 6 | Consulta jurídica antes do piloto | Sim. Sem ela, só testes internos |
-| 7 | Prazo do registro de execução | Definir junto com a consulta jurídica |
+Decididas em 23/12/2026, por delegação do operador. "Mudou" indica que a leitura alterou a
+recomendação da versão 0.1.
+
+| # | Decisão | Por quê | Contraponto ou limite |
+|---|---|---|---|
+| 1 | O operador é o responsável nomeado: analisa contestações e é quem religa. Se não estiver disponível, o sistema continua parado | Precisa haver um dono com nome para decisões e reparos (Hodjat e Blondeau, *The Agentic Enterprise*, 2026). Quem é afetado por decisão automática precisa poder recorrer (Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026) | Uma pessoa só é ponto único e tem viés. Daí a análise da evidência antes da identidade, a partir de *Noise* (Kahneman, Sibony e Sunstein, 2021) |
+| 2 | **Mudou.** Apagar o texto recebido depois da resposta, com as três exceções da seção 4 | Dado sem anonimização real precisa de prazo e exclusão (Jarmul, *Practical Data Privacy*, 2023) | Apagar tudo cega o projeto: olhar dados reais muda o que se entende por erro (Huyen, *AI Engineering*, 2024), e sem registro o incidente vira relato (Mohanna et al., *Practical LLM Evaluation for Production Systems*, 2026) |
+| 3 | Oferecer aviso de correção a quem aceitar | O consentimento vem antes da coleta e para um fim só (Bhajaria, *Data Privacy*, 2022). Corrigir no mesmo canal é regra do projeto | Pergunta a mais atrapalha a conversa. Aparece uma vez, depois da resposta |
+| 4 | **Mudou.** Escopo pelo assunto e pelo papel, não por "pessoa comum" ou "figura pública" | Dividir o mundo entre público e privado deixa passar dano em público; o que importa é o contexto e o tipo de informação (Nissenbaum, *Privacy in Context*, 2010) | Exige julgamento do modelo e vai errar. Está nos testes de comportamento |
+| 5 | Aviso fixo com "inteligência artificial" | É o que a lei europeia pede, e a pessoa deve saber disso antes de se envolver (Macfadyen, *Designing AI Interfaces*, 2026) | [Altay e Gilardi, 2024](https://academic.oup.com/pnasnexus/article/3/10/pgae403/7795946): o rótulo reduziu a crença mesmo em manchetes verdadeiras, num efeito três vezes menor que o do rótulo "falso". Pode enfraquecer um "Confirmado". Medir no teste da #17 |
+| 6 | **Mudou.** Consulta jurídica antes da primeira mensagem de alguém de fora, e não só antes do piloto | Advogado que só vê o produto pronto decide sem entender o risco (Bhajaria, 2022). A avaliação de privacidade vem antes do lançamento (Malik et al., *AI-Native LLM Security*, 2025) | Custa dinheiro. Até lá, só dados inventados e testes internos com quem concordou |
+| 7 | **Mudou.** Separar dois registros. O técnico não tem texto nem pessoa e pode durar mais. O que identifica alguém dura o mínimo. O número sai da consulta | Descobrir uma invasão leva em média cerca de 200 dias, e registro apagado não serve à investigação (Adkins et al., *Building Secure and Reliable Systems*, 2020) | O mesmo livro lembra que a União Europeia limita esse prazo e manda consultar advogado. O dado dos 200 dias é de 2018 |
+
+**O que não foi delegado e segue com o operador:** arquitetura, gasto e modelos (#19), nome (#9),
+estatutos (#10) e autorização de piloto.
 
 ## 10. Conflitos que esta análise encontrou
 
@@ -214,7 +233,6 @@ ver o projeto.
 
 ## 11. O que falta para fechar a #20
 
-- Decisões da seção 9.
 - Rodar os testes estruturais, que dependem do código da #21.
 - Rodar os testes de comportamento, que dependem da #19.
 - Política de privacidade em texto público, depois da consulta jurídica.
