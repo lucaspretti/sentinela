@@ -5,7 +5,7 @@ import pytest
 from rede import HTML, Rede
 
 from sentinela.leitura import PaginaRecusada
-from sentinela.texto import cortar, extrair, normalizar, ordenar_por_assunto, tokens_estimados
+from sentinela.texto import cortar, extrair, normalizar, tokens_estimados
 
 NOMES = {"publico.exemplo": ["93.184.216.34"], "outro.exemplo": ["93.184.216.35"]}
 
@@ -155,10 +155,6 @@ def test_cortar_cobre_o_texto_todo_sem_repetir():
     assert texto[cortes[0][0] : cortes[0][1]].rstrip().endswith(".")
     assert cortar("") == []
 
-
-def test_assunto_raro_pesa_mais_que_palavra_comum():
-    textos = ["anos anos votar", "anos de prazo", "o voto é facultativo aos setenta", "anos"]
-    assert ordenar_por_assunto(textos, "quem tem 70 anos, voto facultativo")[0] == 2
 
 
 def test_normalizar():

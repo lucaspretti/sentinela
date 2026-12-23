@@ -26,11 +26,12 @@ from .conferencia import (
 )
 from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
+from .evidencia import escolher
 from .filtro import filtrar, tem_dado_pessoal
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
-from .texto import ordenar_por_assunto, tokens_estimados
+from .texto import normalizar
 from .tipos import (
     Busca,
     Canal,
@@ -48,6 +49,7 @@ from .tipos import (
 )
 
 ENVIO_FALHOU = "envio_falhou"
+PALAVRAS_DE_UMA_FONTE = 5  # diferentes, com mais de três letras
 
 
 @dataclass(frozen=True)
@@ -314,6 +316,9 @@ class Nucleo:
                 if len(pagina.url) > resposta.MAX_URL or not pagina.texto.strip():
                     self._registro.evento(ex.run_id, "abrir", "pagina_sem_uso")
                     continue
+                if not _tem_assunto(pagina):
+                    self._registro.evento(ex.run_id, "abrir", "pagina_sem_assunto")
+                    continue
                 limpa = replace(pagina, titulo=_titulo_seguro(pagina))
                 numeros += self._registro.guardar_pagina(ex.run_id, limpa)
         return numeros
@@ -355,7 +360,8 @@ class Nucleo:
     def _concluir(
         self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
     ) -> Parecer:
-        trechos = self._escolher(ex, alegacao, numeros)
+        assunto = " ".join([alegacao.texto, *alegacao.consultas])
+        trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
         mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
         for _ in range(2):
@@ -378,31 +384,6 @@ class Nucleo:
         return Parecer(
             Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,)
         )
-
-    def _escolher(self, ex: _Execucao, alegacao: Alegacao, numeros: Sequence[int]) -> list[Trecho]:
-        """Os trechos que mais tratam da alegação, até o tamanho máximo, na ordem da página.
-
-        Metade do espaço dá contexto aos primeiros: a regra que continua no pedaço seguinte, a linha da tabela
-        que só faz sentido com o título.
-        """
-        todos = self._registro.trechos(ex.run_id, numeros)
-        ordem = ordenar_por_assunto([t.texto for t in todos], " ".join([alegacao.texto, *alegacao.consultas]))
-        custos = [tokens_estimados(t.texto) for t in todos]
-        livre = self._limites.tokens_de_evidencia
-        para_contexto = livre // 2
-        cabem: dict[int, Trecho] = {}
-        for i in ordem:
-            if i not in cabem:
-                if custos[i] > livre:
-                    break
-                cabem[i] = todos[i]
-                livre -= custos[i]
-            for v in _contexto(todos, i):
-                if v not in cabem and custos[v] <= min(para_contexto, livre):
-                    cabem[v] = todos[v]
-                    livre -= custos[v]
-                    para_contexto -= custos[v]
-        return sorted(cabem.values(), key=lambda t: t.numero)
 
     # Modelos, gasto e parada
 
@@ -544,18 +525,14 @@ def _titulo_seguro(pagina: Pagina) -> str:
         return host_de(pagina.url)
 
 
-def _contexto(trechos: Sequence[Trecho], i: int) -> list[int]:
-    """O que está em volta do trecho, do mais perto ao mais longe: no PDF, a página; fora dele, um de cada lado."""
-    aqui = trechos[i]
-    alcance = len(trechos) if aqui.pagina else 1
-    perto = []
-    for passo in (1, -1):
-        for n in range(1, alcance + 1):
-            v = i + passo * n
-            if not 0 <= v < len(trechos) or (trechos[v].url, trechos[v].pagina) != (aqui.url, aqui.pagina):
-                break
-            perto.append(v)
-    return sorted(perto, key=lambda v: abs(v - i))
+def _tem_assunto(pagina: Pagina) -> bool:
+    """Uma página só de datas e números não diz do que são os números.
+
+    Na #24, uma série do Banco Central em que negativo quer dizer superávit foi lida como déficit, e uma alegação
+    verdadeira saiu como falsa. Quem abrisse o link também não teria como saber.
+    """
+    palavras = {p for p in normalizar(f"{pagina.titulo} {pagina.texto}").split() if len(p) > 3 and p.isalpha()}
+    return len(palavras) >= PALAVRAS_DE_UMA_FONTE
 
 
 def _textos(entrada: Sequence) -> list[str]:

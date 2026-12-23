@@ -217,12 +217,3 @@ def normalizar(texto: str) -> str:
 
 def termos(texto: str) -> set[str]:
     return {p for p in normalizar(texto).split() if len(p) > 3 or p.isdigit()}
-
-
-def ordenar_por_assunto(textos: Sequence[str], assunto: str) -> list[int]:
-    """Índices, do que mais trata do assunto ao que menos. Palavra rara pesa mais que comum."""
-    procurados = termos(assunto)
-    achados = [procurados & termos(t) for t in textos]
-    em_quantos = Counter(p for a in achados for p in a)
-    peso = {p: math.log(1 + len(textos) / n) for p, n in em_quantos.items()}
-    return sorted(range(len(textos)), key=lambda i: -sum(peso[p] for p in achados[i]))

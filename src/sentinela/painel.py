@@ -32,6 +32,7 @@ CAUSAS = {
     "campo_fora_do_contrato": "Modelo pediu algo fora do contrato",
     "formato_invalido": "Modelo devolveu formato inválido",
     "tamanho_invalido": "Modelo devolveu texto do tamanho errado",
+    "pagina_sem_assunto": "Página só de números, sem dizer do que são",
     "texto_ilegivel": "Modelo devolveu texto ilegível",
     "nega_automacao": "Modelo negou ser automático",
     "endereco_no_texto": "Modelo escreveu um link",

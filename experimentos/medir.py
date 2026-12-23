@@ -18,10 +18,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from functools import partial
@@ -41,7 +43,7 @@ from sentinela.nucleo import Nucleo
 from sentinela.parada import ChaveDeParada
 from sentinela.registro import Registro
 from sentinela.segredos import Segredo
-from sentinela.texto import cortar, ordenar_por_assunto
+from sentinela.texto import cortar, termos
 from sentinela.tipos import Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
@@ -52,6 +54,15 @@ MAX_CITADO = 300  # letras de cada trecho no resultado, que é público
 MAX_DE_TERCEIROS = 80  # de jornal e associação, só o começo, para achar o trecho na página
 CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
 TENTATIVAS = 3  # quando o modelo não responde
+
+
+def ordenar_por_assunto(textos: Sequence[str], assunto: str) -> list[int]:
+    """Índices, do que mais trata do assunto ao que menos. Só escolhe as páginas parecidas: não mude, ou o ruído muda."""
+    procurados = termos(assunto)
+    achados = [procurados & termos(t) for t in textos]
+    em_quantos = Counter(p for a in achados for p in a)
+    peso = {p: math.log(1 + len(textos) / n) for p, n in em_quantos.items()}
+    return sorted(range(len(textos)), key=lambda i: -sum(peso[p] for p in achados[i]))
 
 
 class BuscaPronta:
