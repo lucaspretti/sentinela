@@ -67,6 +67,7 @@ class _Execucao:
     inicio: datetime
     referencia: date
     ultima_falha: str = ""
+    tentou_enviar: bool = False
 
 
 @dataclass
@@ -460,6 +461,7 @@ class Nucleo:
         """Só responde a quem escreveu, e tenta uma vez: repetir poderia mandar em dobro."""
         if ex:
             self._registro.tentar_entrega(ex.run_id, self._hoje(), tipo)
+            ex.tentou_enviar = True
         try:
             id_externo = self._canal.enviar(mensagem.remetente, texto)
         except Exception:
@@ -471,6 +473,8 @@ class Nucleo:
 
     def _avisar(self, mensagem: Mensagem, texto: str, ex: _Execucao | None = None, *, ate: Nivel = Nivel.LIGADO) -> None:
         """Um texto fixo, sem conclusão. Se não sair, não há mais o que fazer."""
+        if ex and ex.tentou_enviar:
+            return  # o que falhou foi depois do envio: um segundo texto chegaria em dobro
         if self._parada.estado().nivel <= ate:
             try:
                 self._enviar(mensagem, texto, ex, tipo="servico")

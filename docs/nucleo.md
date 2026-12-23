@@ -29,6 +29,7 @@ próprio computador. O único programa usado além do Python é o `pytest`, e s�
 | Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
 | Registro | `registro.py` | Guarda a checagem, não a pessoa |
+| Painel e trilha | `indicadores.py`, `painel.py`, `trilha.py` | Só leem, e sem acesso às tabelas de pessoas ([`painel.md`](painel.md)) |
 | Correção | `correcao.py` | Versão nova ligada à anterior; evidência antes da identidade |
 
 `tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`
@@ -49,6 +50,9 @@ uv run sentinela religar --arquivo parada.json
 terminal. O arquivo não existe até alguém ligar pela primeira vez: sem ele, o sistema está parado.
 Se não der para gravar uma parada, por disco cheio, o arquivo é renomeado para `parada.tirado`. Assim o
 próximo processo também começa parado, e o histórico volta quando alguém religar.
+
+O banco tem um número de versão. Um banco de outra versão é recusado; ainda não há conversão, porque
+não existe banco em uso.
 
 ## O que foi provado
 

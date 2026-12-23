@@ -1,3 +1,5 @@
+import contextlib
+import sqlite3
 from datetime import timedelta
 
 import pytest
@@ -128,6 +130,22 @@ def test_envio_que_falha_nao_e_repetido(mundo):
     mundo.canal.erro = None
     assert mundo.nucleo().atender(mensagem).estado == "repetida"
     assert mundo.canal.enviadas == []
+
+
+@pytest.mark.parametrize("metodo", ["fim_da_tentativa", "fechar_execucao"])
+def test_banco_que_falha_depois_do_envio_nao_manda_outra_mensagem(mundo, monkeypatch, metodo):
+    def quebra(*_, **__):
+        raise sqlite3.OperationalError("disco cheio")
+
+    monkeypatch.setattr(mundo.registro, metodo, quebra)
+    mensagem = mundo.mensagem()
+    with contextlib.suppress(sqlite3.OperationalError):
+        mundo.nucleo().atender(mensagem)
+    assert len(mundo.canal.enviadas) == 1 and "✅ Confirmado" in mundo.canal.textos[0]
+    monkeypatch.undo()
+    assert mundo.nucleo().atender(mensagem).estado == "repetida"
+    entregas = [li["estado"] for t, li in mundo.registro.despejar() if t == "entregas"]
+    assert entregas == (["tentada"] if metodo == "fim_da_tentativa" else ["aceita"])
 
 
 def test_erro_interno_nao_deixa_o_texto_no_registro(mundo, monkeypatch):

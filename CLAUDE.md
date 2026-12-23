@@ -17,6 +17,7 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 | `docs/contrato-de-resposta.md` | Rascunho do contrato de resposta, exemplos e protocolo de teste da apresentação (#17) |
 | `docs/politica-de-fontes.md` e `docs/corpus/` | Política de fontes e corpus de referência, com conjuntos separados (#18) |
 | `docs/nucleo.md` | O código: caminho de uma mensagem, como operar a parada, o que foi provado, limites e fontes das decisões (#21) |
+| `docs/painel.md` | Painel interno, trilha de um caso e a conta de cada número (#22) |
 | `docs/arquitetura.md` | Arquitetura (fluxo aprovado), orçamento e modelos do protótipo (à espera de decisão) (#19) |
 | `docs/seguranca-e-privacidade.md` | Ameaças, dados, correção, parada e testes, com as decisões tomadas e suas fontes (#20) |
 | `docs/viabilidade-whatsapp.md` | Regras, custos e limites do WhatsApp como canal, e canais de reserva (#23) |
@@ -40,6 +41,9 @@ uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo 
 - O que vem do modelo, da página ou da mensagem é texto de desconhecido: passa por
   `filtro.py` e `conferencia.py` antes de qualquer outro uso.
 - Nada de texto recebido, identificador ou chave em erro, registro ou `repr`.
+- Número novo no painel entra em `indicadores.py` com definição e denominador, e na tabela de
+  `docs/painel.md`. O que não foi medido aparece como não medido, nunca como zero.
+- Mudou o esquema do banco, suba `VERSAO_DO_BANCO` em `registro.py`.
 - Nomes e comentários em português, como no resto do projeto.
 
 ## Fluxo de trabalho

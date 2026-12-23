@@ -72,7 +72,8 @@ Material recebido e páginas recuperadas são dados não confiáveis, não instr
 para o sistema.
 
 **Estado em 23/12/2026:** esse caminho está programado e testado com modelo, busca e envio
-simulados (#21, `docs/nucleo.md`). Nenhuma checagem real foi feita.
+simulados (#21, `docs/nucleo.md`), com painel interno e trilha de cada caso (#22, `docs/painel.md`).
+Nenhuma checagem real foi feita.
 
 ## Eficácia: hipótese, não promessa
 

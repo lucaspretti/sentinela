@@ -43,9 +43,10 @@ def _uma_mensagem(mundo: Mundo, sorte: random.Random, pedido: int) -> None:
     for peca, media in ((modelo, 2.5), (reserva, 4), (mundo.busca, 0.8), (mundo.leitor, 1.2)):
         peca.demora = lambda media=media: mundo.avancar(seconds=sorte.lognormvariate(0, 0.6) * media)
     boa = {**BOA, "conclusao": sorte.choice(CONCLUSOES)}
-    texto = f"{ALEGACAO[:-1]}, caso {pedido}."
-    modelo.entendimentos = sempre(mundo.entendeu(*[texto, f"Outra parte do caso {pedido}."][: sorte.choice((1, 1, 1, 2))]))
-    modelo.conclusoes = sempre(boa)
+    partes = [f"{ALEGACAO[:-1]}, caso {pedido}.", f"Outra parte do caso {pedido}."][: sorte.choice((1, 1, 1, 2))]
+    modelo.entendimentos = sempre(mundo.entendeu(*partes))
+    # A segunda parte lê a página de novo, e o trecho dela tem outro número.
+    modelo.conclusoes = [boa, {**boa, "conclusao": sorte.choice(CONCLUSOES), "trechos": [2]}][: len(partes)]
     reserva.conclusoes = sempre(boa)
     mundo.usar_paginas(pagina())
     mundo.canal.erro = None

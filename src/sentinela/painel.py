@@ -5,6 +5,7 @@ Não mostra alegação, endereço nem pessoa. É para quem opera; a página púb
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from html import escape
@@ -37,6 +38,7 @@ CAUSAS = {
     "teto_diario": "Teto de gasto do dia",
     "modelo_nao_aprovado": "Versão do modelo não aprovada",
     "chave_em_texto": "Chave de acesso num texto",
+    "chave_ilegivel": "Chave de parada ausente ou ilegível",
 }
 
 _ESTILO = """
@@ -83,8 +85,9 @@ def numero(valor: float, casas: int = 0) -> str:
 
 
 def dinheiro(micros: float) -> str:
+    """Quatro casas só quando duas esconderiam o valor."""
     dolares = micros / 1_000_000
-    return f"US$ {numero(dolares, 2 if dolares >= 1 or not dolares else 4)}"
+    return f"US$ {numero(dolares, 2 if dolares >= 1 or micros % 10_000 == 0 else 4)}"
 
 
 def tempo(ms: float) -> str:
@@ -113,7 +116,7 @@ def valor(medida: Medida) -> str:
 def conta(medida: Medida) -> str:
     """A fração por trás da taxa, ou sobre quantos casos o tempo foi medido."""
     if medida.situacao != Situacao.MEDIDO:
-        return medida.detalhe
+        return ""
     if medida.definicao.formato in ("tempo", "dias"):
         return f"em {numero(medida.todo)} casos"
     if medida.todo is None:
@@ -164,11 +167,10 @@ def _colunas(dias: Sequence[tuple[str, list[tuple[str, str, float]]]], formato) 
 
 
 def _teto_redondo(maximo: float) -> float:
-    """O topo do eixo: 1, 2, 4, 6 ou 10 vezes uma potência de dez, para o meio também ser redondo."""
-    if maximo <= 2:
-        return 2
-    potencia = 10 ** (len(str(int(maximo))) - 1)
-    return next(potencia * m for m in (1, 2, 4, 6, 10) if potencia * m >= maximo)
+    """O topo do eixo: um número redondo, cuja metade também é inteira."""
+    potencia = 10 ** (len(str(math.ceil(maximo))) - 1)
+    passos = (2, 4, 6, 8, 10) if potencia == 1 else (1, 2, 3, 4, 5, 6, 8, 10)
+    return next(potencia * p for p in passos if potencia * p >= maximo)
 
 
 def _barras(itens: Sequence[tuple[str, int]], cor: str) -> str:
@@ -224,8 +226,8 @@ def montar(numeros: Numeros, *, parada: Estado | None, agora: datetime) -> str:
 
 def _resumo_do_tempo(p95: Medida, mediana: Medida) -> str:
     if p95.situacao == Situacao.MEDIDO:
-        return f"metade dos casos. 95% em até {tempo(p95.valor)}"
-    return f"metade dos {numero(mediana.todo)} casos" if mediana.todo else ""
+        return f"ou menos, em metade dos casos. Em 95%, até {tempo(p95.valor)}"
+    return f"ou menos, em metade dos {numero(mediana.todo)} casos" if mediana.todo else ""
 
 
 def _execucoes(numeros: Numeros) -> str:
@@ -287,7 +289,7 @@ def _todos(numeros: Numeros) -> str:
     for medida in numeros.medidas.values():
         d = DEFINICOES[medida.id]
         mede = (f"{d.parte}, sobre {d.todo}" if d.todo else d.parte).replace("`", "")
-        linhas.append((d.camada, d.nome, mede, conta(medida), valor(medida)))
+        linhas.append((d.camada, d.nome, " ".join(filter(None, (f"{mede}.", medida.detalhe))), conta(medida), valor(medida)))
     return (
         '<section class="carta"><h2>Todos os números e a conta de cada um</h2>'
         f"<p>Definições na versão {VERSAO}. “Sem dados” não é zero: não houve caso para contar. "

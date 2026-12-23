@@ -311,8 +311,8 @@ def test_formatos():
     assert painel.numero(1234567.5, 1) == "1.234.567,5"
     assert [painel.taxa(v) for v in (0, 0.0004, 0.5, 1)] == ["0,0%", "menos de 0,1%", "50,0%", "100,0%"]
     assert [painel.tempo(v) for v in (850, 12_340, 125_000)] == ["850 ms", "12,3 s", "2 min 5 s"]
-    assert [painel.dinheiro(v) for v in (0, 12_300, 2_500_000)] == ["US$ 0,00", "US$ 0,0123", "US$ 2,50"]
-    assert [painel._teto_redondo(v) for v in (0, 2, 3, 7, 10, 11, 45, 73_000)] == [2, 2, 4, 10, 10, 20, 60, 100_000]
+    assert [painel.dinheiro(v) for v in (0, 12_300, 200_000, 2_500_000)] == ["US$ 0,00", "US$ 0,0123", "US$ 0,20", "US$ 2,50"]
+    assert [painel._teto_redondo(v) for v in (0, 2, 3, 7, 10, 11, 21, 45, 73_000)] == [2, 2, 4, 8, 10, 20, 30, 50, 80_000]
 
 
 def test_toda_causa_do_codigo_tem_nome_para_gente():
@@ -320,7 +320,7 @@ def test_toda_causa_do_codigo_tem_nome_para_gente():
     fontes = "".join((RAIZ / f"src/sentinela/{a}.py").read_text("utf-8") for a in ("nucleo", "conferencia"))
     falhas = set(re.findall(r'FalhaTecnica\("(\w+)"\)', fontes)) | set(re.findall(r'_parar\(ex, [\w.]+, "(\w+)"\)', fontes))
     formato = set(re.findall(r'Reprovada\("(\w+)"\)', fontes)) - {"recusa_fora_da_lista"}
-    assert falhas | formato <= set(painel.CAUSAS)
+    assert falhas | formato | {"chave_ilegivel"} <= set(painel.CAUSAS)
 
 
 # Comandos
