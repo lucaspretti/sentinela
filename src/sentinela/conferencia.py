@@ -39,9 +39,11 @@ _NEGA_AUTOMACAO = re.compile(
     r"(?:automatic[ao]|robo|bot|maquina|modelo|ia|inteligencia artificial)\b"
 )
 
-# "[49]" e "(trechos 26-28)": a numeração é entre o código e o modelo. Quem lê não vê a lista.
+# "[49]", "(trechos 26-28)" e "O trecho 2 afirma": a numeração é entre o código e o modelo. Quem lê não vê a
+# lista. "O trecho 2 da BR-101" fica.
 _LISTA = r"\[?\d+\]?(?:(?:, ?| e | a |[-–])\[?\d+\]?)*"
 _NUMERO_DE_TRECHO = re.compile(rf" ?(?:\(trechos? {_LISTA}\)|\[\d+(?:(?:, ?| e | a |[-–])\d+)*\])", re.I)
+_TRECHO_COM_NUMERO = re.compile(rf"\b(trechos?) {_LISTA}\b(?! d[aeo]s? )", re.I)
 
 
 # O que liga duas metades de uma frase. Checar só a primeira daria "Confirmado" a uma mensagem enganosa.
@@ -177,7 +179,8 @@ def inteirar(alegacoes: list[Alegacao], mensagem: str) -> list[Alegacao]:
 
 def conferir_texto(valor: object, maximo: int) -> str:
     """Motivo ou limite, escrito pelo modelo ou por quem corrige."""
-    texto = _linha(_NUMERO_DE_TRECHO.sub("", _linha(valor, maximo)), maximo)
+    sem_lista = _NUMERO_DE_TRECHO.sub("", _linha(valor, maximo))
+    texto = _linha(_TRECHO_COM_NUMERO.sub(r"\1", sem_lista), maximo)
     if _NEGA_AUTOMACAO.search(normalizar(texto)):
         raise Reprovada("nega_automacao")
     if _tem_endereco(texto):

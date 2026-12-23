@@ -146,6 +146,8 @@ def test_entendimento_reprovado(conteudo):
         ("O trecho [49] da Constituição diz que é facultativo.", "O trecho da Constituição diz que é facultativo."),
         ("Há uma hipótese (trechos 26-28), sem medida.", "Há uma hipótese, sem medida."),
         ("O art. 5º veda (trecho [6]) e o §1º confirma [7, 8].", "O art. 5º veda e o §1º confirma."),
+        ("O trecho 2 (site oficial) afirma que não.", "O trecho (site oficial) afirma que não."),
+        ("Os trechos 3 e 14 dizem o contrário.", "Os trechos dizem o contrário."),
         ("O trecho 2 da BR-101 foi entregue em [data] (2024).", "O trecho 2 da BR-101 foi entregue em [data] (2024)."),
     ],
 )
