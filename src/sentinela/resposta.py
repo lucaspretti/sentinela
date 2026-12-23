@@ -82,7 +82,7 @@ def _bloco(item: Item) -> str:
     corrigida = f"\nVersão {v.numero}, corrigida em {_data(v.verificado_em)}." if v.numero > 1 else ""
     return (
         f'{ROTULOS[v.conclusao]}: "{v.alegacao}"\n{v.motivo}\n'
-        f"Fonte: {item.fontes[0].titulo}:\n{item.fontes[0].url}{corrigida}"
+        f"Fonte: {item.fontes[0].nome}:\n{item.fontes[0].endereco}{corrigida}"
     )
 
 
@@ -104,8 +104,8 @@ def expandida(item: Checada) -> str:
     for f in item.fontes:
         trecho = desarmar(em_linha(f.texto if len(f.texto) <= 300 else f.texto[:299].rstrip() + "…"))
         publicada = f"publicada em {_data(f.publicada_em)}, " if f.publicada_em else ""
-        linhas.append(f'- {f.titulo} ({publicada}consultada em {_data(f.consultada_em)}): "{trecho}"')
-        linhas.append(f"  {f.url}")
+        linhas.append(f'- {f.nome} ({publicada}consultada em {_data(f.consultada_em)}): "{trecho}"')
+        linhas.append(f"  {f.endereco}")
     linhas.append(f"- Limite: {item.versao.limite}")
     if item.versao.conclusao == Conclusao.INCONCLUSIVO:
         linhas.append(f"- Procurado: {'; '.join(item.versao.buscas)}")

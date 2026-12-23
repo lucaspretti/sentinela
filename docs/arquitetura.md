@@ -189,7 +189,7 @@ na cota grátis da Tavily.
 
 **Componentes propostos:** Python, com os clientes oficiais dos fornecedores; SQLite para
 evidências e registros, num arquivo local; nenhum framework de agentes. A justificativa é
-ter poucas peças para operar e trocar. Os clientes dos fornecedores ainda não entraram. O
+ter poucas peças para operar e trocar. A primeira dependência é a `pypdf`, só para ler PDF. Os clientes dos fornecedores ainda não entraram. O
 código da medição ficaria em `experimentos/`.
 
 ### Decisões do operador

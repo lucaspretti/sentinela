@@ -50,7 +50,7 @@ def test_o_nome_e_resolvido_uma_vez_por_endereco():
         ((404, HTML, b"nada"), "pagina_indisponivel"),
         ((302, {}, b""), "redirecionamento_vazio"),
         ((302, {"Location": "/"}, b""), "redirecionamentos_demais"),
-        ((200, {"Content-Type": "application/pdf"}, b"%PDF"), "tipo_nao_aceito"),
+        ((200, {"Content-Type": "application/zip"}, b"PK"), "tipo_nao_aceito"),
         ((200, HTML, b"%PDF-1.7"), "conteudo_binario"),
         ((200, HTML, b"<p>oi\x00oi"), "conteudo_binario"),
         ((200, {**HTML, "Content-Length": "100"}, b"<p>cortada"), "conexao_falhou"),

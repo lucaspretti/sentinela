@@ -12,15 +12,19 @@ import socket
 import ssl
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date
 from urllib.parse import urljoin
 
 from .config import Limites
 from .enderecos import Alvo, EnderecoRecusado, Resolvedor, analisar, ips_aprovados
+from .pdf import PdfRecusado, extrair_pdf
 from .texto import extrair
 from .tipos import Pagina
 
-TIPOS_ACEITOS = {"text/html", "application/xhtml+xml", "text/plain"}
+TIPOS_DE_TEXTO = {"text/html", "application/xhtml+xml", "text/plain"}
+TIPOS_DE_PDF = {"application/pdf", "application/x-pdf"}
+TIPO_GENERICO = "application/octet-stream"  # muito site manda PDF assim; só passa se for mesmo
 # O formato usual de robô que se identifica. O Planalto derruba a conexão sem o "Mozilla/5.0".
 AGENTE = "Mozilla/5.0 (compatible; Sentinela/0.1)"
 
@@ -31,6 +35,19 @@ class PaginaRecusada(Exception):
     def __init__(self, motivo: str):
         super().__init__(motivo)
         self.motivo = motivo
+
+
+@dataclass(frozen=True)
+class _Corpo:
+    """O que veio do site, antes de virar texto."""
+
+    tipo: str
+    conjunto: str | None
+    corpo: bytes = field(repr=False)
+
+    @property
+    def pdf(self) -> bool:
+        return self.tipo not in TIPOS_DE_TEXTO
 
 
 def _resolver(host: str, porta: int) -> list[str]:
@@ -61,15 +78,28 @@ class LeitorSeguro:
         try:
             for _ in range(self._limites.redirecionamentos + 1):
                 alvo = analisar(url)
-                proximo, pagina = self._pedir(alvo, ips_aprovados(alvo, self._resolver)[0])
-                if pagina:
-                    return pagina
-                url = urljoin(alvo.url, proximo)
+                resposta = self._pedir(alvo, ips_aprovados(alvo, self._resolver)[0])
+                if isinstance(resposta, _Corpo):
+                    return self._pagina(alvo, resposta)  # com a conexão já fechada
+                url = urljoin(alvo.url, resposta)
         except EnderecoRecusado as erro:
             raise PaginaRecusada(erro.motivo) from None
         raise PaginaRecusada("redirecionamentos_demais")
 
-    def _pedir(self, alvo: Alvo, ip: str) -> tuple[str, Pagina | None]:
+    def _pagina(self, alvo: Alvo, recebido: _Corpo) -> Pagina:
+        if recebido.pdf:
+            try:
+                p = extrair_pdf(recebido.corpo, self._limites)
+            except PdfRecusado as erro:
+                raise PaginaRecusada(erro.motivo) from None
+            return Pagina(
+                alvo.url, p.titulo or alvo.host, p.texto, None, self._hoje(), p.criado_em, p.paginas_perdidas
+            )
+        titulo, texto, publicada_em = extrair(recebido.corpo, recebido.conjunto, html=recebido.tipo != "text/plain")
+        return Pagina(alvo.url, titulo or alvo.host, texto, publicada_em, self._hoje())
+
+    def _pedir(self, alvo: Alvo, ip: str) -> str | _Corpo:
+        """O corpo da página, ou o endereço para onde ela manda ir."""
         prazo = self._limites.segundos_por_pagina
         conexao: socket.socket | None = None
         esgotou = threading.Event()
@@ -104,7 +134,7 @@ class LeitorSeguro:
             if conexao:
                 conexao.close()
 
-    def _conversar(self, alvo: Alvo, conexao: socket.socket) -> tuple[str, Pagina | None]:
+    def _conversar(self, alvo: Alvo, conexao: socket.socket) -> str | _Corpo:
         http_ = http.client.HTTPConnection(alvo.host, alvo.porta)
         http_.sock = conexao  # já aberta no IP aprovado; o http.client não conecta sozinho
         http_.request(
@@ -113,42 +143,46 @@ class LeitorSeguro:
             headers={
                 "Host": alvo.host,
                 "User-Agent": AGENTE,
-                "Accept": "text/html, text/plain;q=0.8",
+                "Accept": "text/html, application/pdf;q=0.9, text/plain;q=0.8",
                 "Accept-Encoding": "identity",
                 "Connection": "close",
             },
         )
         with http_.getresponse() as resposta:  # fecha a conexão também quando a página é recusada
-            return self._interpretar(alvo, resposta)
+            return self._interpretar(resposta)
 
-    def _interpretar(self, alvo: Alvo, resposta: http.client.HTTPResponse) -> tuple[str, Pagina | None]:
+    def _interpretar(self, resposta: http.client.HTTPResponse) -> str | _Corpo:
         if resposta.status in (301, 302, 303, 307, 308):
             destino = resposta.getheader("Location")
             if not destino:
                 raise PaginaRecusada("redirecionamento_vazio")
-            return destino, None
+            return destino
         if resposta.status != 200:
             raise PaginaRecusada("pagina_indisponivel")
-        if resposta.headers.get_content_type() not in TIPOS_ACEITOS:
+        tipo = resposta.headers.get_content_type()
+        if tipo not in TIPOS_DE_TEXTO | TIPOS_DE_PDF | {TIPO_GENERICO}:
             raise PaginaRecusada("tipo_nao_aceito")
         if resposta.getheader("Content-Encoding", "identity").strip().lower() != "identity":
             raise PaginaRecusada("conteudo_comprimido")
-        corpo = self._corpo(resposta)
-        titulo, texto, publicada_em = extrair(
-            corpo, resposta.headers.get_content_charset(), html=resposta.headers.get_content_type() != "text/plain"
-        )
-        return "", Pagina(alvo.url, titulo or alvo.host, texto, publicada_em, self._hoje())
+        return _Corpo(tipo, resposta.headers.get_content_charset(), self._corpo(resposta, tipo))
 
-    def _corpo(self, resposta: http.client.HTTPResponse) -> bytes:
-        limite = self._limites.bytes_por_pagina
+    def _corpo(self, resposta: http.client.HTTPResponse, tipo: str) -> bytes:
+        pdf = tipo not in TIPOS_DE_TEXTO
+        limite = self._limites.bytes_por_pdf if pdf else self._limites.bytes_por_pagina
         if resposta.length is not None and resposta.length > limite:
             raise PaginaRecusada("pagina_grande")
-        corpo = resposta.read(limite + 1)
+        comeco = resposta.read(5)
+        self.bytes_lidos = len(comeco)
+        if pdf and comeco != b"%PDF-":  # decide antes de baixar o resto
+            raise PaginaRecusada("tipo_nao_aceito" if tipo == TIPO_GENERICO else "conteudo_trocado")
+        corpo = comeco + resposta.read(limite + 1 - len(comeco))
         self.bytes_lidos = len(corpo)
         if len(corpo) > limite:
             raise PaginaRecusada("pagina_grande")
         if resposta.length:  # faltou parte do que o servidor anunciou
             raise PaginaRecusada("conexao_falhou")
+        if pdf:
+            return corpo
         if b"\x00" in corpo[:4096] or corpo.startswith((b"MZ", b"\x7fELF", b"PK\x03\x04", b"%PDF")):
             raise PaginaRecusada("conteudo_binario")
         return corpo

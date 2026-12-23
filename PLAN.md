@@ -198,8 +198,8 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
 - Custo: orçamento e modelos dependem de comparação medida (#19), adiada sem data por falta
   de crédito. O fluxo de `docs/arquitetura.md` está aprovado; modelos e gasto, não. Benefício
   Microsoft não está confirmado (#28).
-- Fontes: o STF recusa programas e muitos documentos oficiais são PDF, que o leitor ainda não
-  abre (#21).
+- Fontes: o STF recusa programas (#21). PDF escaneado não é lido, e tabela de PDF perde as
+  colunas.
 - Reutilização: semelhança não prova equivalência; caches precisam de validade,
   invalidação e medida de erro (#15). Base: *Release It!*, passagem 220, e
   *vCache: Verified Semantic Prompt Caching*, passagem 7, lidas no cortex.

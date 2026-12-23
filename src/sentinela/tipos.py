@@ -56,6 +56,10 @@ class Pagina:
     texto: str = field(repr=False)
     publicada_em: date | None
     consultada_em: date
+    # Data do arquivo, quando ele traz. Não é a de publicação e não é mostrada, mas um arquivo
+    # criado depois da data de referência não existia nela.
+    criado_em: date | None = None
+    paginas_perdidas: int = 0  # páginas de um PDF que não deram para ler
 
 
 @dataclass(frozen=True)
@@ -69,6 +73,16 @@ class Trecho:
     publicada_em: date | None
     consultada_em: date
     oficial: bool
+    pagina: int | None = None  # só em PDF
+
+    @property
+    def endereco(self) -> str:
+        """O link que abre o documento já na página, nos leitores que entendem isso."""
+        return f"{self.url}#page={self.pagina}" if self.pagina else self.url
+
+    @property
+    def nome(self) -> str:
+        return f"{self.titulo}, página {self.pagina}" if self.pagina else self.titulo
 
 
 @dataclass(frozen=True)
