@@ -173,6 +173,7 @@ def inteiras(mensagem, *alegacoes):
         ("A água subiu 4%. E a tarifa social acabou.", ["A água subiu 4%", "a tarifa social acabou"], ["A água subiu 4%", "a tarifa social acabou"]),
         ("O voto é livre, logo ninguém é obrigado.", ["O voto é livre, logo ninguém é obrigado"], ["O voto é livre, logo ninguém é obrigado"]),
         ("Mas o Pix é pago?", ["o Pix é pago"], ["o Pix é pago"]),
+        ("Sim, mas o Pix é pago?", ["o Pix é pago"], ["o Pix é pago"]),
         ("Olha esse link, então me diz.", ["A vacina altera o DNA"], ["A vacina altera o DNA"]),
         ("O voto é livre, logo " + "ninguém " * 60, ["O voto é livre"], ["O voto é livre"]),
         ("O voto é livre, logo ninguém. O Pix é pago.", ["O voto é livre", "O Pix é pago"], ["O voto é livre, logo ninguém.", "O Pix é pago"]),
