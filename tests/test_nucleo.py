@@ -7,7 +7,10 @@ from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, pagina
 
 from sentinela import resposta
 from sentinela.config import Limites
+from sentinela.nucleo import _contexto
 from sentinela.parada import Nivel
+from sentinela.texto import tokens_estimados
+from sentinela.tipos import Trecho
 
 INCERTA = {**BOA, "conclusao": "inconclusivo", "motivo": "A fonte não informa.", "novas_consultas": ["outra busca"]}
 
@@ -81,22 +84,22 @@ def test_limites_de_busca_e_pagina(mundo):
 def test_evidencia_cabe_no_limite_e_prefere_o_que_trata_do_assunto(mundo):
     fora = "\n".join(f"Parágrafo {n} sobre futebol e novela." + " enche" * 90 for n in range(40))
     mundo.usar_paginas(pagina("https://exemplo.com/longa", f"{fora}\nO voto de quem tem mais de 70 anos é facultativo."))
-    mundo.limites = Limites(teto_diario=1_000_000, caracteres_de_evidencia=2_000)
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_de_evidencia=600)
     mundo.modelo.conclusoes = [{**BOA, "trechos": [1]}]
     mundo.perguntar()
     trechos = mundo.modelo.pedidos[0].trechos
-    assert sum(len(t.texto) for t in trechos) <= 2_000
+    assert sum(tokens_estimados(t.texto) for t in trechos) <= 600
     assert any("mais de 70 anos" in t.texto for t in trechos)
     assert [t.numero for t in trechos] == sorted(t.numero for t in trechos)
 
 
-def _mostrados(mundo, texto, limite=6_000):
+def _mostrados(mundo, texto, limite=1_800):
     mundo.usar_paginas(pagina("https://exemplo.com/longa", texto))
-    mundo.limites = Limites(teto_diario=1_000_000, caracteres_de_evidencia=limite)
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_de_evidencia=limite)
     mundo.modelo.conclusoes = [INCERTA | {"novas_consultas": []}]
     mundo.perguntar()
-    trechos = mundo.modelo.pedidos[0].trechos
-    assert sum(len(t.texto) for t in trechos) <= limite
+    trechos = mundo.modelo.pedidos[-1].trechos
+    assert sum(tokens_estimados(t.texto) for t in trechos) <= limite
     return "\n".join(t.texto for t in trechos)
 
 
@@ -105,7 +108,7 @@ def test_linha_no_meio_da_tabela_chega_com_o_titulo_dela(mundo):
     linhas = [f"Estado{n} " + " ".join(f"{n}.{ano}" for ano in range(100, 190)) for n in range(5)]
     tabela = "Voto de maiores de 70 anos, por estado, obrigado ou não\n" + "\n".join(linhas)
     outras = [f"Página {n}. " + "Assunto sem relação nenhuma. " * 90 for n in range(8)]
-    mostrado = _mostrados(mundo, "\f".join([*outras[:4], tabela, *outras[4:]]))
+    mostrado = _mostrados(mundo, "\f".join([*outras, tabela]), limite=5_000)
     assert all(li in mostrado.replace("\n", " ") for li in linhas)
 
 
@@ -113,8 +116,20 @@ def test_prova_que_continua_no_pedaco_vizinho_chega_junto(mundo):
     longe = "Outra coisa qualquer. " * 200
     meio = "Enchimento sem assunto. " * 27
     texto = f"{longe}\nVale o que vem abaixo. {meio}\nQuem tem mais de 70 anos não é obrigado a votar. {meio}Salvo o disposto a seguir.\n{longe}"
-    mostrado = _mostrados(mundo, texto, limite=5_000)
+    mostrado = _mostrados(mundo, texto, limite=1_400)
     assert "Vale o que vem abaixo." in mostrado and "Salvo o disposto a seguir." in mostrado
+
+
+def test_contexto_nao_sai_da_pagina_nem_do_documento():
+    def trechos(*onde):
+        return [Trecho(n, "x", url, "t", None, HOJE.date(), False, pag) for n, (url, pag) in enumerate(onde)]
+
+    pdf = trechos(("a", 1), ("a", 2), ("a", 2), ("a", 2), ("a", 2), ("a", 3))
+    assert _contexto(pdf, 2) == [3, 1, 4]
+    assert _contexto(pdf, 0) == []
+    comum = trechos(("a", None), ("a", None), ("a", None), ("b", None))
+    assert _contexto(comum, 1) == [2, 0]
+    assert _contexto(comum, 3) == []
 
 
 def test_contexto_cabe_no_que_sobrou(mundo):
@@ -127,14 +142,21 @@ def test_contexto_cabe_no_que_sobrou(mundo):
 def test_contexto_nao_expulsa_os_outros_trechos_do_assunto(mundo):
     """Metade do espaço continua sendo da ordem por assunto."""
     paginas = [f"Fato{n}: voto de quem tem mais de 70 anos. " + f"Enchimento{n} longo e sem assunto. " * 100 for n in range(6)]
-    mostrado = _mostrados(mundo, "\f".join(paginas), limite=8_000)
+    mostrado = _mostrados(mundo, "\f".join(paginas), limite=2_300)
     assert all(f"Fato{n}:" in mostrado for n in range(6))
 
 
 def test_leitura_mais_cara_possivel_cabe_no_limite_de_tokens():
-    """Duas rodadas de busca, com uma correção: três leituras. Em português dá cerca de 3 letras por token."""
+    """Duas rodadas de busca, com uma correção: três leituras, cada uma com a instrução e a resposta."""
     limites = Limites()
-    assert 3 * limites.caracteres_de_evidencia / 3 <= limites.tokens_por_alegacao
+    assert 3 * (limites.tokens_de_evidencia + 1_300) <= limites.tokens_por_alegacao
+
+
+def test_tabela_de_numeros_ocupa_mais_espaco_que_prosa(mundo):
+    """Medido na #24: a mesma quantidade de letras custou quase o dobro num boletim cheio de números."""
+    prosa = "Quem tem mais de setenta anos não é obrigado a votar, segundo a regra geral. " * 200
+    numeros = "Mais de 70 anos obrigado votar 35.067,9 54.085,6 89.153,5 19,7% 9,7% 353.546,8 457.222,0 " * 170
+    assert len(_mostrados(mundo, numeros)) < 0.7 * len(_mostrados(mundo, prosa))
 
 
 def test_link_da_mensagem_vira_texto_filtrado_e_nao_vira_fonte(mundo):

@@ -30,7 +30,7 @@ from .filtro import filtrar, tem_dado_pessoal
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
-from .texto import ordenar_por_assunto
+from .texto import ordenar_por_assunto, tokens_estimados
 from .tipos import (
     Busca,
     Canal,
@@ -387,20 +387,21 @@ class Nucleo:
         """
         todos = self._registro.trechos(ex.run_id, numeros)
         ordem = ordenar_por_assunto([t.texto for t in todos], " ".join([alegacao.texto, *alegacao.consultas]))
-        livre = self._limites.caracteres_de_evidencia
+        custos = [tokens_estimados(t.texto) for t in todos]
+        livre = self._limites.tokens_de_evidencia
         para_contexto = livre // 2
         cabem: dict[int, Trecho] = {}
         for i in ordem:
             if i not in cabem:
-                if len(todos[i].texto) > livre:
+                if custos[i] > livre:
                     break
                 cabem[i] = todos[i]
-                livre -= len(todos[i].texto)
+                livre -= custos[i]
             for v in _contexto(todos, i):
-                if v not in cabem and len(todos[v].texto) <= min(para_contexto, livre):
+                if v not in cabem and custos[v] <= min(para_contexto, livre):
                     cabem[v] = todos[v]
-                    livre -= len(todos[v].texto)
-                    para_contexto -= len(todos[v].texto)
+                    livre -= custos[v]
+                    para_contexto -= custos[v]
         return sorted(cabem.values(), key=lambda t: t.numero)
 
     # Modelos, gasto e parada

@@ -40,6 +40,7 @@ _LINHA_DE_DATA = re.compile(
 )
 
 TAMANHO_DO_TRECHO = 700
+_SINAIS = re.compile(r"([^\w\s])\1*")
 QUEBRA_DE_PAGINA = "\f"  # separa as páginas de um PDF no texto guardado
 
 
@@ -190,6 +191,18 @@ def cortar(texto: str, tamanho: int = TAMANHO_DO_TRECHO) -> list[tuple[int, int]
             cortes.append((inicio, fim))
         inicio = fim
     return cortes
+
+
+def tokens_estimados(texto: str) -> int:
+    """Quanto um modelo gasta para ler, sem depender do contador de nenhum fornecedor.
+
+    Ajustado em 55 leituras de mais de 9 mil tokens, com erro de até 9% (#24). Número custa quatro vezes mais
+    que letra: contar só letras deixaria uma tabela passar do limite.
+    """
+    letras = sum(c.isalpha() or c == " " for c in texto)
+    algarismos = sum(c.isdigit() for c in texto)
+    sinais = sum(1 for _ in _SINAIS.finditer(texto))
+    return round(letras / 4 + algarismos + sinais + texto.count("\n") / 2)
 
 
 def normalizar(texto: str) -> str:

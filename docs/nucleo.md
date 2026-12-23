@@ -98,6 +98,8 @@ não existe banco em uso.
 - **Tabela de PDF vira linhas soltas.** O modelo recebe a página inteira junto com a linha, então o título e os
   anos chegam. Ainda assim ele pode ler o número da coluna errada, e a conferência não percebe, porque o
   trecho existe.
+- **O tamanho da evidência é uma estimativa de tokens,** ajustada no contador de um modelo local. Outro
+  fornecedor conta diferente. Quem barra de verdade é o limite por alegação, com o número que o modelo informa.
 - **Texto riscado é ignorado,** porque nas leis do Planalto ele é o texto revogado. Uma página que risque
   algo ainda válido seria lida sem essa parte.
 - **Frase cortada pelo modelo:** em "A, então B", o código checa a frase inteira mesmo que o modelo devolva só

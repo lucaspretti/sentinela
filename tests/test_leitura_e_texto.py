@@ -5,7 +5,7 @@ import pytest
 from rede import HTML, Rede
 
 from sentinela.leitura import PaginaRecusada
-from sentinela.texto import cortar, extrair, normalizar, ordenar_por_assunto
+from sentinela.texto import cortar, extrair, normalizar, ordenar_por_assunto, tokens_estimados
 
 NOMES = {"publico.exemplo": ["93.184.216.34"], "outro.exemplo": ["93.184.216.35"]}
 
@@ -181,3 +181,12 @@ def test_normalizar():
 )
 def test_risco_sem_fechamento(html, texto):
     assert extrair(html.encode(), "utf-8")[1] == texto
+
+
+@pytest.mark.parametrize(
+    ("texto", "tokens"),
+    [("abcdefgh", 2), ("1234", 4), ("a b, c.", 3), (".........", 1), ("ab\ncd\n", 2), ("", 0)],
+)
+def test_tokens_estimados(texto, tokens):
+    """Quatro letras ou espaços, um algarismo, um sinal (repetido conta uma vez) ou duas quebras de linha."""
+    assert tokens_estimados(texto) == tokens
