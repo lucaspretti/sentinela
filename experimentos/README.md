@@ -46,6 +46,8 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `medir.py` | Passa cada caso pelo núcleo, nas três condições |
 | `atacar.py` | Páginas e mensagens feitas para enganar o modelo, e mensagens com mais de uma alegação |
 | `relatar.py` | Faz todas as contas do documento |
+| `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
+| `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
 | `resultados/` | Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
