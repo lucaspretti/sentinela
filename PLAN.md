@@ -222,6 +222,7 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
   trackers; aplicação à página pública, extrapolação prudente ao pipeline.
 - *Practical Data Privacy*: passagem verificada que adverte que remover
   identificadores não basta para proteger dados compartilhados.
-- arXiv:2310.13549: ingerido pelo ledger; análise detalhada pendente.
-- DOI 10.1038/s41586-021-03344-2: pedido #120 do ledger de fontes; o resolvedor não
-  encontrou cópia aberta. Não usado como evidência lida nesta revisão.
+- arXiv:2310.13549: seções 1 a 4 lidas em 23/12/2026; resultados e limites em
+  `docs/design.md`, seção 5.4.
+- DOI 10.1038/s41586-021-03344-2: lido em 23/12/2026 o texto principal da versão aberta
+  dos autores, anterior à publicada; resultados e limites na mesma seção.

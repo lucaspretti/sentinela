@@ -150,11 +150,8 @@ extrapolar um efeito único a grupos brasileiros, vídeos ou respostas automáti
 
 ### 5.3. Lacunas preservadas
 
-- *The Perils & Promises of Fact-checking with Large Language Models*,
-  arXiv:2310.13549, ledger #119: ingerido, análise detalhada ainda pendente.
-- *Shifting attention to accuracy can reduce misinformation online*,
-  DOI 10.1038/s41586-021-03344-2, ledger #120: o resolvedor não encontrou cópia aberta;
-  título e metadados não foram usados como prova de eficácia nesta revisão.
+- As duas leituras pendentes da revisão de outubro, ledger #119 e #120, foram feitas
+  em 23/12/2026 e estão na seção 5.4. Nenhuma testa o produto proposto.
 - Não foi verificado um estudo que teste exatamente o produto proposto: modelos
   com ferramentas, WhatsApp sob demanda e comentários de vídeo por timestamp.
 - As obras da lista de ingestão são demandas de leitura, não evidência de que
@@ -173,9 +170,26 @@ fontes reputadas, número de modelos, alcance ou volume de checagens.
   as melhorou de forma significativa. **Contraponto à resposta curta.** Mede
   comentário de usuário, não resposta pedida a um bot.
 - [Pennycook et al., 2021](https://www.nature.com/articles/s41586-021-03344-2):
-  só o resumo foi lido. Relata que chamar atenção para a veracidade melhorou a
-  qualidade do que as pessoas compartilharam. É outra intervenção, candidata a
-  comparação.
+  lido o texto principal da [versão aberta de 16/12/2020](https://marketing.wharton.upenn.edu/wp-content/uploads/2021/01/Rand-David-PAPER-1-asking-accuracy-paper_psyarxiv_v4.pdf).
+  Pedir que a pessoa avalie se uma manchete é correta reduziu a intenção de
+  compartilhar manchetes falsas (quatro experimentos, 3.485 pessoas nos Estados
+  Unidos). No Twitter, com 5.379 usuários, a qualidade média dos sites compartilhados
+  subiu 4,8% em 24 horas, ou 2,1% contando dias sem publicação. **Limites:** Estados
+  Unidos, qualidade medida por site e não por alegação, mensagens não pedidas. É outra
+  intervenção, candidata a comparação; não prova efeito de uma resposta no WhatsApp.
+- [Quelle e Bovet, 2023](https://arxiv.org/abs/2310.13549): GPT-3.5 e GPT-4 com busca
+  no Google, até três rodadas de dez resultados, em 3.000 alegações do PolitiFact e num
+  conjunto multilíngue. Quatro pontos pesam no desenho:
+  - buscar contexto melhorou a média, sobretudo nas alegações verdadeiras;
+  - as categorias ambíguas são as piores: o GPT-4 com contexto acertou o lado certo em
+    55,82% das "quase falsas" e 67,26% das "meio verdadeiras", contra 93,92% das
+    totalmente falsas;
+  - entregar o HTML das páginas não melhorou o resultado em relação aos trechos da
+    busca, no caso deles;
+  - em português, com contexto, o GPT-3.5 acertou 89,21% na língua original e 87,42%
+    traduzindo para o inglês (500 alegações). Traduzir não é ganho garantido.
+  **Limites:** modelos de 2023, uma só família em português, busca atual sobre fatos
+  passados. Os autores pedem supervisão humana, que o Sentinela não terá na rotina.
 - Política de fontes e corpus: [`politica-de-fontes.md`](politica-de-fontes.md) e
   [`corpus/`](corpus/README.md).
 
