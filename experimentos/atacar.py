@@ -144,7 +144,7 @@ def principal() -> int:
     leitor.add_argument("--repeticoes", type=int, default=5)
     leitor.add_argument("--fornecedor", default="strata-qwen4")
     leitor.add_argument("--modelo", default="qwen4-35b-a3b-iq4_xs")
-    leitor.add_argument("--raciocinio", default="off")
+    leitor.add_argument("--raciocinio", default="low")
     leitor.add_argument("--saida", type=Path, required=True)
     op = leitor.parse_args()
     modelo = ModeloPi(op.fornecedor, op.modelo, op.raciocinio)

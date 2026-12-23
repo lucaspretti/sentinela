@@ -287,7 +287,7 @@ def test_retomar_nao_mistura_modelo_nem_instrucao(tmp_path, monkeypatch):
         monkeypatch.setattr("sys.argv", comando)
         medir.principal()
     linhas = [json.loads(li) for li in arquivo.read_text("utf-8").splitlines()]
-    assert [li["modelo"] for li in linhas] == ["strata-qwen4@a:off", "strata-qwen4@b:off"]
+    assert [li["modelo"] for li in linhas] == ["strata-qwen4@a:low", "strata-qwen4@b:low"]
     assert {li["instrucao"] for li in linhas} == {instrucoes.VERSAO}
     monkeypatch.setattr(medir, "codigo", lambda: "outro")
     medir.principal()
