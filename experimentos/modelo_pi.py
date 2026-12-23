@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from sentinela import instrucoes
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo
@@ -35,8 +36,8 @@ class ModeloPi:
     def nome(self) -> str:
         return self.fornecedor
 
-    def entender(self, texto: str, paginas: Sequence[str]) -> SaidaDoModelo:
-        return self._pedir(instrucoes.ENTENDER, instrucoes.pedir_entendimento(texto, paginas))
+    def entender(self, texto: str, paginas: Sequence[str], referencia: date) -> SaidaDoModelo:
+        return self._pedir(instrucoes.ENTENDER, instrucoes.pedir_entendimento(texto, paginas, referencia))
 
     def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:
         return self._pedir(instrucoes.CONCLUIR, instrucoes.pedir_conclusao(pedido))

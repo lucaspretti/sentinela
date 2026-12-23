@@ -1,6 +1,6 @@
 import contextlib
 import sqlite3
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, pagina
@@ -39,6 +39,12 @@ def test_entendimento_em_formato_errado_tem_uma_segunda_chance(mundo):
     mundo.modelo.entendimentos = ["não é JSON"]
     antes = mundo.modelo.chamadas
     assert mundo.perguntar(de=OUTRA).causa == "formato_invalido" and mundo.modelo.chamadas == antes + 2
+
+
+def test_modelo_sabe_a_data_ja_ao_entender(mundo):
+    """Sem ela, o que já aconteceu parece previsão."""
+    mundo.nucleo().atender(mundo.mensagem(referencia=date(2026, 10, 1)))
+    assert mundo.modelo.data_ao_entender == date(2026, 10, 1)
 
 
 def test_uma_segunda_rodada_de_busca_e_so_uma(mundo):

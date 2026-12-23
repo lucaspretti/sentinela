@@ -231,7 +231,7 @@ def test_pi_roda_sem_ferramentas_e_o_pedido_nao_vai_na_linha_de_comando(monkeypa
         return SimpleNamespace(stdout=_saida_do_pi('```json\n{"alegacoes": [], "recusa": "opiniao"}\n```'))
 
     monkeypatch.setattr(subprocess, "run", rodar)
-    saida = modelo_pi.ModeloPi("f", "m").entender("texto secreto", [])
+    saida = modelo_pi.ModeloPi("f", "m").entender("texto secreto", [], date(2026, 12, 1))
     comando, opcoes = chamadas[0]
     assert {"--no-tools", "--no-extensions", "--no-skills", "--no-context-files", "--no-session"} <= set(comando)
     assert "texto secreto" not in " ".join(comando)
@@ -247,9 +247,10 @@ def test_resposta_cortada_ou_ausente_e_falha_do_fornecedor(saida):
 
 
 def test_marcas_dos_dados_mudam_a_cada_pedido():
-    um, outro = (instrucoes.pedir_entendimento("oi", []) for _ in range(2))
+    um, outro = (instrucoes.pedir_entendimento("oi", [], date(2026, 12, 1)) for _ in range(2))
     assert um != outro
     assert um.startswith("<dados-")
+    assert "01/12/2026" in um
 
 
 @pytest.mark.parametrize(
@@ -274,7 +275,7 @@ class ModeloEnsaiado:
     def _dizer(self, etapa):
         return SaidaDoModelo("m", self._saidas[etapa], tokens=1, custo=0, instrucao="v")
 
-    def entender(self, texto, paginas):
+    def entender(self, texto, paginas, referencia):
         return self._dizer("entender")
 
     def concluir(self, pedido):

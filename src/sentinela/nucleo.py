@@ -204,7 +204,7 @@ class Nucleo:
         medidor = _Medidor()
         codigo = ""
         for _ in range(2):
-            saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas)
+            saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
             try:
                 return conferir_entendimento(saida.conteudo)
             except Reprovada as reprovada:
@@ -530,6 +530,6 @@ def _textos(entrada: Sequence) -> list[str]:
             textos.append(parte)
         elif isinstance(parte, PedidoDeConclusao):
             textos += [parte.alegacao, *(f"{t.titulo} {t.url} {t.texto}" for t in parte.trechos)]
-        else:
+        elif not isinstance(parte, date):
             textos += parte
     return textos
