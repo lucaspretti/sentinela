@@ -19,5 +19,6 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["experimentos"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["error"]

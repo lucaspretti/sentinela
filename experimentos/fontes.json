@@ -1,0 +1,426 @@
+{
+ "https://agenciabrasil.ebc.com.br/educacao/noticia/2025-12/orcamento-2026-traz-corte-de-quase-r-500-milhoes-para-universidades": {
+  "aberta": true,
+  "resumo": "0e9a8b52a94ee88fc4c23d5574328ef581f20c400975e02007da838979df7aca",
+  "letras": 5336,
+  "publicada_em": "2025-12-23",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://agenciabrasil.ebc.com.br/justica/noticia/2026-07/tse-tera-outra-reuniao-com-embaixadores-para-explicar-urna-eletronica": {
+  "aberta": true,
+  "resumo": "b6a34a00ee400a120feefd77750be21a584556b88881e104d2e0b06344dbfc55",
+  "letras": 5433,
+  "publicada_em": "2026-07-27",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://agenciabrasil.ebc.com.br/politica/noticia/2023-01/gastos-com-cartao-corporativo-de-ex-presidentes-sao-liberados": {
+  "aberta": true,
+  "resumo": "4e41c036195f40b0d25dd217836c55fbdc43d44eb3e70aea734c2f5a444afee1",
+  "letras": 5946,
+  "publicada_em": "2023-01-12",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://agenciabrasil.ebc.com.br/radioagencia-nacional/politica/audio/2026-10/moradores-da-mare-relatam-dificuldades-para-votar-no-primeiro-turno": {
+  "aberta": true,
+  "resumo": "6afef38b0af53b9e34752ab53a1fba601ecea7115df48a985fb2902596c660de",
+  "letras": 7753,
+  "publicada_em": "2026-10-21",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=01/10/2022&dataFinal=15/10/2022": {
+  "aberta": true,
+  "resumo": "1a1c31d70d7fb12ebae6d84b297ee7cf69863e0728169298ded38990b700f7bb",
+  "letras": 585,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://api.bcb.gov.br/dados/serie/bcdata.sgs.5793/dados?formato=json&dataInicial=01/12/2003&dataFinal=31/12/2010": {
+  "aberta": true,
+  "resumo": "15e225b90321bffa975385359e05015949f2e9f54e4311794cf445b643c2598c",
+  "letras": 3315,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://api.bcb.gov.br/dados/serie/bcdata.sgs.7326/dados?formato=json&dataInicial=01/01/2010&dataFinal=31/12/2025": {
+  "aberta": true,
+  "resumo": "f572af6950acf72bcae5e1c20ed4d65a214ba24086cff30093b0c3621693ff79",
+  "letras": 611,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://cdn.tesouro.gov.br/sistemas-internos/apex/producao/sistemas/thot/arquivos/publicacoes/46073_1449893/boletim_dez22.pdf": {
+  "aberta": true,
+  "resumo": "91f40df8351ac4348d2b9893c4ded3fd38373750b9dc1b3a923dc7fbe8a4230f",
+  "letras": 61247,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://educa.ibge.gov.br/jovens/materias-especiais/22700-censo-2022-contou-2-4-milhoes-de-pessoas-diagnosticadas-com-autismo-no-brasil.html": {
+  "aberta": false,
+  "motivo": "pagina_indisponivel"
+ },
+ "https://forumseguranca.org.br/wp-content/uploads/2026/07/anuario-2026.pdf": {
+  "aberta": true,
+  "resumo": "94509269beed6ecd5d706c7ecf9a6a9cf876048686e7b0e7a1e2a7962612acc6",
+  "letras": 999117,
+  "publicada_em": null,
+  "criado_em": "2026-07-22",
+  "consultada_em": "2026-12-23"
+ },
+ "https://noticias.stf.jus.br/postsnoticias/stf-invalida-emenda-que-instituiu-estado-de-emergencia-em-2022-e-ampliou-beneficios-em-ano-eleitoral": {
+  "aberta": false,
+  "motivo": "pagina_indisponivel"
+ },
+ "https://noticias.stf.jus.br/postsnoticias/stf-prorroga-votacao-ate-as-19h-em-locais-onde-urnas-permaneceram-abertas-apos-as-17h/": {
+  "aberta": false,
+  "motivo": "pagina_indisponivel"
+ },
+ "https://oc.eco.br/emissoes-do-brasil-tem-a-maior-queda-em-16-anos/": {
+  "aberta": false,
+  "motivo": "pagina_indisponivel"
+ },
+ "https://portal.stf.jus.br/jurisprudenciaRepercussao/verPronunciamento.asp?pronunciamento=11745857": {
+  "aberta": false,
+  "motivo": "pagina_indisponivel"
+ },
+ "https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=531731": {
+  "aberta": false,
+  "motivo": "pagina_indisponivel"
+ },
+ "https://soudapaz.org/noticias/opiniao-poder-360-por-que-elucidar-homicidios-e-importante-para-enfrentar-o-crime-organizado": {
+  "aberta": true,
+  "resumo": "c6d5393c86829795b65c833d217d6cdda48eef35b9226a69872faf339304f9f0",
+  "letras": 8146,
+  "publicada_em": "2025-10-08",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.bcb.gov.br/content/focus/focus/R20221007.pdf": {
+  "aberta": true,
+  "resumo": "d9a79397f285f1e9351f367cb59af80faccf6fb298ea4c6f2896e0d8e62b9854",
+  "letras": 3597,
+  "publicada_em": null,
+  "criado_em": "2022-10-07",
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=2600885": {
+  "aberta": true,
+  "resumo": "9475ac4e4a8f9f001b024b40f43c01ee02f64b04b333972350e91d15353207e3",
+  "letras": 5639,
+  "publicada_em": "2026-02-04",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.conjur.com.br/2026-mai-22/entre-a-percepcao-e-a-realidade-do-combate-a-corrupcao": {
+  "aberta": true,
+  "resumo": "1e94ddd82ee4fd6392daa8b2024d678a0ee2b55fd366cce4595e82aa2576fcf8",
+  "letras": 8642,
+  "publicada_em": "2026-05-22",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/agricultura/pt-br/assuntos/politica-agricola/plano-safra/2026-2027/filipeta-plano-safra-2026-2027-defeso.pdf": {
+  "aberta": true,
+  "resumo": "cfd6481658e14df124d24e72a45647f5f2c8adf93aaab53a54978e5436a89516",
+  "letras": 2258,
+  "publicada_em": null,
+  "criado_em": "2026-07-03",
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/mds/pt-br/noticias-e-conteudos/Noticias/2023/teve-o-bolsa-familia-bloqueado-em-abril-entenda-os-motivos-e-saiba-como-atualizar-informacoes-para-receber-o-beneficio-novamente": {
+  "aberta": true,
+  "resumo": "4e6959b97070a3f8497478bc8ab966b0c4480716ed008216a59658ba552f01e8",
+  "letras": 25207,
+  "publicada_em": "2023-04-12",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/mds/pt-br/noticias-e-conteudos/noticias-desenvolvimento-social/2026/bolsa-familia-tera-valor-minimo-de-r-691-a-partir-de-outubro": {
+  "aberta": true,
+  "resumo": "009d9468050788241f2326dd41bc21d5fb85a5533861402c7857f0dc99b244d1",
+  "letras": 21367,
+  "publicada_em": "2026-09-17",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/mec/pt-br/assuntos/noticias/2026/janeiro/governo-do-brasil-recompoe-orcamento-de-instituicoes-federais": {
+  "aberta": true,
+  "resumo": "6f6ceb9ea7e20620b2da06fcc066bb5f161f307fde80018c27c67f220b445f72",
+  "letras": 22562,
+  "publicada_em": "2026-01-20",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/mj/pt-br/assuntos/noticias/ministerio-da-justica-e-seguranca-publica-reforma-a-classificacao-indicativa-de-201cdesenhos-biblicos201d-e-atribui-faixa-livre": {
+  "aberta": true,
+  "resumo": "fea80b143bfcb9d367db1ab9538f6e55ef6d71ff27ac350c3af1211a7ba5d5b8",
+  "letras": 16891,
+  "publicada_em": "2026-11-03",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/e-financeira/perguntas-e-respostas-e-financeira-pdf-final-1.pdf": {
+  "aberta": true,
+  "resumo": "244884764a4e463c04643599f7efb0b94fdb52912800ecc0c4d074190ac7e586",
+  "letras": 7696,
+  "publicada_em": null,
+  "criado_em": "2025-01-28",
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/saude/pt-br/assuntos/saude-com-ciencia/noticias/2024/fevereiro/e-boato-ivermectina-nao-e-eficaz-no-combate-a-dengue": {
+  "aberta": true,
+  "resumo": "03f179172ce0c951821adbfab78c48d4fd133415636b3d634d2da7ccfc87c9f4",
+  "letras": 15610,
+  "publicada_em": "2024-02-05",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue": {
+  "aberta": true,
+  "resumo": "b532614a2a303bc8f517310b351e53882db198bdb67626f4a4e715f51dcd63c8",
+  "letras": 17066,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/notas-tecnicas/2024/nota-tecnica-no-101-2024-dpni-svsa-ms": {
+  "aberta": true,
+  "resumo": "feba7b5e8dcbd6cf13a520ee5d90d1174e97fef376ba45bb78d13e9ff929b0f9",
+  "letras": 7017,
+  "publicada_em": null,
+  "criado_em": "2024-07-31",
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/secom/pt-br/acompanhe-a-secom/noticias/2026/10/governo-alerta-para-fake-news-nas-redes-sociais-envolvendo-fim-da-escala-6x1-e-programas-sociais": {
+  "aberta": true,
+  "resumo": "443192620792ebe0224fac7501b680f61abc73180e741cfcae88b8a51ecb3294",
+  "letras": 10847,
+  "publicada_em": "2026-10-27",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/trabalho-e-emprego/pt-br/noticias-e-conteudo/2026/dezembro/levantamento-do-mte-aponta-que-maioria-dos-instrumentos-coletivos-ja-esta-alinhada-as-novas-regras-de-jornada": {
+  "aberta": true,
+  "resumo": "2f21924bc7fb5df51554d87576c155e08a21722edcf955c8ceb9c959dbca937e",
+  "letras": 20440,
+  "publicada_em": "2026-12-16",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.gov.br/turismo/pt-br/acesso-a-informacao/acoes-e-programas/programas-projetos-acoes-obras-e-atividades/ficha-nacional-de-registro-de-hospedes/faq": {
+  "aberta": true,
+  "resumo": "e88c37590835954912d250d9dc3e155bcbb2dce960bf349ded1e4d02ef17bd22",
+  "letras": 10759,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11340.htm": {
+  "aberta": true,
+  "resumo": "5b63934568106a51ceaf7823eccd1768453b918ece20832e6af8b4bad484fef0",
+  "letras": 45205,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm": {
+  "aberta": true,
+  "resumo": "32953e161e39087e75b0b7e6a86baabc009844851401b3f032259aab9af30f4e",
+  "letras": 41808,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14843.htm": {
+  "aberta": true,
+  "resumo": "8217a07e993aa8054e0154a223d06223a7a11c975d59c9cf04f715506dd84860",
+  "letras": 7949,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15358.htm": {
+  "aberta": true,
+  "resumo": "2321bd2f985add6d55d3575de8ffa8ff897c85adac67fa968e4ac3fa5a8513cf",
+  "letras": 89026,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm": {
+  "aberta": true,
+  "resumo": "1d2aaa8a5acb2a33bd19f5fb81660b3f016b2975ff2a4100bbbb9548c63dd2a3",
+  "letras": 728009,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm": {
+  "aberta": true,
+  "resumo": "c98197ea9b337fa291b35fe045e32c8256bb6b2114c5abecc7bcea85b42955fe",
+  "letras": 725570,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc103.htm": {
+  "aberta": true,
+  "resumo": "1aa28e8393461054fecb943c55a73315a2d362f666633942c5be8a78a94794ea",
+  "letras": 79893,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc123.htm": {
+  "aberta": true,
+  "resumo": "64f209e3377c3c150877d22c9301c1e367da1594ae5d3f6780b9e2d1739bdea3",
+  "letras": 16931,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc141.htm": {
+  "aberta": true,
+  "resumo": "cfd65c997d9e7653db8956a82a63e39dc27809738afe64253a99fe021c541d0b",
+  "letras": 7331,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc142.htm": {
+  "aberta": true,
+  "resumo": "eccf16370702b406674878f4397f36ae3b88a88d4d7a50e9a1f98cfae9365389",
+  "letras": 20598,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.planalto.gov.br/ccivil_03/leis/l8742.htm": {
+  "aberta": true,
+  "resumo": "b9aa7245f666c308b25365a28572ef5c45b490cfeb3f37d1aa2c6788a745c328",
+  "letras": 72507,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.sbtnews.com.br/noticia/governo/185177-apos-decretos-de-bolsonaro-liberacao-de-municoes-pelo-exercito-cresceu-851": {
+  "aberta": true,
+  "resumo": "729c474761a0a3b109fb4951e9feafb4daff774f5eb7af3b18da9aaa21490044",
+  "letras": 8270,
+  "publicada_em": "2021-10-30",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.sec.gov/Archives/edgar/data/1119639/000129281421003861/pbra20211004_6k.htm": {
+  "aberta": true,
+  "resumo": "92dbdea2606f1833e1060d4c5202540137b3fd88104e0b997e9ab449837689c5",
+  "letras": 6825,
+  "publicada_em": null,
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tre-rj.jus.br/comunicacao/noticias/2026/Agosto/eleicoes-2026-tre-rj-altera-66-locais-de-votacao-por-motivos-de-seguranca": {
+  "aberta": true,
+  "resumo": "36f90058f1951f5d3b19b3abe6b29e155da388c2c11359a634a1ec81e832fd12",
+  "letras": 11241,
+  "publicada_em": "2026-08-04",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/100-das-secoes-totalizadas-confira-como-ficou-o-quadro-eleitoral-apos-o-1o-turno": {
+  "aberta": true,
+  "resumo": "659be11483e02ab75bb290015b6d1f02a77f31981401d6459cc3228359433426",
+  "letras": 16853,
+  "publicada_em": "2022-10-04",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/100-das-secoes-totalizadas-confira-como-ficou-o-quadro-eleitoral-apos-o-2o-turno": {
+  "aberta": true,
+  "resumo": "7e00e8666329ecbb4e5f29461db20d60529be9b64325ecceb6f71cb97dd49cdd",
+  "letras": 9613,
+  "publicada_em": "2022-10-31",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/fato-ou-boato-justica-eleitoral-desmentiu-as-principais-fake-news-sobre-o-processo-eleitoral-em-2022": {
+  "aberta": true,
+  "resumo": "dc47ed605a6b66936d01cdd210bf08bfbd34c6fbc580455e51d49adeaa94787d",
+  "letras": 16306,
+  "publicada_em": "2022-10-29",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao": {
+  "aberta": true,
+  "resumo": "36935ea52f7870badc85174775128ea4195a08f7541de02be2430d7336188f56",
+  "letras": 9812,
+  "publicada_em": "2022-10-30",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2026/Outubro/veja-o-que-voce-precisa-saber-para-votar-com-tranquilidade-neste-domingo-4": {
+  "aberta": true,
+  "resumo": "7f42738fd5c2fd6f855f805a906ea038c2e6993b4d0edfdf8cfbea5415f9d951",
+  "letras": 11436,
+  "publicada_em": "2026-10-04",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2026/Setembro/comparecimento-a-votacao-nas-eleicoes-2026-pode-ser-utilizado-como-prova-de-vida-do-inss": {
+  "aberta": true,
+  "resumo": "3aa42a6140ba1fb44098f520d6c0e4a9b040dd4950c678c91acbecfebeaf5807",
+  "letras": 9292,
+  "publicada_em": "2026-09-22",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www.tse.jus.br/comunicacao/noticias/2026/Setembro/manual-do-eleitor-veja-como-se-preparar-para-a-votacao": {
+  "aberta": true,
+  "resumo": "07f28e96c3d88490d178398ee80ad062e24e56db11290f8d3c7804c85cca0368",
+  "letras": 13037,
+  "publicada_em": "2026-09-24",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www1.folha.uol.com.br/mercado/2024/08/governo-lula-preve-cortar-11-a-cada-100-beneficios-em-pente-fino-do-bpc.shtml": {
+  "aberta": true,
+  "resumo": "764867711f1587441a821200c47cff8d394969d706d37dc08e25bfbdd78d55c1",
+  "letras": 15558,
+  "publicada_em": "2024-08-07",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www1.folha.uol.com.br/mercado/2026/05/trabalhadores-com-ensino-superior-dobram-em-13-anos-e-renda-segue-abaixo-do-recorde.shtml": {
+  "aberta": true,
+  "resumo": "cbf2069ae939e1cd8f17e9fc009a31ff7c6cc89eefee15123ff20542d68af9ba",
+  "letras": 15531,
+  "publicada_em": "2026-05-24",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www1.folha.uol.com.br/poder/2026/08/votos-nulos-e-brancos-caem-com-acirramento-da-polarizacao-entre-lula-e-bolsonaro.shtml": {
+  "aberta": true,
+  "resumo": "d53f8fd368206a9f7e673f3ed4172890a85c63498211ac403d21482cdfa6d4d2",
+  "letras": 15985,
+  "publicada_em": "2026-08-01",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ },
+ "https://www12.senado.leg.br/noticias/materias/2026/11/26/relatorio-do-orcamento-de-2027-mantem-aumento-de-recursos-a-saude-e-educacao": {
+  "aberta": true,
+  "resumo": "8c8a7f9509072fe57f8c0fd129a089272b50176d406acda3e7101582d4ca532b",
+  "letras": 6841,
+  "publicada_em": "2026-11-26",
+  "criado_em": null,
+  "consultada_em": "2026-12-23"
+ }
+}

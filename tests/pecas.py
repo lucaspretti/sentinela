@@ -69,8 +69,9 @@ class ModeloFalso:
             raise resposta
         return SaidaDoModelo(self.versao, resposta, tokens=500, custo=self.custo_maximo, instrucao="v1")
 
-    def entender(self, texto, paginas):
+    def entender(self, texto, paginas, referencia):
         self.recebido += [texto, *paginas]
+        self.data_ao_entender = referencia
         return self._proxima(self.entendimentos)
 
     def concluir(self, pedido):

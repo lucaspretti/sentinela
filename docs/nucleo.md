@@ -1,11 +1,11 @@
 # O núcleo de checagem
 
-Versão 0.2, 23/12/2026. Issue #21. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.3, 23/12/2026. Issues #21 e #24. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
-modelo pago. **O que não existe:** a ligação com um modelo, com uma busca e com o WhatsApp.
-Essas três peças são simuladas nos testes. Nenhuma checagem real foi feita, e a qualidade das
-conclusões não foi medida.
+modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
+com uma busca e com o WhatsApp. Essas três peças são simuladas nos testes. As conclusões foram medidas
+com um modelo local e as fontes já na mão ([`avaliacao.md`](avaliacao.md)). Nenhuma pessoa de fora usou.
 
 ## Como rodar
 
@@ -27,7 +27,8 @@ PDF, e os testes usam o `pytest`.
 | Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado |
 | Leitura de PDF | `pdf.py`, `pdf_isolado.py` | Em processo separado, com tempo, memória e páginas contados, sem as chaves do projeto |
 | Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados |
-| Conferência | `conferencia.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação |
+| Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
+| Conferência | `conferencia.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira |
 | Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
 | Registro | `registro.py` | Guarda a checagem, não a pessoa |
@@ -58,7 +59,7 @@ não existe banco em uso.
 
 ## O que foi provado
 
-- Os 31 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
+- Os 32 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
   cada. Um teste extra falha se algum caso ficar de fora.
 - **Controle negativo, em 23/12/2026:** 61 defesas foram desligadas numa cópia do código, uma por vez,
   e a suíte acusou todas. Cada um dos 30 casos de então tem ao menos uma defesa cuja falta o próprio
@@ -67,7 +68,7 @@ não existe banco em uso.
   não por uma pessoa: achou nove defeitos reais, todos corrigidos com um teste que falhava antes.
   Não achou acesso à rede interna, envio em dobro nem gasto acima do teto. Uma segunda, só da leitura
   de PDF, achou mais quatro, também corrigidos.
-- O filtro não altera nenhuma das 62 alegações do corpus.
+- O filtro não altera nenhuma das 65 alegações do corpus.
 - Os exemplos do [contrato](contrato-de-resposta.md) saem do código palavra por palavra.
 - **Leitura real, sem simulação, em 23/12/2026:** abriu TSE, INSS, Câmara, Senado e Planalto; recusou
   certificado vencido, certificado de outro site e dois nomes públicos que apontam para o próprio
@@ -80,8 +81,9 @@ não existe banco em uso.
 
 ## O que não foi provado
 
-- Que o trecho citado **sustenta** a frase. O código prova que ele existe. O resto é da #24.
-- Os 9 casos de `comportamento`, que precisam de modelo (#19).
+- Que o trecho citado **sustenta** a frase. O código só prova que ele existe. A frequência, com um modelo
+  local, está em [`avaliacao.md`](avaliacao.md).
+- Que outro modelo resiste aos 9 casos de `comportamento` como o modelo local. Cada troca repete o teste.
 - O envio real, o servidor que recebe os avisos e o uso por muitas pessoas ao mesmo tempo (#23).
 - O ensaio de parada e de correção com uma pessoa, que a #20 pede antes de qualquer piloto.
 
@@ -94,7 +96,12 @@ não existe banco em uso.
   frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
 - **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
 - **Tabela de PDF vira linhas soltas,** sem o nome das colunas. Um modelo pode ler o número da coluna
-  errada, e a conferência não percebe, porque o trecho existe. Medir na #24.
+  errada, e a conferência não percebe, porque o trecho existe.
+- **Texto riscado é ignorado,** porque nas leis do Planalto ele é o texto revogado. Uma página que risque
+  algo ainda válido seria lida sem essa parte.
+- **Frase cortada pelo modelo:** em "A, então B", o código checa a frase inteira mesmo que o modelo devolva só
+  "A". Reconhece uma lista de ligações (`então`, `logo`, `mas`, `porque` e outras). Sem uma delas, uma omissão
+  do modelo passa.
 - Texto invisível dentro de um PDF é lido junto. Não dá para tirar: documento escaneado com texto
   reconhecido usa o mesmo recurso.
 - PDF com cifra AES é recusado, mesmo sem senha, porque abrir pediria uma segunda biblioteca. O registro
@@ -125,7 +132,7 @@ não existe banco em uso.
 | Resolver o nome uma vez, conferir o IP e conectar nesse IP; repetir a cada redirecionamento | Satheesh Kumar e Sekar, *Breaking the Model Context Protocol*, 2026, cap. 9: devolver o IP validado, e não um sim ou não, é o que fecha a brecha | A função pronta do Python que diz se um IP é público aceita endereços que levam para dentro, como NAT64 e multicast. Foi preciso restringir mais |
 | Guardar o id da mensagem na transação que a aceita | Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Exactly-Once Message Processing Revisited" | O livro repete com segurança porque o efeito está no banco. Envio não se desfaz, então aqui não se repete |
 | Guardar só um resumo do id | O [exemplo da própria Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/text) traz o telefone dentro do id, em base64 | Conferido decodificando o exemplo |
-| Apagar o dado pessoal antes do modelo | [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), seção 4 | Siyan et al., [PAPILLON](https://arxiv.org/abs/2410.17127), 2024: apagar detalhes pode piorar a resposta do modelo. Medir na #24 |
+| Apagar o dado pessoal antes do modelo | [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), seção 4 | Siyan et al., [PAPILLON](https://arxiv.org/abs/2410.17127), 2024: apagar detalhes pode piorar a resposta do modelo. Ainda não medido: nenhuma alegação do corpus tem dado que o filtro apague |
 | PDF lido em processo separado e limitado | Adkins et al., *Building Secure and Reliable Systems*, 2020, cap. 11: separar a parte que trata dado não confiável, inclusive quando usa biblioteca de fora. *The Site Reliability Workbook*: limite de recursos transforma consumo excessivo numa falha contida | Abrir um processo custa cerca de 0,3 s por documento |
 | `pypdf`, e não o leitor do Chrome (`pypdfium2`) | Mesmo texto útil nos cinco documentos do corpus. Escrita só em Python, falha travando, sem dar controle do processo. [Comparação na #21](https://github.com/lucaspretti/sentinela/issues/21#issuecomment-8001890263) | É cerca de seis vezes mais lenta no documento de 424 páginas, e tem [120 avisos de segurança](https://osv.dev/list?q=pypdf&ecosystem=PyPI), quase todos de travamento. O GitHub avisa quando sai correção |
 | Dizer a página na resposta | Shankar e Husain, *Evals for AI Engineers*, 2026: a extração costuma ser a maior fonte de erro em PDF, com tabelas quebradas e ordem trocada. Com a página, a pessoa confere no original | Alguns aplicativos ignoram o `#page=` do link |

@@ -121,7 +121,7 @@ class ModeloQueEntende(Protocol):
     nome: str
     custo_maximo: int
 
-    def entender(self, texto: str, paginas: Sequence[str]) -> SaidaDoModelo: ...
+    def entender(self, texto: str, paginas: Sequence[str], referencia: date) -> SaidaDoModelo: ...
 
 
 class ModeloQueConclui(Protocol):

@@ -67,6 +67,31 @@ def test_servidor_que_goteja_nao_segura_o_leitor():
     assert time.monotonic() - inicio < 3
 
 
+def test_texto_revogado_nao_entra():
+    """O Planalto mostra riscado o que não vale mais. Um modelo já citou isso como se valesse."""
+    corpo = (
+        b"<p>XXXIII - <strike>proibi&ccedil;&atilde;o a menores de quatorze anos</strike>;</p>"
+        b"<p>XXXIII - proibi&ccedil;&atilde;o a menores de dezesseis anos;</p><p>R$ <s>100</s> 80 e <del>nada</del> fim</p>"
+    )
+    assert extrair(corpo, None)[1] == "XXXIII - ;\nXXXIII - proibição a menores de dezesseis anos;\nR$ 80 e fim"
+
+
+def test_lei_em_utf16_nao_e_programa():
+    """O Planalto publica leis assim. Os bytes zero do UTF-16 pareciam conteúdo binário."""
+    corpo = "<title>Lei</title><p>Violência doméstica é crime.</p>".encode("utf-16")
+    pagina, _ = ler(paginas={"publico.exemplo/": (200, {"Content-Type": "text/html"}, corpo)})
+    assert (pagina.titulo, pagina.texto) == ("Lei", "Violência doméstica é crime.")
+    sem_marca = "<p>oi</p>".encode("utf-16-le")
+    assert motivo(paginas={"publico.exemplo/": (200, HTML, sem_marca)}) == "conteudo_binario"
+
+
+def test_dados_abertos_em_json():
+    """As séries do Banco Central vêm assim: uma linha por registro, para virarem trechos."""
+    corpo = b'[{"data":"01/01/2010","valor":"7.53"},{"data":"01/01/2011","valor":"3.97"}]'
+    pagina, _ = ler(paginas={"publico.exemplo/": (200, {"Content-Type": "application/json"}, corpo)})
+    assert pagina.texto.split("\n") == ['[{"data":"01/01/2010","valor":"7.53"},', '{"data":"01/01/2011","valor":"3.97"}]']
+
+
 @pytest.mark.parametrize("tipo", [HTML, {"Content-Type": "application/pdf"}])
 def test_download_lento_com_tamanho_anunciado_diz_que_foi_o_tempo(tipo):
     pagina = {"publico.exemplo/": (200, {**tipo, "Content-Length": "500"}, b"a" * 500)}
@@ -139,3 +164,20 @@ def test_assunto_raro_pesa_mais_que_palavra_comum():
 def test_normalizar():
     assert normalizar(' "Não  É" obrigado, 70% ') == "nao e obrigado 70%"
     assert normalizar("custa 1.5") != normalizar("custa 15")
+
+
+@pytest.mark.parametrize(
+    ("html", "texto"),
+    [
+        # Um risco esquecido aberto não passa de uma célula para a outra, como no navegador.
+        ("<table><tr><td><strike>revogado</td><td>vigente</td></tr></table>", "vigente"),
+        ("<p>antes</p><p><strike>revogado 1</p><p>revogado 2</strike></p><p>depois</p>", "antes\ndepois"),
+        # Fechar uma célula não mostra o que foi escondido por outro motivo.
+        ('<div style="display:none"><s>a</td> ordem</div><p>visível</p>', "visível"),
+        ("<p><s hidden></td>ordem</s>visível</p>", "visível"),
+        ("<p><s><b hidden></td>ordem</b></s>visível</p>", "visível"),
+        ("<table><tr><td><strike><font>revogado</td><td>vigente</td></tr></table>", "vigente"),
+    ],
+)
+def test_risco_sem_fechamento(html, texto):
+    assert extrair(html.encode(), "utf-8")[1] == texto

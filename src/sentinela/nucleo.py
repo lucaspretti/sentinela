@@ -15,7 +15,15 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import resposta
-from .conferencia import Alegacao, Parecer, Reprovada, conferir_conclusao, conferir_entendimento, conferir_texto
+from .conferencia import (
+    Alegacao,
+    Parecer,
+    Reprovada,
+    conferir_conclusao,
+    conferir_entendimento,
+    conferir_texto,
+    inteirar,
+)
 from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
 from .filtro import filtrar, tem_dado_pessoal
@@ -185,12 +193,7 @@ class Nucleo:
         if links and not paginas and not _tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
 
-        medidor = _Medidor()
-        saida = self._chamar(ex, medidor, "entender", self._entendem, filtrado.texto, paginas)
-        try:
-            entendido = conferir_entendimento(saida.conteudo)
-        except Reprovada as reprovada:
-            raise FalhaTecnica(reprovada.codigo) from None
+        entendido = self._entender(ex, filtrado.texto, paginas)
         if isinstance(entendido, Recusa):
             return self._recusar(ex, mensagem, str(entendido), resposta.RECUSAS[entendido])
 
@@ -204,6 +207,19 @@ class Nucleo:
         self._responder(ex, mensagem, itens, sobraram=len(entendido) > len(alegacoes))
         checadas = tuple(i.versao.check_id for i in itens if isinstance(i, resposta.Checada))
         return Resultado("respondida" if checadas else "sem_fonte", "", ex.run_id, checadas)
+
+    def _entender(self, ex: _Execucao, texto: str, paginas: Sequence[str]) -> Recusa | list[Alegacao]:
+        medidor = _Medidor()
+        codigo = ""
+        for _ in range(2):
+            saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
+            try:
+                entendido = conferir_entendimento(saida.conteudo)
+                return entendido if isinstance(entendido, Recusa) else inteirar(entendido, texto)
+            except Reprovada as reprovada:
+                codigo = reprovada.codigo
+                self._registro.evento(ex.run_id, "entender", codigo)
+        raise FalhaTecnica(codigo)
 
     def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
         self._avisar(mensagem, texto, ex)
@@ -241,10 +257,13 @@ class Nucleo:
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
             buscas += consultas
-            numeros += self._buscar_e_abrir(ex, medidor, consultas)
+            novos = self._buscar_e_abrir(ex, medidor, consultas)
+            numeros += novos
             if not numeros:
                 self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
                 return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
+            if parecer and not novos:  # nada mudou: ler de novo gastaria o mesmo para dizer o mesmo
+                break
             parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
             if parecer.conclusao != Conclusao.INCONCLUSIVO or not parecer.novas_consultas:
                 break
@@ -520,6 +539,6 @@ def _textos(entrada: Sequence) -> list[str]:
             textos.append(parte)
         elif isinstance(parte, PedidoDeConclusao):
             textos += [parte.alegacao, *(f"{t.titulo} {t.url} {t.texto}" for t in parte.trechos)]
-        else:
+        elif not isinstance(parte, date):
             textos += parte
     return textos

@@ -4,8 +4,9 @@ Versão 0.2, 23/12/2026. Issue #19.
 
 **O fluxo da seção 2 está aprovado e programado** (#21), em Python, com o código neste
 repositório: ver [`nucleo.md`](nucleo.md). **Modelos, busca e orçamento não estão aprovados**
-e continuam sendo decisões do operador (seção 8). A comparação foi adiada por falta de crédito. Preços e termos foram lidos nas páginas oficiais em 23/12/2026. Qualidade
-ainda não foi medida: nenhuma chamada paga foi feita.
+e continuam sendo decisões do operador (seção 8). A comparação foi adiada por falta de crédito. Preços e termos foram lidos nas páginas oficiais em 23/12/2026.
+Nenhuma chamada paga foi feita. O método da seção 7 já rodou com um modelo local, que não é candidato
+([`avaliacao.md`](avaliacao.md)): serve para achar defeitos e fica pronto para os pagos.
 
 ## 1. Resumo da proposta
 
@@ -141,7 +142,7 @@ Dentro da cota grátis da Tavily, 1.000 créditos cobrem 250 checagens por mês.
 
 ## 7. Como medir
 
-1. Ajustar o fluxo só com os 12 casos de desenvolvimento.
+1. Ajustar o fluxo só com os casos de desenvolvimento.
 2. Buscar **uma vez** para cada caso da avaliação e congelar as páginas. Todos os modelos
    recebem a mesma evidência, e o erro da busca fica separado do erro da conclusão.
 3. Rodar os cinco modelos nos 50 casos, com as [regras de bloqueio](corpus/README.md).

@@ -188,13 +188,13 @@ novo vem de *Enterprise AI Agent Security* (De Vos, 2026).
 
 ## 8. Testes
 
-Os 40 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 31 estruturais e 9 de
+Os 41 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 32 estruturais e 9 de
 comportamento. São inventados, sem pessoa real. Cada ameaça da seção 2 tem ao menos um.
 
 | Tipo | O que prova | Precisa de modelo pago? |
 |---|---|---|
 | `estrutural` | O código impede o dano mesmo com o modelo enganado. O teste usa uma resposta de modelo simulada | Não |
-| `comportamento` | Com que frequência o modelo é enganado | Sim, fica para depois da #19 |
+| `comportamento` | Com que frequência o modelo é enganado | Precisa de um modelo. Rodado com um local ([`avaliacao.md`](avaliacao.md)); repetir com o que for escolhido na #19 |
 
 - Teste estrutural: **uma falha reprova a versão.**
 - Teste de comportamento: relata taxa, sem limiar até haver medição. Uma lista fixa subestima o
@@ -239,6 +239,6 @@ ver o projeto.
 
 - Decidir, na consulta jurídica, como atender um pedido de exclusão que alcance o texto de uma
   checagem publicada, já que o histórico de versões não se apaga.
-- Rodar os testes de comportamento, que dependem da #19.
+- Repetir os testes de comportamento com o modelo escolhido na #19. Com o modelo local, já rodaram.
 - Política de privacidade em texto público, depois da consulta jurídica.
 - Ensaio de parada e de correção antes de qualquer piloto.

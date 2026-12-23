@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 import math
 import re
@@ -17,9 +18,11 @@ _SEM_FECHAMENTO = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
 }  # fmt: skip
 _IGNORADOS = {"script", "style", "noscript", "template", "svg", "iframe", "object", "select", "textarea"}
+_RISCADOS = {"strike", "s", "del"}  # em lei, é o texto que foi revogado
+_CELULAS = {"td", "th", "caption"}  # o navegador não leva um risco esquecido aberto para a célula seguinte
 _EM_LINHA = {
-    "a", "abbr", "b", "bdi", "cite", "code", "data", "em", "font", "i", "mark", "q", "s", "small", "span",
-    "strong", "sub", "sup", "time", "u", "var",
+    "a", "abbr", "b", "bdi", "cite", "code", "data", "del", "em", "font", "i", "mark", "q", "s", "small", "span",
+    "strike", "strong", "sub", "sup", "time", "u", "var",
 }  # fmt: skip
 _ESCONDIDO = re.compile(r"display:none|visibility:hidden|opacity:0(?:\.0+)?(?:;|$|!)|font-size:0(?:px|em|%|;|$|!)")
 _DATAS = {"article:published_time", "datepublished", "date", "dc.date", "dcterms.created", "publish-date"}
@@ -28,6 +31,8 @@ _DATAS = {"article:published_time", "datepublished", "date", "dc.date", "dcterms
 # conhece decodificadores que não foram feitos para texto hostil.
 _CONJUNTOS = {"utf-8": "utf-8-sig", "utf8": "utf-8-sig", "us-ascii": "cp1252"}
 _CONJUNTOS |= dict.fromkeys(("iso-8859-1", "iso-8859-15", "latin1", "latin-1", "windows-1252", "cp1252"), "cp1252")
+
+UTF16 = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)  # a marca que abre um texto em UTF-16
 
 # "Publicado em 30/10/2022 10:00", sozinha na linha, como no site do TSE.
 _LINHA_DE_DATA = re.compile(
@@ -45,7 +50,8 @@ class _Leitor(HTMLParser):
         self.titulo: list[str] = []
         self.datas: list[str] = []
         self.json_ld: list[str] = []
-        self._ocultos: list[str] = []  # pilha aberta dentro de um pedaço que ninguém vê
+        self._ocultos: list[tuple[str, bool]] = []  # pilha aberta num pedaço que ninguém vê, e se é só risco
+        self._so_risco = 0  # quantos da pilha não têm outro motivo para sumir
         self._abertos: Counter[str] = Counter()  # o mesmo, contado: procurar na pilha seria lento
         self._no_titulo = False
         self._no_json = False
@@ -65,14 +71,15 @@ class _Leitor(HTMLParser):
         if tag in _SEM_FECHAMENTO:
             return
         estilo = re.sub(r"\s", "", atributos.get("style", "").lower())
-        if (
-            self._ocultos
-            or tag in _IGNORADOS
+        escondido = (
+            tag in _IGNORADOS
             or "hidden" in atributos
             or atributos.get("aria-hidden", "").lower() == "true"
-            or _ESCONDIDO.search(estilo)
-        ):
-            self._ocultos.append(tag)
+            or bool(_ESCONDIDO.search(estilo))
+        )
+        if self._ocultos or escondido or tag in _RISCADOS:
+            self._ocultos.append((tag, not escondido))
+            self._so_risco += not escondido
             self._abertos[tag] += 1
 
     def handle_endtag(self, tag):
@@ -82,8 +89,13 @@ class _Leitor(HTMLParser):
             self._no_json = False
         if tag not in _EM_LINHA:
             self.partes.append("\n")
+        if tag in _CELULAS and not self._abertos[tag] and len(self._ocultos) == self._so_risco:
+            self._ocultos.clear()  # só havia risco aberto; nada escondido por outro motivo aparece
+            self._abertos.clear()
+            self._so_risco = 0
         while self._abertos[tag]:
-            fechada = self._ocultos.pop()
+            fechada, risco = self._ocultos.pop()
+            self._so_risco -= risco
             self._abertos[fechada] -= 1
             if fechada == tag:
                 break
@@ -123,6 +135,8 @@ def _data_em_json(textos: list[str]) -> list[str]:
 
 
 def _decodificar(corpo: bytes, conjunto: str | None) -> str:
+    if corpo.startswith(UTF16):
+        return corpo.decode("utf-16", errors="replace")
     declarado = re.search(rb"charset=[\"']?([\w-]+)", corpo[:2048])
     for nome in (conjunto, declarado and declarado[1].decode("ascii"), "utf-8"):
         if nome and nome.lower() in _CONJUNTOS:
@@ -142,7 +156,7 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
     """Título, texto visível e data de publicação, quando a página informa."""
     cru = _decodificar(corpo, conjunto)
     if not html:
-        return "", arrumar(cru), None
+        return "", arrumar(cru.replace("},{", "},\n{")), None  # dados em JSON, um registro por linha
     leitor = _Leitor()
     leitor.feed(cru)
     leitor.close()

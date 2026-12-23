@@ -10,3 +10,4 @@ parada.lock
 .env.*
 parada.novo
 parada.tirado
+experimentos/cache/
