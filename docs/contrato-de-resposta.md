@@ -1,0 +1,203 @@
+# Contrato de resposta e teste de apresentação
+
+Versão 0.1, rascunho de 23/12/2026. Issue #17.
+Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas,
+implementado ou publicado.
+
+Vale para o primeiro recorte: texto e links sobre alegações brasileiras com fontes
+documentais (`../PLAN.md`).
+
+## 1. Unidade: a alegação
+
+Alegação é uma afirmação sobre fato que uma fonte documental pode confirmar ou
+contradizer. Opinião, previsão e juízo de valor não recebem conclusão: a resposta
+diz que não são verificáveis e por quê.
+
+## 2. Campos da checagem
+
+| Campo | Conteúdo | Obrigatório |
+|---|---|---|
+| `alegacao` | A alegação delimitada, fiel ao que foi recebido | Sim |
+| `conclusao` | `confirmado`, `contradito`, `enganoso_por_contexto` ou `inconclusivo` | Sim |
+| `motivo` | Por que a fonte leva à conclusão | Sim |
+| `fontes` | Título, URL, data da fonte quando houver, data da consulta e o que ela sustenta | Sim, ao menos uma consultada |
+| `limites` | O que a checagem não cobre | Sim |
+| `verificado_em` | Data da checagem | Sim |
+| `busca` | O que foi procurado | Só em `inconclusivo` |
+| `versao` | Número da versão; correção cria outra e mantém a anterior | Sim |
+
+## 3. Regras testáveis
+
+Cada regra é aprovada ou reprovada olhando a resposta e as fontes.
+
+- **R1.** Toda resposta traz a alegação, a conclusão em palavras, ao menos uma
+  fonte com link, a data da checagem e um limite.
+- **R2.** Toda fonte citada foi aberta na execução e sustenta a frase a que está
+  ligada.
+- **R3.** `confirmado` também explica o motivo, não só o selo.
+- **R4.** `contradito` diz o que é correto no lugar e por quê.
+- **R5.** `enganoso_por_contexto` separa o que é verdadeiro do que não se segue.
+- **R6.** `inconclusivo` diz o que se sabe, o que não se sabe e o que foi
+  procurado. Não usa redação que sugira que a alegação é verdadeira ou falsa.
+- **R7.** Não encontrar não é negar: ausência de resultado não gera `contradito`.
+- **R8.** A resposta não julga quem enviou nem quem é citado.
+- **R9.** A resposta se identifica como automática e sem revisão humana.
+- **R10.** Com várias alegações, cada uma é numerada e tem conclusão própria. Não
+  existe conclusão única para a mensagem.
+
+## 4. Duas apresentações
+
+- **A, curta:** autocontida. Conclusão, alegação, motivo em até duas frases, uma
+  fonte, data e aviso de automação.
+- **B, expandida:** a mensagem A mais o detalhe sob pedido: trecho ou síntese de
+  cada fonte, limites e, se houver, o que foi procurado.
+
+A versão curta não pode omitir nada que mude a leitura da conclusão. O "até duas
+frases" é ponto de partida para o teste, não um número validado.
+
+## 5. Exemplos
+
+As alegações foram redigidas para este documento; não são mensagens reais nem
+medem o que circula. As fontes foram abertas em 23/12/2026.
+
+### 5.1. Verdadeiro (`confirmado`)
+
+Alegação: "Quem tem mais de 70 anos não é obrigado a votar."
+
+**Curta**
+
+> ✅ Confirmado: "Quem tem mais de 70 anos não é obrigado a votar."
+> A Constituição torna o voto facultativo para os maiores de 70 anos.
+> Fonte: Constituição Federal, art. 14, § 1º, II, b:
+> https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm
+> Checagem automática, sem revisão humana, 23/12/2026.
+
+**Detalhe expandido**
+
+- O art. 14, § 1º, torna o voto obrigatório para maiores de 18 anos e facultativo
+  para analfabetos, maiores de 70 e quem tem 16 ou 17 anos.
+- Limite: não trata de regularização de título nem de outras obrigações eleitorais.
+
+### 5.2. Falso (`contradito`)
+
+Alegação: "Se mais da metade dos votos forem nulos, a eleição é anulada."
+
+**Curta**
+
+> ❌ Falso: "Se mais da metade dos votos forem nulos, a eleição é anulada."
+> Voto nulo digitado na urna não entra na conta e não cancela eleição. A regra de
+> nova eleição vale para votos anulados pela Justiça Eleitoral.
+> Fonte: TSE:
+> https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao
+> Checagem automática, sem revisão humana, 23/12/2026.
+
+**Detalhe expandido**
+
+- O TSE distingue o voto nulo (escolha de quem vota, por exemplo com um número
+  inexistente) do voto anulado (dado a uma candidatura e depois invalidado por
+  decisão judicial).
+- Segundo o TSE, o art. 224 do Código Eleitoral prevê novo pleito só quando os
+  votos anulados pela Justiça passam da metade.
+- Limite: não trata de um caso concreto de anulação judicial.
+
+### 5.3. Fora de contexto (`enganoso_por_contexto`)
+
+Alegação: "A Constituição diz que as Forças Armadas garantem os poderes
+constitucionais, então elas podem intervir quando um Poder passa dos limites."
+
+**Curta**
+
+> ⚠️ Enganoso: a primeira parte está no art. 142, a conclusão não.
+> O STF decidiu, por unanimidade, que as Forças Armadas não exercem poder moderador
+> entre Executivo, Legislativo e Judiciário.
+> Fonte: STF, ADI 6457:
+> https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=531731
+> Checagem automática, sem revisão humana, 23/12/2026.
+
+**Detalhe expandido**
+
+- Verdadeiro: pelo art. 142, as Forças Armadas destinam-se à defesa da Pátria, à
+  garantia dos poderes constitucionais e, por iniciativa de qualquer destes, da lei
+  e da ordem.
+- Não se segue: que possam intervir em um Poder. A decisão, de sessão virtual
+  encerrada em 8/4, afastou essa interpretação.
+- Limite: fonte é a notícia oficial do STF sobre o julgamento. O acórdão não foi
+  lido, e o texto do art. 142 foi lido na reprodução dessa notícia.
+
+### 5.4. Evidência insuficiente (`inconclusivo`)
+
+Alegação: "A maioria dos votos nulos para presidente em 2022 foi erro de digitação."
+
+**Curta**
+
+> ❔ Sem conclusão: "A maioria dos votos nulos para presidente em 2022 foi erro de
+> digitação."
+> O TSE explica como se vota nulo, mas a fonte consultada não informa quantos nulos
+> foram de propósito e quantos por erro. Isso não confirma nem desmente a frase.
+> Fonte: TSE:
+> https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao
+> Checagem automática, sem revisão humana, 23/12/2026.
+
+**Detalhe expandido**
+
+- Sabe-se: um número inexistente seguido de confirmação gera voto nulo.
+- Não se sabe, por esta consulta: a intenção de quem votou.
+- Procurado: somente a página do TSE acima. Uma pesquisa sobre intenção de quem
+  anula o voto não foi buscada, então a conclusão pode mudar.
+
+Este exemplo mostra a forma da abstenção. Para entrar num corpus de avaliação
+(#18), a busca precisa ser ampliada.
+
+### 5.5. Várias alegações numa mensagem
+
+Entrada: "Depois dos 70 ninguém precisa votar, e se a maioria anular a eleição cai."
+
+Saída: item 1, `confirmado` (5.1); item 2, `contradito` (5.2), numa só mensagem,
+cada um com sua fonte.
+
+## 6. Protocolo de avaliação da apresentação
+
+Executar só com autorização específica e consentimento. Nenhum número de amostra
+ou limiar é fixado aqui.
+
+**Condições:** (0) alegação sem checagem; (A) curta; (B) curta com detalhe
+disponível. Distribuição aleatória.
+
+**Itens:** alegações verdadeiras, falsas, fora de contexto e sem evidência, em
+conjunto separado do usado no desenvolvimento. Para não espalhar boato, preferir
+alegações já em circulação e sempre apresentar a correção ao final.
+
+**Medidas, cada uma separada por tipo de item:**
+
+1. Compreensão: a pessoa identifica a conclusão e o que continua desconhecido.
+2. Crença na alegação, antes e depois.
+3. Intenção de compartilhar, nomeada como intenção.
+4. Repetição depois de um intervalo, definido antes do teste.
+5. Dano: queda de crença em alegação verdadeira e alta em alegação falsa,
+   inclusive quando a conclusão é `inconclusivo` ou está errada.
+
+Abrir o detalhe é registrado como uso, **não** como prova de eficácia.
+
+**Critério de leitura, definido antes de rodar:** a medida principal e o que faria
+descartar A ou B. Uma versão que aumente o dano não avança, mesmo que seja
+preferida.
+
+## 7. Por que assim
+
+| Escolha | Base | Limite da base |
+|---|---|---|
+| Medir a pessoa, não só a acurácia | arXiv:2308.10800, seções "Ineffectiveness of LLM intervention" e "Accounting for LLM accuracy": sem ganho geral de discernimento; verdadeiras rotuladas como falsas perderam crença; falsas com resposta incerta ganharam | Manchetes políticas, outro desenho de resposta, sem WhatsApp |
+| R3 a R6: explicar, não só rotular | Ecker et al. 2020, DOI 10.1111/bjop.12383: refutação curta superou o selo "falso" no intervalo de uma semana, não no de um dia | Participantes dos EUA; textos escritos por pesquisadores |
+| Medir dano em alegações verdadeiras | No mesmo estudo, houve alguma evidência de que refutações detalhadas reduziram a crença em itens verdadeiros | Evidência mista |
+| Não travar a ordem das partes | Swire-Thompson et al. 2021, DOI 10.1186/s41235-021-00346-6: o formato pesou pouco quando os ingredientes da correção estavam presentes | Correções em inglês, fora de mensageiros |
+
+Nenhum desses estudos testa o Sentinela. A comparação A contra B é uma pergunta em
+aberto.
+
+## 8. Decisões pendentes do operador
+
+1. Os quatro nomes de conclusão e os rótulos mostrados ("Confirmado", "Falso",
+   "Enganoso", "Sem conclusão").
+2. A curta como padrão, com detalhe sob pedido, ou outra forma.
+3. O uso de ícones.
+4. O texto do aviso de automação.

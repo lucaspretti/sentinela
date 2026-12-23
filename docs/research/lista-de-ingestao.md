@@ -25,6 +25,8 @@ compartilhar e compartilhamento observado são resultados diferentes.
 | *The Perils & Promises of Fact-checking with Large Language Models*, arXiv:2310.13549 | #119 | Ingerido; análise detalhada pendente. Não usar como validação já lida. |
 | *Shifting attention to accuracy can reduce misinformation online*, DOI 10.1038/s41586-021-03344-2 | #120 | Metadados localizados; o resolvedor não encontrou cópia aberta. Não usado como evidência lida nesta revisão. |
 | *Psychological interventions countering misinformation in social media: A scoping review*, DOI 10.3389/fpsyt.2022.974782 | #121 | Ingerido; passagem 43 lida sobre categorias e viabilidade. Não fornece estimativa causal única para o Sentinela. |
+| *The effectiveness of short-format refutational fact-checks*, DOI 10.1111/bjop.12383 | A solicitar | Lido na web (PMC7004143) para `lucaspretti/sentinela#17`: resumo, método, resultados e a maior parte da discussão; o final não foi lido. Não ingerido. |
+| *Correction format has a limited role when debunking misinformation*, DOI 10.1186/s41235-021-00346-6 | A solicitar | Lido na web para `lucaspretti/sentinela#17`: resumo, introdução e experimentos 1 a 4; a discussão geral não foi lida. Não ingerido. |
 
 Canais consultados: cortex (interpretações e passagens), catálogo de livros com
 texto armazenado e ledger `sapix sources` com busca OpenAlex. Os pedidos foram
