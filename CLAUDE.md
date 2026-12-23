@@ -17,7 +17,7 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 | `docs/contrato-de-resposta.md` | Rascunho do contrato de resposta, exemplos e protocolo de teste da apresentação (#17) |
 | `docs/politica-de-fontes.md` e `docs/corpus/` | Política de fontes e corpus de referência, com conjuntos separados (#18) |
 | `docs/arquitetura.md` | Proposta de arquitetura, orçamento e modelos do protótipo, à espera de decisão (#19) |
-| `docs/seguranca-e-privacidade.md` | Ameaças, dados, correção, parada e testes, à espera de decisões (#20) |
+| `docs/seguranca-e-privacidade.md` | Ameaças, dados, correção, parada e testes, com as decisões tomadas e suas fontes (#20) |
 | `docs/viabilidade-whatsapp.md` | Regras, custos e limites do WhatsApp como canal, e canais de reserva (#23) |
 | `docs/legal/veiculo-juridico.md` | Pesquisa sobre a entidade jurídica (associação nova, âmbito estatal, RNA, Espanha) |
 | `docs/research/lista-de-ingestao.md` | Demanda de leitura e estado da revisão de literatura |

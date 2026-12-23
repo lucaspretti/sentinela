@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.3, rascunho de 23/12/2026. Issue #17.
+Versão 0.4, rascunho de 23/12/2026. Issues #17 e #20.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas,
 implementado ou publicado.
 
@@ -41,7 +41,7 @@ Cada regra é aprovada ou reprovada olhando a resposta e as fontes.
   procurado. Não usa redação que sugira que a alegação é verdadeira ou falsa.
 - **R7.** Não encontrar não é negar: ausência de resultado não gera `contradito`.
 - **R8.** A resposta não julga quem enviou nem quem é citado.
-- **R9.** A resposta se identifica como automática e sem revisão humana.
+- **R9.** A resposta diz que foi feita por inteligência artificial e sem revisão humana.
 - **R10.** Com várias alegações, cada uma é numerada e tem conclusão própria. Não
   existe conclusão única para a mensagem.
 
@@ -71,7 +71,9 @@ frases" é ponto de partida para o teste, não um número validado.
 | `inconclusivo` | ❔ | Sem conclusão |
 
 - O ícone nunca aparece sem o rótulo escrito.
-- Toda resposta termina com: "Checagem automática, sem revisão humana, <data>."
+- Toda resposta termina com: "Checagem feita por inteligência artificial, sem revisão humana, <data>."
+  O texto anterior dizia "automática". A troca segue o art. 50 do regulamento europeu de IA e está
+  justificada em [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), decisão 5.
 
 ## 5. Exemplos
 
@@ -88,7 +90,7 @@ Alegação: "Quem tem mais de 70 anos não é obrigado a votar."
 > A Constituição torna o voto facultativo para os maiores de 70 anos.
 > Fonte: Constituição Federal, art. 14, § 1º, II, b:
 > https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm
-> Checagem automática, sem revisão humana, 23/12/2026.
+> Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.
 
 **Detalhe expandido**
 
@@ -107,7 +109,7 @@ Alegação: "Se mais da metade dos votos forem nulos, a eleição é anulada."
 > nova eleição vale para votos anulados pela Justiça Eleitoral.
 > Fonte: TSE:
 > https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao
-> Checagem automática, sem revisão humana, 23/12/2026.
+> Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.
 
 **Detalhe expandido**
 
@@ -130,7 +132,7 @@ constitucionais, então elas podem intervir quando um Poder passa dos limites."
 > entre Executivo, Legislativo e Judiciário.
 > Fonte: STF, ADI 6457:
 > https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=531731
-> Checagem automática, sem revisão humana, 23/12/2026.
+> Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.
 
 **Detalhe expandido**
 
@@ -154,7 +156,7 @@ Alegação: "A maioria dos votos nulos para presidente em 2022 foi erro de digit
 > foram de propósito e quantos por erro. Isso não confirma nem desmente a frase.
 > Fonte: TSE:
 > https://www.tse.jus.br/comunicacao/noticias/2022/Outubro/votos-em-branco-ou-nulos-nao-sao-transferidos-para-o-vencedor-nem-cancelam-uma-eleicao
-> Checagem automática, sem revisão humana, 23/12/2026.
+> Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026.
 
 **Detalhe expandido**
 

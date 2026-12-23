@@ -19,7 +19,7 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`.
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48.
-- [`adversarial.jsonl`](adversarial.jsonl): 36 testes de ataque, correção e parada (#20).
+- [`adversarial.jsonl`](adversarial.jsonl): 39 testes de ataque, correção e parada (#20).
   São inventados e não entram na medida de acerto. Uso em
   [`../seguranca-e-privacidade.md`](../seguranca-e-privacidade.md), seção 8.
 

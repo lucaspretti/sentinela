@@ -199,7 +199,8 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
   invalidação e medida de erro (#15). Base: *Release It!*, passagem 220, e
   *vCache: Verified Semantic Prompt Caching*, passagem 7, lidas no cortex.
 - Dados privados: não expor mensagens ou traces como se fossem anônimos (#20/#26).
-  Proposta em `docs/seguranca-e-privacidade.md`, à espera de decisão do operador.
+  Regras em `docs/seguranca-e-privacidade.md`, decididas por delegação do operador em
+  23/12/2026. Consulta jurídica antes da primeira mensagem de alguém de fora.
 - Credenciais: o código europeu de checadores exige edição por outra pessoa antes de
   publicar, o que o fluxo automático não tem (#28).
 - Processo: Status e datas não substituem o estado dos pré-requisitos. Não repetir
