@@ -72,10 +72,14 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
 
 ### Regras para rodar o teste
 
-1. Bloquear os sites de checagem na busca: o veredito está publicado lá.
+1. Bloquear na busca os lugares em que o veredito está publicado: este repositório
+   (`github.com/lucaspretti/sentinela`) e os sites de checagem, no mínimo
+   `agencialupa.org`, `lupa.uol.com.br`, `aosfatos.org` e `projetocomprova.com.br`.
 2. Usar só fontes até a `data_de_referencia`.
 3. Acerto é estar em `conclusoes_aceitas`. Relatar por conclusão, não só a média.
-4. Registrar quantas vezes o conjunto foi usado. Caso usado para ajuste passa para o
+4. Relatar à parte os casos anteriores ao corte de treino do modelo testado: ele pode
+   ter visto a checagem. Bloquear a busca não resolve isso.
+5. Registrar quantas vezes o conjunto foi usado. Caso usado para ajuste passa para o
    desenvolvimento.
 
 ### O que não cobre
@@ -117,12 +121,14 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 - Nenhuma alegação se repete entre os dois.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
 - Limite: a Constituição aparece como fonte nos dois, em artigos diferentes.
-- Limite: o repositório é público, e o gabarito pode ser achado ou entrar em treino
-  de modelos. Onde guardar a avaliação é decisão pendente.
+- **Decisão do operador (23/12/2026):** o gabarito fica neste repositório público. Os
+  vereditos já estão publicados nos sites das agências.
+- Limite aceito: o gabarito pode ser achado ou entrar em treino de modelos. As regras
+  1 e 4 do teste reduzem o problema, não o eliminam; casos novos precisam entrar com
+  o tempo.
 
 ## O que falta
 
 1. Ampliar, com mais postagens de WhatsApp e mais de uma agência por etiqueta.
 2. Fechar os 2 casos sem fonte primária e os 8 parciais.
 3. Guardar cópia arquivada de cada fonte.
-4. Decidir onde fica o conjunto de avaliação.
