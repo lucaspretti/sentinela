@@ -87,6 +87,7 @@ class _Medidor:
     buscas: int = 0
     paginas: int = 0
     tokens: int = 0
+    ultima_leitura: int = 0  # tokens
     vistas: set[str] = field(default_factory=set)
 
 
@@ -264,7 +265,8 @@ class Nucleo:
             if not numeros:
                 self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
                 return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
-            if parecer and not novos:  # nada mudou: ler de novo gastaria o mesmo para dizer o mesmo
+            # Sem página nova, ler de novo gastaria o mesmo para dizer o mesmo.
+            if parecer and not (novos and self._cabe_outra(medidor)):
                 break
             parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
             if parecer.conclusao != Conclusao.INCONCLUSIVO or not parecer.novas_consultas:
@@ -379,6 +381,8 @@ class Nucleo:
             except Reprovada as reprovada:
                 problema = reprovada
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+                if not self._cabe_outra(medidor):
+                    break
         if not problema.sem_sustento:
             raise FalhaTecnica(problema.codigo)
         return Parecer(
@@ -406,10 +410,15 @@ class Nucleo:
             if servico not in self._config.versoes_aprovadas:
                 self._parar(ex, Nivel.RESPOSTAS, "modelo_nao_aprovado")
             medidor.tokens += saida.tokens
+            medidor.ultima_leitura = saida.tokens
             if medidor.tokens > self._limites.tokens_por_alegacao:
                 raise FalhaTecnica("tokens_demais")
             return saida
         raise FalhaTecnica("fornecedores_fora")
+
+    def _cabe_outra(self, medidor: _Medidor) -> bool:
+        """Outra leitura do tamanho da última passaria do limite? Então não se paga por ela."""
+        return medidor.tokens + medidor.ultima_leitura <= self._limites.tokens_por_alegacao
 
     def _antes_de_pagar(self, ex: _Execucao, custo_maximo: int, *textos: str) -> date:
         """Confere a parada, as chaves e o teto antes de cada chamada que sai do sistema."""

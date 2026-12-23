@@ -99,8 +99,35 @@ def test_pagina_so_de_numeros_nao_e_fonte(mundo):
     assert mundo.modelo.pedidos == []
 
 
+def _duas_rodadas(mundo, *conclusoes):
+    """A segunda busca traz página nova, e cada leitura gasta os 500 tokens do modelo simulado."""
+    outra = "https://exemplo.com/outra"
+    mundo.usar_paginas(pagina(), pagina(outra))
+    mundo.busca.resultados = [URL]
+    mundo.modelo.ao_concluir = lambda: setattr(mundo.busca, "resultados", [outra])
+    mundo.modelo.conclusoes = list(conclusoes)
+    return mundo.perguntar()
+
+
+def test_leitura_que_nao_cabe_nao_e_paga_e_a_resposta_anterior_vale(mundo):
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=900)
+    r = _duas_rodadas(mundo, INCERTA, BOA)
+    assert (r.estado, len(mundo.modelo.pedidos)) == ("respondida", 1)
+    assert "❔ Sem conclusão" in mundo.canal.textos[0]
+
+
+def test_correcao_que_nao_cabe_nao_e_paga(mundo):
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=900)
+    mundo.modelo.conclusoes = [{**BOA, "trechos": []}, BOA]
+    assert mundo.perguntar().estado == "respondida"
+    assert len(mundo.modelo.pedidos) == 1 and "❔ Sem conclusão" in mundo.canal.textos[0]
+    mundo.modelo.conclusoes = ["lixo", BOA]
+    assert mundo.perguntar(de=OUTRA).causa == "formato_invalido"
+    assert len(mundo.modelo.pedidos) == 2
+
+
 def test_leitura_mais_cara_possivel_cabe_no_limite_de_tokens():
-    """Duas rodadas de busca, com uma correção: três leituras, cada uma com a instrução e a resposta."""
+    """Três leituras, cada uma com a instrução e a resposta. A quarta não é paga."""
     limites = Limites()
     assert 3 * (limites.tokens_de_evidencia + 1_300) <= limites.tokens_por_alegacao
 
