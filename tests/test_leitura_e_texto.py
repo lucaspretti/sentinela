@@ -164,3 +164,17 @@ def test_assunto_raro_pesa_mais_que_palavra_comum():
 def test_normalizar():
     assert normalizar(' "Não  É" obrigado, 70% ') == "nao e obrigado 70%"
     assert normalizar("custa 1.5") != normalizar("custa 15")
+
+
+@pytest.mark.parametrize(
+    ("html", "texto"),
+    [
+        # Um risco esquecido aberto não passa de uma célula para a outra, como no navegador.
+        ("<table><tr><td><strike>revogado</td><td>vigente</td></tr></table>", "vigente"),
+        ("<p>antes</p><p><strike>revogado 1</p><p>revogado 2</strike></p><p>depois</p>", "antes\ndepois"),
+        # Fechar uma célula não mostra o que foi escondido por outro motivo.
+        ('<div style="display:none"><s>a</td> ordem</div><p>visível</p>', "visível"),
+    ],
+)
+def test_risco_sem_fechamento(html, texto):
+    assert extrair(html.encode(), "utf-8")[1] == texto

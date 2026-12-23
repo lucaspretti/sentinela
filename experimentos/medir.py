@@ -9,7 +9,8 @@ inteiro. Três condições:
 - `com_ruido`: a mesma fonte, misturada a três parecidas de outros casos. Ainda acha a prova?
 - `sem_fonte`: só as três parecidas, sem a certa. O correto é não concluir.
 
-Interromper não perde nada: o que já está no arquivo de saída não é refeito.
+Fonte publicada depois da data de referência fica fora das três. Interromper não perde nada: o que já está no
+arquivo de saída não é refeito. Se o modelo sair do ar, a medição para e não grava a falha como resposta.
 """
 
 from __future__ import annotations
@@ -20,15 +21,18 @@ import re
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
+from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from congelar import CONJUNTOS, carregar, casos
 from modelo_pi import ModeloPi
 
-from sentinela import operacao
+from sentinela import instrucoes, operacao
 from sentinela.config import Config, Limites
+from sentinela.filtro import filtrar
 from sentinela.leitura import PaginaRecusada
 from sentinela.nucleo import Nucleo
 from sentinela.parada import ChaveDeParada
@@ -42,6 +46,8 @@ PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
 BLOQUEADOS = re.compile(r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova")
 MAX_CITADO = 300
+CHAVE = ("modelo", "instrucao", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
+TENTATIVAS = 3  # quando o modelo não responde
 
 
 class BuscaPronta:
@@ -70,32 +76,48 @@ class CanalDeTeste:
         self.textos.append(texto)
 
 
+def familia(url: str) -> str:
+    """O mesmo documento em outro endereço. As emendas contam como Constituição, porque o texto está nela."""
+    partes = urlsplit(url)
+    return "constituicao" if "/constituicao/" in partes.path else f"{partes.hostname}{partes.path}"
+
+
 class Acervo:
     """As páginas congeladas de todos os casos, para escolher as parecidas."""
 
     def __init__(self):
-        urls = {f["url"] for conjunto in CONJUNTOS for caso in casos(conjunto) for f in caso["fontes"]}
-        self.paginas = {u: p for u in sorted(urls) if not BLOQUEADOS.search(u) and (p := carregar(u))}
+        fontes = [f for conjunto in CONJUNTOS for caso in casos(conjunto) for f in caso["fontes"]]
+        urls = sorted({f["url"] for f in fontes})
+        self.paginas = {u: p for u in urls if not BLOQUEADOS.search(u) and (p := carregar(u))}
+        self._datas = {u: {str(d) for d in (p.publicada_em, p.criado_em) if d} for u, p in self.paginas.items()}
+        for f in fontes:
+            if f["url"] in self._datas and f.get("data_da_fonte"):
+                self._datas[f["url"]].add(f["data_da_fonte"])
         self._trechos = [(u, p.texto[i:f]) for u, p in self.paginas.items() for i, f in cortar(p.texto)]
 
     def parecidas(self, caso: dict) -> list[str]:
         """As mais próximas da alegação que não são fonte dela e já existiam na data."""
-        proibidas = {f["url"] for f in caso["fontes"]}
-        limite = date.fromisoformat(caso["data_de_referencia"])
+        proibidas = {familia(f["url"]) for f in caso["fontes"]}
         escolhidas: list[str] = []
         for i in ordenar_por_assunto([t for _, t in self._trechos], caso["alegacao"]):
             url = self._trechos[i][0]
-            datas = (self.paginas[url].publicada_em, self.paginas[url].criado_em)
-            if url not in proibidas and url not in escolhidas and not any(d and d > limite for d in datas):
+            if familia(url) not in proibidas and url not in escolhidas and not self._posterior(url, caso):
                 escolhidas.append(url)
             if len(escolhidas) == PARECIDAS:
                 break
         return escolhidas
 
-    def fontes(self, caso: dict, condicao: str) -> list[str]:
-        certas = [f["url"] for f in caso["fontes"] if f["url"] in self.paginas]
+    def _posterior(self, url: str, caso: dict) -> bool:
+        """A data pode ser só o ano ou o mês. Aí compara até onde ela vai."""
+        return any(d > caso["data_de_referencia"][: len(d)] for d in self._datas[url])
+
+    def fontes(self, caso: dict, condicao: str) -> list[str] | None:
+        """O que a busca vai devolver. Nada, se não há fonte certa para misturar ao ruído."""
+        certas = [f["url"] for f in caso["fontes"] if f["url"] in self.paginas and not self._posterior(f["url"], caso)]
         if condicao == "com_fonte":
             return certas
+        if condicao == "com_ruido" and not certas:
+            return None
         parecidas = self.parecidas(caso)
         return parecidas if condicao == "sem_fonte" else [*parecidas[:1], *certas, *parecidas[1:]]
 
@@ -148,10 +170,19 @@ def _checagem(registro: Registro, check_id: str) -> dict:
         "limite": v.limite,
         "buscas": list(v.buscas),
         "citacoes": [
-            {"url": t.url, "pagina": t.pagina, "trecho": t.texto[:MAX_CITADO]}
+            {"url": t.url, "pagina": t.pagina, "trecho": filtrar(t.texto[:MAX_CITADO]).texto}
             for t in registro.trechos(v.run_id, v.trechos)
         ],
     }
+
+
+def insistir(tentar: Callable[[], dict]) -> dict:
+    """Modelo fora do ar não é resposta errada: tenta de novo e, se não voltar, para tudo."""
+    for refeito in range(TENTATIVAS):
+        r = tentar()
+        if not any(e.endswith(":fornecedor_falhou") for e in r["eventos"]):
+            return r | {"refeito": refeito}
+    raise SystemExit("O modelo não respondeu. Nada deste caso foi gravado; rode de novo para continuar.")
 
 
 def principal() -> int:
@@ -171,16 +202,21 @@ def principal() -> int:
     acervo = Acervo()
     feitos = set()
     if op.saida.exists():
-        feitos = {(r["caso"], r["condicao"], r["repeticao"]) for r in map(json.loads, op.saida.read_text("utf-8").splitlines())}
+        feitos = {tuple(r[c] for c in CHAVE) for r in map(json.loads, op.saida.read_text("utf-8").splitlines())}
     with op.saida.open("a", encoding="utf-8") as saida:
         for repeticao in range(1, op.repeticoes + 1):
             for condicao in op.condicao:
                 for caso in casos(op.conjunto):
-                    if (caso["id"], condicao, repeticao) in feitos or (op.so and caso["id"] not in op.so):
+                    dados = {
+                        "modelo": versao, "instrucao": instrucoes.VERSAO, "conjunto": op.conjunto,
+                        "condicao": condicao, "repeticao": repeticao, "caso": caso["id"],
+                        "fontes": acervo.fontes(caso, condicao),
+                    }  # fmt: skip
+                    if tuple(dados[c] for c in CHAVE) in feitos or (op.so and caso["id"] not in op.so):
                         continue
-                    urls = acervo.fontes(caso, condicao)
-                    dados = {"caso": caso["id"], "condicao": condicao, "repeticao": repeticao, "modelo": versao, "fontes": urls}
-                    dados |= medir(caso, urls, modelo, versao, limites)
+                    if dados["fontes"] is None:
+                        continue
+                    dados |= insistir(partial(medir, caso, dados["fontes"], modelo, versao, limites))
                     saida.write(json.dumps(dados, ensure_ascii=False) + "\n")
                     saida.flush()
                     conclusoes = [c["conclusao"] for c in dados["checagens"]] or [dados["estado"], dados["causa"]]

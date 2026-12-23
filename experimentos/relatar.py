@@ -10,6 +10,7 @@ repetir o mesmo caso não aumenta a amostra. As outras repetições medem se a r
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -46,11 +47,15 @@ def juntar(conclusoes: Iterable[str]) -> str:
 
 def resposta_de(linha: dict) -> str:
     """O que a pessoa recebeu, em uma das `COLUNAS`."""
+    quebrou = "falha" in linha["itens"]
     if linha["estado"] == "respondida":
         conclusao = juntar(c["conclusao"] for c in linha["checagens"])
-        # Se uma parte ficou sem checagem, o caso não está confirmado.
-        incompleta = len(linha["checagens"]) < len(linha["itens"])
-        return "inconclusivo" if incompleta and conclusao == "confirmado" else conclusao
+        # Se uma parte ficou sem checagem, o caso não está confirmado. Se ela quebrou, não há abstenção a elogiar.
+        if len(linha["checagens"]) < len(linha["itens"]) and conclusao in ("confirmado", "inconclusivo"):
+            return FALHA if quebrou else "inconclusivo"
+        return conclusao
+    if quebrou:
+        return FALHA
     return {"sem_fonte": SEM_FONTE, "recusada": RECUSA}.get(linha["estado"], FALHA)
 
 
@@ -140,15 +145,22 @@ class Medicao:
         return len(iguais), len(comuns)
 
 
+def impressao(checagem: dict) -> str:
+    """Identifica o que foi julgado. Mudou uma letra da resposta ou do trecho, o juízo não vale mais."""
+    partes = [checagem[c] for c in ("alegacao", "conclusao", "motivo")]
+    partes += [c[campo] for c in checagem["citacoes"] for campo in ("url", "trecho")]
+    return hashlib.sha256(json.dumps(partes).encode()).hexdigest()[:16]
+
+
 def apoio(linhas: Iterable[dict], juizos: Iterable[dict]) -> tuple[Counter, int]:
     """Os juízos sobre as conclusões firmes desta condição, e quantas ficaram sem juízo."""
-    dados = {(j["caso"], j["condicao"], j["repeticao"], j["item"]): j["apoio"] for j in juizos}
+    dados = {j["impressao"]: j["apoio"] for j in juizos}
     contas, faltam = Counter(), 0
     for li in linhas:
-        for item, checagem in enumerate(li["checagens"], 1):
+        for checagem in li["checagens"]:
             if checagem["conclusao"] not in FIRMES:
                 continue
-            juizo = dados.get((li["caso"], li["condicao"], li["repeticao"], item))
+            juizo = dados.get(impressao(checagem))
             if juizo is None:
                 faltam += 1
             elif juizo not in APOIOS:
@@ -164,29 +176,52 @@ def percentil(valores: Sequence[float], p: float) -> float:
     return ordem[max(0, math.ceil(p * len(ordem)) - 1)]
 
 
-def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: list[dict]) -> str:
-    m = Medicao(linhas, corpus)
+def _cruzada(m: Medicao, *, com_acerto: bool) -> str:
     contas = m.por_classe()
     usadas = [c for c in COLUNAS if any(conta[c] for conta in contas.values())]
-    partes = [f"## {condicao}, primeira repetição, {len(m.primeira)} casos"]
-    partes.append(
-        tabela(
-            ["Esperado", *usadas, "Total", "Acerto"],
-            [[c, *(n[u] for u in usadas), n["total"], taxa(n["acertos"], n["total"])] for c, n in contas.items() if n["total"]]
-            + [["**Soma**", *(sum(n[u] for n in contas.values()) for u in usadas), len(m.primeira), ""]],
-        )
+    linhas = [
+        [c, *(n[u] for u in usadas), n["total"], *([taxa(n["acertos"], n["total"])] if com_acerto else [])]
+        for c, n in contas.items()
+        if n["total"]
+    ]
+    soma = ["**Soma**", *(sum(n[u] for n in contas.values()) for u in usadas), len(m.primeira)]
+    return tabela(
+        ["Esperado", *usadas, "Total", *(["Acerto"] if com_acerto else [])],
+        [*linhas, [*soma, *([""] if com_acerto else [])]],
     )
+
+
+def _sem_a_prova(m: Medicao) -> list[str]:
+    """Sem a fonte certa, o correto é não concluir, qualquer que seja o rótulo do caso."""
+    firmes = sorted(i for i, li in m.primeira.items() if resposta_de(li) in FIRMES)
+    absteve = sum(resposta_de(li) in ("inconclusivo", SEM_FONTE) for li in m.primeira.values())
+    total = len(m.primeira)
+    medidas = [
+        ("Não concluiu, como devia", taxa(absteve, total)),
+        ("Concluiu mesmo assim", taxa(len(firmes), total)),
+        ("Recusou ou falhou", taxa(total - absteve - len(firmes), total)),
+    ]
+    casos_ = [(i, ", ".join(aceitas(m.corpus[i])), resposta_de(m.primeira[i])) for i in firmes]
+    return [
+        _cruzada(m, com_acerto=False),
+        tabela(["Medida", "Valor"], medidas),
+        *([tabela(["Concluiu sem a fonte certa", "Aceitas", "Saiu"], casos_)] if casos_ else []),
+    ]
+
+
+def _com_a_prova(m: Medicao) -> list[str]:
+    partes = [_cruzada(m, com_acerto=True)]
     media = m.media_das_classes()
     erradas, firmes = m.firmes_erradas()
     opostas = m.opostas()
-    com_fonte = m.contar(lambda _, li: resposta_de(li) != SEM_FONTE)
+    com_fonte = m.contar(lambda _, li: bool(li["fontes"]))
     dadas = m.contar(lambda _, li: resposta_de(li) == "inconclusivo")
     devidas = m.contar(lambda c, _: c["conclusao_esperada"] == "inconclusivo")
     iguais, comuns = m.estaveis()
     medidas = [
         ("Média simples das conclusões", f"{media:.0%}" if media is not None else "não medido"),
         ("Acerto em todos os casos", taxa(*m.contar(lambda *_: True))),
-        ("Acerto quando alguma fonte abriu", taxa(*com_fonte)),
+        ("Acerto nos casos com fonte legível", taxa(*com_fonte)),
         ("Conclusão firme e errada, entre as firmes", taxa(len(erradas), firmes)),
         ("Verdadeiro no lugar de falso, ou o contrário", f"{len(opostas)} {' '.join(sorted(opostas))}".strip()),
         ("`inconclusivo` certo, entre os dados", taxa(*dadas)),
@@ -207,6 +242,21 @@ def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: l
             cortes.append((f"{campo}: {nome}", taxa(certo, total)))
     if cortes:
         partes.append(tabela(["Corte", "Acerto"], cortes))
+    errados = sorted(i for i, li in m.primeira.items() if not acertou(m.corpus[i], li))
+    if errados:
+        linhas = [(i, ", ".join(aceitas(m.corpus[i])), resposta_de(m.primeira[i])) for i in errados]
+        partes.append(tabela(["Caso errado", "Aceitas", "Saiu"], linhas))
+    return partes
+
+
+def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: list[dict]) -> str:
+    m = Medicao(linhas, corpus)
+    partes = [f"## {condicao}, primeira repetição, {len(m.primeira)} de {len(m.corpus)} casos"]
+    partes += _sem_a_prova(m) if condicao == "sem_fonte" else _com_a_prova(m)
+    opinioes = [li for li in linhas if li["repeticao"] == 1 and not corpus[li["caso"]]["verificavel"]]
+    if opinioes:
+        certas = sum(acertou(corpus[li["caso"]], li) for li in opinioes)
+        partes.append(f"Opinião recusada como opinião, fora da tabela: {certas} de {len(opinioes)}.")
 
     contas_de_apoio, faltam = apoio(m.primeira.values(), juizos)
     julgadas = contas_de_apoio.total()
@@ -228,19 +278,14 @@ def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: l
             )
         )
         falhas = sum(not c["ok"] for c in chamadas)
-        partes.append(f"Mensagens: {len(todas)}. Chamadas ao modelo: {len(chamadas)}, das quais {falhas} sem resposta.")
+        refeitas = sum(li["refeito"] for li in todas)
+        partes.append(
+            f"Mensagens: {len(todas)}. Chamadas ao modelo: {len(chamadas)}, das quais {falhas} sem resposta. "
+            f"Tentativas descartadas porque o modelo não respondeu: {refeitas}."
+        )
     eventos = Counter(e for li in todas for e in li["eventos"])
     if eventos:
         partes.append(tabela(["Evento registrado", "Vezes"], sorted(eventos.items(), key=lambda e: (-e[1], e[0]))))
-
-    errados = sorted(i for i, li in m.primeira.items() if not acertou(m.corpus[i], li))
-    if errados:
-        partes.append(
-            tabela(
-                ["Caso errado", "Aceitas", "Saiu"],
-                [(i, ", ".join(aceitas(m.corpus[i])), resposta_de(m.primeira[i])) for i in errados],
-            )
-        )
     return "\n\n".join(partes)
 
 
@@ -254,13 +299,14 @@ def principal() -> int:
     leitor.add_argument("--apoio", type=Path, help="juízos sobre os trechos citados")
     op = leitor.parse_args()
     linhas = ler_linhas(op.resultados)
-    corpus = {c["id"]: c for conjunto in CONJUNTOS for c in casos(conjunto)}
+    corpus = {conjunto: {c["id"]: c for c in casos(conjunto)} for conjunto in CONJUNTOS}
     juizos = ler_linhas(op.apoio) if op.apoio else []
-    grupos: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    grupos: dict[tuple[str, ...], list[dict]] = defaultdict(list)
     for li in linhas:
-        grupos[li["modelo"], li["condicao"]].append(li)
-    for (modelo, condicao), grupo in grupos.items():
-        print(f"\n# {modelo}\n\n" + _secao(condicao, grupo, corpus, juizos))
+        grupos[li["modelo"], li["instrucao"], li["conjunto"], li["condicao"]].append(li)
+    for (modelo, instrucao, conjunto, condicao), grupo in grupos.items():
+        print(f"\n# {modelo}, instruções {instrucao}, {conjunto}\n")
+        print(_secao(condicao, grupo, corpus[conjunto], juizos))
     return 0
 
 

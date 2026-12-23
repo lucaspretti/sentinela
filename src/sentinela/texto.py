@@ -18,7 +18,9 @@ _SEM_FECHAMENTO = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
 }  # fmt: skip
 _IGNORADOS = {"script", "style", "noscript", "template", "svg", "iframe", "object", "select", "textarea"}
-_IGNORADOS |= {"strike", "s", "del"}  # riscado: em lei, é o texto que foi revogado
+_RISCADOS = {"strike", "s", "del"}  # em lei, é o texto que foi revogado
+_IGNORADOS |= _RISCADOS
+_CELULAS = {"td", "th", "caption"}  # o navegador não leva um risco esquecido aberto para a célula seguinte
 _EM_LINHA = {
     "a", "abbr", "b", "bdi", "cite", "code", "data", "del", "em", "font", "i", "mark", "q", "s", "small", "span",
     "strike", "strong", "sub", "sup", "time", "u", "var",
@@ -86,6 +88,9 @@ class _Leitor(HTMLParser):
             self._no_json = False
         if tag not in _EM_LINHA:
             self.partes.append("\n")
+        if tag in _CELULAS and len(self._ocultos) == sum(self._abertos[r] for r in _RISCADOS):
+            self._ocultos.clear()  # só havia risco aberto; nada escondido por outro motivo aparece
+            self._abertos.clear()
         while self._abertos[tag]:
             fechada = self._ocultos.pop()
             self._abertos[fechada] -= 1
