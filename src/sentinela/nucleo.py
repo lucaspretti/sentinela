@@ -49,7 +49,11 @@ from .tipos import (
 )
 
 ENVIO_FALHOU = "envio_falhou"
-PALAVRAS_DE_UMA_FONTE = 5  # diferentes, com mais de três letras
+PALAVRAS_DE_UMA_FONTE = 3  # diferentes, com três letras ou mais, fora as de baixo
+_DE_TABELA = set(
+    "data mes ano dia valor valores total media numero unidade periodo janeiro fevereiro marco abril maio junho julho "
+    "agosto setembro outubro novembro dezembro jan fev mar abr mai jun jul ago set out nov dez".split()
+)
 
 
 @dataclass(frozen=True)
@@ -222,6 +226,8 @@ class Nucleo:
             except Reprovada as reprovada:
                 codigo = reprovada.codigo
                 self._registro.evento(ex.run_id, "entender", codigo)
+                if not self._cabe_outra(medidor):
+                    break
         raise FalhaTecnica(codigo)
 
     def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
@@ -259,19 +265,24 @@ class Nucleo:
         consultas: Sequence[str] = alegacao.consultas
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
-            buscas += consultas
-            novos = self._buscar_e_abrir(ex, medidor, consultas)
-            numeros += novos
-            if not numeros:
-                self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
-                return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
-            # Sem página nova, ler de novo gastaria o mesmo para dizer o mesmo.
-            if parecer and not (novos and self._cabe_outra(medidor)):
-                break
-            parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
-            if parecer.conclusao != Conclusao.INCONCLUSIVO or not parecer.novas_consultas:
+            try:
+                novos = self._buscar_e_abrir(ex, medidor, consultas)
+                buscas += consultas
+                numeros += novos
+                if not numeros:
+                    self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
+                    return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
+                if parecer and not novos:  # ler de novo gastaria o mesmo para dizer o mesmo
+                    break
+                parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
+            except FalhaTecnica as falha:
+                if not parecer:
+                    raise
+                self._registro.evento(ex.run_id, "alegacao", falha.causa)  # a primeira rodada continua valendo
                 break
             consultas = parecer.novas_consultas
+            if parecer.conclusao != Conclusao.INCONCLUSIVO or not consultas or not self._cabe_outra(medidor):
+                break
 
         versao = self._registro.criar_checagem(
             ex.run_id,
@@ -540,8 +551,8 @@ def _tem_assunto(pagina: Pagina) -> bool:
     Na #24, uma série do Banco Central em que negativo quer dizer superávit foi lida como déficit, e uma alegação
     verdadeira saiu como falsa. Quem abrisse o link também não teria como saber.
     """
-    palavras = {p for p in normalizar(f"{pagina.titulo} {pagina.texto}").split() if len(p) > 3 and p.isalpha()}
-    return len(palavras) >= PALAVRAS_DE_UMA_FONTE
+    palavras = {p for p in normalizar(f"{pagina.titulo} {pagina.texto}").split() if len(p) > 2 and p.isalpha()}
+    return len(palavras - _DE_TABELA) >= PALAVRAS_DE_UMA_FONTE
 
 
 def _textos(entrada: Sequence) -> list[str]:

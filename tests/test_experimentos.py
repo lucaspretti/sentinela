@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import atacar
 import congelar
+import entregar
 import medir
 import modelo_pi
 import pytest
@@ -516,6 +517,7 @@ def test_json_hostil_nao_trava():
         (date(2026, 10, 28), "publicada em 28/10/2026, 1 dia antes da data de referência"),
         (date(2026, 9, 1), "publicada em 01/09/2026, 58 dias antes da data de referência"),
         (date(2026, 3, 29), "publicada em 29/03/2026, 7 meses antes da data de referência"),
+        (date(2026, 1, 30), "publicada em 30/01/2026, 8 meses antes da data de referência"),  # faltava 1 dia para 9
         (date(2024, 8, 7), "publicada em 07/08/2024, 2 anos e 2 meses antes da data de referência"),
         (date(2025, 9, 28), "publicada em 28/09/2025, 1 ano e 1 mês antes da data de referência"),
         (date(2023, 10, 29), "publicada em 29/10/2023, 3 anos antes da data de referência"),
@@ -526,3 +528,26 @@ def test_idade_da_fonte_vai_por_extenso_para_o_modelo(publicada, dito):
     trecho = Trecho(1, "texto", "https://a.com/", "Título", publicada, date(2026, 12, 1), False)
     pedido = PedidoDeConclusao("alegação", [trecho], date(2026, 10, 29), None, False)
     assert f"(site não oficial, {dito})" in instrucoes.pedir_conclusao(pedido)
+
+
+# A prova entregue
+
+
+def test_prova_so_conta_se_chegar_inteira():
+    paginas = {
+        "certa": entregar.trechos_de("certa", "Lei", "Multa por atraso é proibida.\fSalvo em contrato assinado."),
+        "outra": entregar.trechos_de("outra", "Blog", "Multa por atraso vale sempre."),
+    }
+    fato = {"alegacao": "multa por atraso", "url": "certa", "parecidas": ["outra"], "provas": ["É PROIBIDA"]}
+    assert [t.pagina for t in paginas["certa"]] == [1, 2] and paginas["outra"][0].pagina is None
+    assert entregar.chegou(fato, paginas, 1_000)
+    assert not entregar.chegou(fato, paginas, 0)
+    assert not entregar.chegou(fato | {"provas": ["é proibida", "contrato assinado"]}, paginas, 1_000)
+    com_consulta = fato | {"provas": ["é proibida", "contrato assinado"], "consultas": ["contrato"]}
+    assert entregar.chegou(com_consulta, paginas, 1_000)
+
+
+def test_fatos_do_teste_de_entrega_estao_completos():
+    fatos = relatar.ler_linhas(entregar.FATOS)
+    assert len({f["id"] for f in fatos}) == len(fatos) == 23
+    assert all(f["provas"] and f["consultas"] and f["url"].startswith("http") for f in fatos)

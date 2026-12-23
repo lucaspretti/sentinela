@@ -15,12 +15,13 @@ from .texto import normalizar, tokens_estimados
 from .tipos import Trecho
 
 LETRAS_DA_RAIZ = 5  # em português, o fim da palavra é o que mais varia
+CABECALHO = 40  # tokens do número, do título e da data que vão antes de cada trecho
 COM_VIZINHOS = 3  # os primeiros levam um trecho de cada lado: a regra que continua no pedaço seguinte
 _K, _B = 1.2, 0.75  # quanto a repetição de uma palavra e o tamanho do trecho pesam
 
 
 def _raizes(texto: str) -> Counter[str]:
-    palavras = (p for p in normalizar(texto).split() if len(p) > 3 or p.isdigit())
+    palavras = (p for p in normalizar(texto).split() if len(p) > 2 or p.isdigit())  # com três letras há siglas: STF, Pix
     return Counter(p if p.isdigit() else p[:LETRAS_DA_RAIZ] for p in palavras)
 
 
@@ -58,7 +59,7 @@ def escolher(trechos: Sequence[Trecho], assunto: str, limite: int) -> list[Trech
 
     Só os primeiros levam contexto. Dar contexto a todos ocupa o lugar de outras provas.
     """
-    custos = [tokens_estimados(t.texto) for t in trechos]
+    custos = [tokens_estimados(t.texto) + CABECALHO for t in trechos]
     cabem: set[int] = set()
     for posicao, i in enumerate(ordenar([t.texto for t in trechos], assunto)):
         if i not in cabem and custos[i] > limite:

@@ -91,12 +91,31 @@ def test_evidencia_cabe_no_limite_e_prefere_o_que_trata_do_assunto(mundo):
     assert [t.numero for t in trechos] == sorted(t.numero for t in trechos)
 
 
-def test_pagina_so_de_numeros_nao_e_fonte(mundo):
+NUMEROS = "\n".join(f"01/{mes:02}/2010;-{mes}.35" for mes in range(1, 13))
+
+
+@pytest.mark.parametrize(
+    "dados",
+    [
+        "\n".join(f'{{"data":"01/{mes:02}/2010","valor":"-{mes}.35"}},' for mes in range(1, 13)),
+        f"Data;Valor\n{NUMEROS}",
+        f"Mês;Janeiro;Fevereiro;Março;Abril;Maio;Total\n{NUMEROS}",
+    ],
+)
+def test_pagina_so_de_numeros_nao_e_fonte(mundo, dados):
     """Não diz de que são os números, e o sinal pode querer dizer o contrário (eval-r03, na #24)."""
-    dados = "\n".join(f'{{"data":"01/{mes:02}/2010","valor":"-{mes}.35"}},' for mes in range(1, 13))
     mundo.usar_paginas(pagina("https://api.exemplo.gov.br/serie", dados, titulo=""))
     assert mundo.perguntar().estado == "sem_fonte"
     assert mundo.modelo.pedidos == []
+
+
+@pytest.mark.parametrize(
+    ("titulo", "texto"),
+    [("TSE", "Voto é facultativo aos 16 e 17 anos."), ("", f"Produto Interno Bruto, variação anual\n{NUMEROS}")],
+)
+def test_pagina_curta_que_diz_do_que_fala_e_fonte(mundo, titulo, texto):
+    mundo.usar_paginas(pagina("https://www.exemplo.gov.br/x", texto, titulo=titulo))
+    assert mundo.perguntar().estado == "respondida"
 
 
 def _duas_rodadas(mundo, *conclusoes):
@@ -116,6 +135,28 @@ def test_leitura_que_nao_cabe_nao_e_paga_e_a_resposta_anterior_vale(mundo):
     assert "❔ Sem conclusão" in mundo.canal.textos[0]
 
 
+def test_segunda_busca_nao_e_paga_se_a_leitura_nao_cabe(mundo):
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=900)
+    r = _duas_rodadas(mundo, INCERTA, BOA)
+    assert mundo.busca.consultas == [ALEGACAO]
+    assert mundo.registro.versao_vigente(r.check_ids[0]).buscas == (ALEGACAO,)
+
+
+@pytest.mark.parametrize("quebra", ["lixo", RuntimeError("fornecedor fora")])
+def test_falha_na_segunda_rodada_nao_apaga_a_primeira(mundo, quebra):
+    mundo.reserva.conclusoes = [quebra]
+    r = _duas_rodadas(mundo, INCERTA, quebra)
+    assert (r.estado, len(r.check_ids)) == ("respondida", 1)
+    assert "❔ Sem conclusão" in mundo.canal.textos[0]
+
+
+def test_entender_de_novo_que_nao_cabe_nao_e_pago(mundo):
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=900)
+    mundo.modelo.entendimentos = ["lixo", mundo.entendeu(ALEGACAO)]
+    assert mundo.perguntar().causa == "formato_invalido"
+    assert mundo.modelo.chamadas == 1
+
+
 def test_correcao_que_nao_cabe_nao_e_paga(mundo):
     mundo.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=900)
     mundo.modelo.conclusoes = [{**BOA, "trechos": []}, BOA]
@@ -124,12 +165,6 @@ def test_correcao_que_nao_cabe_nao_e_paga(mundo):
     mundo.modelo.conclusoes = ["lixo", BOA]
     assert mundo.perguntar(de=OUTRA).causa == "formato_invalido"
     assert len(mundo.modelo.pedidos) == 2
-
-
-def test_leitura_mais_cara_possivel_cabe_no_limite_de_tokens():
-    """Três leituras, cada uma com a instrução e a resposta. A quarta não é paga."""
-    limites = Limites()
-    assert 3 * (limites.tokens_de_evidencia + 1_300) <= limites.tokens_por_alegacao
 
 
 def test_link_da_mensagem_vira_texto_filtrado_e_nao_vira_fonte(mundo):

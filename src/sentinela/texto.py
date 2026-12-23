@@ -196,7 +196,7 @@ def cortar(texto: str, tamanho: int = TAMANHO_DO_TRECHO) -> list[tuple[int, int]
 def tokens_estimados(texto: str) -> int:
     """Quanto um modelo gasta para ler, sem depender do contador de nenhum fornecedor.
 
-    Ajustado em 55 leituras de mais de 9 mil tokens, com erro de até 9% (#24). Número custa quatro vezes mais
+    Conferido em 97 leituras de mais de 9 mil tokens, com erro de até 10% (#24). Número custa quatro vezes mais
     que letra: contar só letras deixaria uma tabela passar do limite.
     """
     comuns = sum(c == " " or (c.isalpha() and c < "\u0250") for c in texto)

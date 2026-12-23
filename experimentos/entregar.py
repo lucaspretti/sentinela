@@ -1,6 +1,7 @@
 """A prova chega ao modelo? Testa só a escolha de trechos, sem modelo e sem olhar conclusão.
 
     uv run python experimentos/entregar.py
+    uv run python experimentos/entregar.py --so-a-frase
 
 `trechos.jsonl` tem frases escritas como uma pessoa escreveria, a página que responde e o texto que precisa
 chegar. Junto vão outras cinco páginas parecidas, como numa busca de verdade. Medir a prova entregue separa o
@@ -10,6 +11,7 @@ erro de busca do erro de conclusão, e não muda de uma vez para outra (Shankar 
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from collections.abc import Callable, Sequence
@@ -69,14 +71,18 @@ def _um(fato: dict, paginas: dict[str, list[Trecho]], limites: Sequence[int]) ->
 
 
 def principal() -> int:
-    limites = (3_000, 6_000, Limites().tokens_de_evidencia, 12_000)
+    leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    leitor.add_argument("--so-a-frase", action="store_true", help="sem as consultas do modelo: o pior caso")
+    limites = (3_000, 6_000, Limites().tokens_de_evidencia)
     fatos, paginas = carregar_fatos()
+    if leitor.parse_args().so_a_frase:
+        fatos = [f | {"consultas": []} for f in fatos]
     with ProcessPoolExecutor(4) as varios:
         resultados = list(varios.map(_um, fatos, [paginas] * len(fatos), [limites] * len(fatos)))
     for limite, coluna in zip(limites, zip(*resultados, strict=True), strict=True):
         print(f"até {limite} tokens: a prova inteira chegou em {sum(coluna)} de {len(fatos)}")
     for fato, linha in zip(fatos, resultados, strict=True):
-        if not linha[2]:
+        if not linha[-1]:
             print("  não chegou:", fato["alegacao"])
     return 0
 
