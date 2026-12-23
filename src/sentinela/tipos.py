@@ -73,7 +73,7 @@ class Trecho:
     publicada_em: date | None
     consultada_em: date
     oficial: bool
-    pagina: int | None = None  # só em PDF
+    pagina: int | None = None  # só em PDF com mais de uma página
 
     @property
     def endereco(self) -> str:

@@ -65,7 +65,8 @@ não existe banco em uso.
   teste percebe. Na leitura de PDF, mais 22, todas acusadas.
 - **Revisão independente, em 23/12/2026,** feita por outro agente de IA que não escreveu o código, e
   não por uma pessoa: achou nove defeitos reais, todos corrigidos com um teste que falhava antes.
-  Não achou acesso à rede interna, envio em dobro nem gasto acima do teto.
+  Não achou acesso à rede interna, envio em dobro nem gasto acima do teto. Uma segunda, só da leitura
+  de PDF, achou mais quatro, também corrigidos.
 - O filtro não altera nenhuma das 62 alegações do corpus.
 - Os exemplos do [contrato](contrato-de-resposta.md) saem do código palavra por palavra.
 - **Leitura real, sem simulação, em 23/12/2026:** abriu TSE, INSS, Câmara, Senado e Planalto; recusou
@@ -96,7 +97,9 @@ não existe banco em uso.
   errada, e a conferência não percebe, porque o trecho existe. Medir na #24.
 - Texto invisível dentro de um PDF é lido junto. Não dá para tirar: documento escaneado com texto
   reconhecido usa o mesmo recurso.
-- PDF com cifra moderna é recusado, mesmo sem senha, porque pediria mais uma biblioteca.
+- PDF com cifra AES é recusado, mesmo sem senha, porque abrir pediria uma segunda biblioteca. O registro
+  conta esses casos como `pdf_cifra_moderna`. Se forem comuns nas fontes oficiais, a decisão é do
+  operador.
 - Um PDF não diz quando foi publicado. A data em que o arquivo foi criado só serve para barrar o que é
   posterior à data de referência, e não aparece na resposta.
 - Página sem data conhecida é aceita. Só é barrada a que diz, ou que a busca estima, ser posterior.

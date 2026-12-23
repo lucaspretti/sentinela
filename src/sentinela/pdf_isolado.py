@@ -17,6 +17,7 @@ import threading
 import time
 
 SEM_MEMORIA = 77  # código de saída
+MAX_TITULO = 1_000  # o resto do texto já é contado em letras
 
 # Pedidos ao sistema que ler um PDF nunca precisa fazer.
 _PROIBIDO = ("socket.", "subprocess.", "os.exec", "os.fork", "os.posix_spawn", "os.spawn", "os.system", "ctypes.")
@@ -24,8 +25,11 @@ _ESCREVE = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 
 
 def _memoria_usada() -> int:
-    maior = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return maior if sys.platform == "darwin" else maior * 1024
+    """O máximo que este processo já ocupou, em bytes."""
+    if sys.platform == "linux":  # aqui `ru_maxrss` começa com a marca de quem criou o processo
+        with open("/proc/self/status", encoding="ascii") as estado:
+            return next(int(linha.split()[1]) * 1024 for linha in estado if linha.startswith("VmHWM"))
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
 
 def limitar(segundos: int, megabytes: int) -> None:
@@ -51,7 +55,7 @@ def trancar() -> None:
     Não segura código malicioso rodando aqui dentro, e a `pypdf` não roda o que vem no PDF. Serve
     para que um defeito dela não vire leitura de arquivo nem conexão.
     """
-    raizes = tuple(p for p in {*sys.path, sys.prefix, sys.base_prefix} if p)
+    raizes = tuple(os.path.join(p, "") for p in {*sys.path, sys.prefix, sys.base_prefix} if p)
 
     def porteiro(evento: str, argumentos: tuple) -> None:
         if evento.startswith(_PROIBIDO):
@@ -59,7 +63,8 @@ def trancar() -> None:
         if evento == "open":
             caminho, modo, sinais = argumentos
             escreve = set(modo or "") & set("wax+") or (sinais or 0) & _ESCREVE
-            if escreve or not os.path.abspath(str(caminho)).startswith(raizes):
+            de_leitura = caminho == "/proc/self/status" or os.path.abspath(str(caminho)).startswith(raizes)
+            if escreve or not de_leitura:
                 raise PermissionError(evento)
 
     sys.addaudithook(porteiro)
@@ -85,7 +90,7 @@ def ler(corpo: bytes, max_paginas: int, max_letras: int) -> dict:
         if len(documento.pages) > max_paginas:
             return {"erro": "pdf_grande"}
     except DependencyError:  # cifra que pediria mais uma biblioteca
-        return {"erro": "pdf_protegido"}
+        return {"erro": "pdf_cifra_moderna"}
 
     avisos = _Avisos()
     logging.getLogger("pypdf").addHandler(avisos)
@@ -95,11 +100,11 @@ def ler(corpo: bytes, max_paginas: int, max_letras: int) -> dict:
         avisos.quantos = 0
         try:
             texto = pagina.extract_text()
-        except (MemoryError, RecursionError):
+        except MemoryError:
             raise
         except Exception:  # uma página estragada não impede as outras
             texto, avisos.quantos = "", 1
-        perdidas += not texto and avisos.quantos > 0  # vazia com aviso é página perdida, não em branco
+        perdidas += not texto.strip() and avisos.quantos > 0  # vazia com aviso é página perdida, não em branco
         letras += len(texto)
         if letras > max_letras:
             return {"erro": "pdf_grande"}
@@ -112,7 +117,7 @@ def _ficha(documento) -> dict:
     try:
         ficha = documento.metadata
         criado = ficha.creation_date if ficha else None
-        return {"titulo": str(ficha.title or "") if ficha else "", "criado_em": criado and criado.date().isoformat()}
+        return {"titulo": str(ficha.title or "")[:MAX_TITULO] if ficha else "", "criado_em": criado and criado.date().isoformat()}
     except Exception:
         return {"titulo": "", "criado_em": None}
 

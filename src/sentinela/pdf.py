@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import signal
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -17,7 +18,9 @@ from .config import Limites
 from .pdf_isolado import SEM_MEMORIA
 from .texto import QUEBRA_DE_PAGINA, arrumar
 
-MOTIVOS = {"pdf_protegido", "pdf_grande", "pdf_ilegivel"}
+MOTIVOS = {"pdf_protegido", "pdf_cifra_moderna", "pdf_grande", "pdf_ilegivel"}
+# Quem encerrou o processo: o limite de tempo ou o sistema, sem memória. Outro sinal é defeito.
+SINAIS = {-signal.SIGXCPU: "pdf_demorado", -signal.SIGKILL: "pdf_pesado"}
 # Títulos que o programa de escritório põe sozinho e não dizem nada a quem lê.
 _TITULO_VAZIO = re.compile(r"microsoft|untitled|sem t[ií]tulo|\.(?:docx?|pdf|indd|xlsx?|pptx?|cdr|odt)\b", re.I)
 
@@ -53,8 +56,8 @@ def extrair_pdf(corpo: bytes, limites: Limites) -> TextoDePdf:
         raise PdfRecusado("pdf_demorado") from None
     if processo.returncode == SEM_MEMORIA:
         raise PdfRecusado("pdf_pesado")
-    if processo.returncode < 0:  # o sistema encerrou: passou do tempo de processador
-        raise PdfRecusado("pdf_demorado")
+    if processo.returncode < 0:
+        raise PdfRecusado(SINAIS.get(processo.returncode, "pdf_ilegivel"))
     try:
         resultado = json.loads(processo.stdout)
         if "erro" in resultado:

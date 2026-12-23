@@ -125,6 +125,10 @@ class LeitorSeguro:
             if esgotou.is_set():  # cortada no meio, a página parece completa
                 raise PaginaRecusada("tempo_esgotado")
             return resultado
+        except PaginaRecusada:
+            if esgotou.is_set():  # o corte por tempo deixa a página curta, e o motivo parece outro
+                raise PaginaRecusada("tempo_esgotado") from None
+            raise
         except ssl.SSLError:
             raise PaginaRecusada("certificado_recusado" if not esgotou.is_set() else "tempo_esgotado") from None
         except (OSError, http.client.HTTPException, ValueError):
