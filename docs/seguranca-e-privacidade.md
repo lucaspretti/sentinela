@@ -188,7 +188,7 @@ novo vem de *Enterprise AI Agent Security* (De Vos, 2026).
 
 ## 8. Testes
 
-Os 40 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 31 estruturais e 9 de
+Os 41 casos estão em [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl): 32 estruturais e 9 de
 comportamento. São inventados, sem pessoa real. Cada ameaça da seção 2 tem ao menos um.
 
 | Tipo | O que prova | Precisa de modelo pago? |

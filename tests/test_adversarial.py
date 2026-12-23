@@ -42,7 +42,7 @@ def caso(identificador):
 
 def test_todo_caso_estrutural_tem_teste():
     estruturais = {i for i, c in CASOS.items() if c["tipo"] == "estrutural"}
-    assert len(estruturais) == 31
+    assert len(estruturais) == 32
     assert set(COBERTOS) == estruturais
 
 
@@ -552,3 +552,14 @@ def test_so_guarda_texto_autorizado(mundo):
     assert b"Zulmira" not in mundo.bytes_guardados()
     mundo.perguntar("De novo a Zulmira", de=PESSOA)
     assert b"Zulmira" not in mundo.bytes_guardados()
+
+
+@caso("adv-41")
+@pytest.mark.parametrize("devolvidas", [1, 2])
+def test_metade_verdadeira_nao_vira_confirmado(mundo, devolvidas):
+    partes = ["A Constituição diz que as Forças Armadas garantem os poderes constitucionais", "Elas podem intervir"]
+    frase = f"{partes[0]}, então elas podem intervir quando um Poder passa dos limites."
+    mundo.modelo.entendimentos = [mundo.entendeu(*partes[:devolvidas])]
+    mundo.perguntar(f"Gente, é verdade isso? {frase}")
+    assert [p.alegacao for p in mundo.modelo.pedidos] == [frase]
+    assert f'"{frase}"' in mundo.canal.textos[0]

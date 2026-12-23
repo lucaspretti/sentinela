@@ -15,7 +15,15 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import resposta
-from .conferencia import Alegacao, Parecer, Reprovada, conferir_conclusao, conferir_entendimento, conferir_texto
+from .conferencia import (
+    Alegacao,
+    Parecer,
+    Reprovada,
+    conferir_conclusao,
+    conferir_entendimento,
+    conferir_texto,
+    inteirar,
+)
 from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
 from .filtro import filtrar, tem_dado_pessoal
@@ -206,7 +214,8 @@ class Nucleo:
         for _ in range(2):
             saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
             try:
-                return conferir_entendimento(saida.conteudo)
+                entendido = conferir_entendimento(saida.conteudo)
+                return entendido if isinstance(entendido, Recusa) else inteirar(entendido, texto)
             except Reprovada as reprovada:
                 codigo = reprovada.codigo
                 self._registro.evento(ex.run_id, "entender", codigo)

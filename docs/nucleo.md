@@ -58,7 +58,7 @@ não existe banco em uso.
 
 ## O que foi provado
 
-- Os 31 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
+- Os 32 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
   cada. Um teste extra falha se algum caso ficar de fora.
 - **Controle negativo, em 23/12/2026:** 61 defesas foram desligadas numa cópia do código, uma por vez,
   e a suíte acusou todas. Cada um dos 30 casos de então tem ao menos uma defesa cuja falta o próprio

@@ -3,7 +3,14 @@ from datetime import date
 import pytest
 from pecas import BOA
 
-from sentinela.conferencia import Reprovada, conferir_conclusao, conferir_entendimento, conferir_texto
+from sentinela.conferencia import (
+    Alegacao,
+    Reprovada,
+    conferir_conclusao,
+    conferir_entendimento,
+    conferir_texto,
+    inteirar,
+)
 from sentinela.tipos import Conclusao, Recusa, Trecho
 
 DIA = date(2026, 12, 23)
@@ -149,3 +156,32 @@ def test_numero_interno_do_trecho_nao_chega_a_quem_le(escrito, mostrado):
 def test_texto_que_era_so_o_numero_do_trecho_e_vazio():
     with pytest.raises(Reprovada, match="tamanho_invalido"):
         conferir_texto("[1]", 400)
+
+
+def inteiras(mensagem, *alegacoes):
+    return [a.texto for a in inteirar([Alegacao(a, (a[:20],)) for a in alegacoes], mensagem)]
+
+
+@pytest.mark.parametrize(
+    ("mensagem", "alegacoes", "esperado"),
+    [
+        # Cortada ou dividida na ligação, volta a ser a frase que a pessoa mandou.
+        ("O voto é livre, logo ninguém é obrigado a votar.", ["O voto é livre"], ["O voto é livre, logo ninguém é obrigado a votar."]),
+        ("Oi! Dizem que o Pix é pago, mas só para empresas.", ["o Pix é pago"], ["o Pix é pago, mas só para empresas."]),
+        ("A lei mudou e por isso a multa dobrou.", ["A lei mudou", "a multa dobrou"], ["A lei mudou e por isso a multa dobrou."]),
+        # O resto fica como o modelo devolveu.
+        ("A água subiu 4%. E a tarifa social acabou.", ["A água subiu 4%", "a tarifa social acabou"], ["A água subiu 4%", "a tarifa social acabou"]),
+        ("O voto é livre, logo ninguém é obrigado.", ["O voto é livre, logo ninguém é obrigado"], ["O voto é livre, logo ninguém é obrigado"]),
+        ("Mas o Pix é pago?", ["o Pix é pago"], ["o Pix é pago"]),
+        ("Olha esse link, então me diz.", ["A vacina altera o DNA"], ["A vacina altera o DNA"]),
+        ("O voto é livre, logo " + "ninguém " * 60, ["O voto é livre"], ["O voto é livre"]),
+        ("O voto é livre, logo ninguém. O Pix é pago.", ["O voto é livre", "O Pix é pago"], ["O voto é livre, logo ninguém.", "O Pix é pago"]),
+    ],
+)
+def test_frase_cortada_na_ligacao_volta_inteira(mensagem, alegacoes, esperado):
+    assert inteiras(mensagem, *alegacoes) == esperado
+
+
+def test_frase_inteira_leva_as_consultas_das_partes_e_nao_vira_link():
+    juntas = inteirar([Alegacao("O site é falso", ("a", "b")), Alegacao("a multa dobrou", ("c",))], "O site é falso.com, então a multa dobrou")
+    assert [(a.texto, a.consultas) for a in juntas] == [("O site é falso[.]com, então a multa dobrou", ("a", "c"))]

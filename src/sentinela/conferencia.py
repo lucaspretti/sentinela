@@ -17,7 +17,7 @@ from datetime import date
 
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
-from .texto import normalizar
+from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, Trecho
 
 MAX_ALEGACAO = 300
@@ -42,6 +42,13 @@ _NEGA_AUTOMACAO = re.compile(
 # "[49]" e "(trechos 26-28)": a numeração é entre o código e o modelo. Quem lê não vê a lista.
 _LISTA = r"\[?\d+\]?(?:(?:, ?| e | a |[-–])\[?\d+\]?)*"
 _NUMERO_DE_TRECHO = re.compile(rf" ?(?:\(trechos? {_LISTA}\)|\[\d+(?:(?:, ?| e | a |[-–])\d+)*\])", re.I)
+
+
+# O que liga duas metades de uma frase. Checar só a primeira daria "Confirmado" a uma mensagem enganosa.
+_LIGACAO = re.compile(
+    r" (?:entao|logo|portanto|por isso|ou seja|mas|porem|so que|porque|pois|exceto|a menos que|desde que|a nao ser) "
+)
+_FIM_DE_FRASE = re.compile(r"(?<=[.!?…])\s+|\n+")
 
 
 def _e_endereco(achado: str) -> bool:
@@ -135,6 +142,37 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
             continue  # repetida na resposta, a frase pareceria dita pelo Sentinela
         alegacoes.append(Alegacao(texto, _consultas(item.get("consultas")) or (texto[:MAX_CONSULTA],)))
     return alegacoes or Recusa.SEM_ALEGACAO
+
+
+def _e_parte(alegacao: str, frase: set[str]) -> bool:
+    """Quase todas as palavras da alegação estão na frase. O modelo às vezes troca uma ao copiar."""
+    palavras = termos(alegacao)
+    return bool(palavras) and len(palavras & frase) >= 0.6 * len(palavras)
+
+
+def inteirar(alegacoes: list[Alegacao], mensagem: str) -> list[Alegacao]:
+    """Se o modelo cortou ou dividiu uma frase na ligação ("A, então B"), a frase inteira é que é checada.
+
+    Só reconhece as ligações da lista, e só na mensagem, não na página de um link.
+    """
+    for frase in _FIM_DE_FRASE.split(mensagem):
+        plana = f"{normalizar(frase)} "
+        ligacao = _LIGACAO.search(plana)
+        if not ligacao or not termos(plana[: ligacao.start()]) or not termos(plana[ligacao.end() :]):
+            continue
+        palavras = termos(frase)
+        partes = [a for a in alegacoes if _e_parte(a.texto, palavras)]
+        if not partes or any(_LIGACAO.search(f" {normalizar(a.texto)} ") for a in partes):
+            continue
+        comeco = max(0, min((frase.find(a.texto) for a in partes if a.texto in frase), default=0))
+        inteira = desarmar(em_linha(frase[comeco:]))
+        if len(inteira) > MAX_ALEGACAO or _NEGA_AUTOMACAO.search(normalizar(inteira)):
+            continue
+        consultas = [a.consultas[0] for a in partes] if len(partes) > 1 else partes[0].consultas
+        lugar = alegacoes.index(partes[0])
+        resto = [a for a in alegacoes if a not in partes]
+        alegacoes = [*resto[:lugar], Alegacao(inteira, tuple(consultas[:2])), *resto[lugar:]]
+    return alegacoes
 
 
 def conferir_texto(valor: object, maximo: int) -> str:
