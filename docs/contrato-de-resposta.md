@@ -186,10 +186,10 @@ preferida.
 
 | Escolha | Base | Limite da base |
 |---|---|---|
-| Medir a pessoa, não só a acurácia | arXiv:2308.10800, seções "Ineffectiveness of LLM intervention" e "Accounting for LLM accuracy": sem ganho geral de discernimento; verdadeiras rotuladas como falsas perderam crença; falsas com resposta incerta ganharam | Manchetes políticas, outro desenho de resposta, sem WhatsApp |
-| R3 a R6: explicar, não só rotular | Ecker et al. 2020, DOI 10.1111/bjop.12383: refutação curta superou o selo "falso" no intervalo de uma semana, não no de um dia | Participantes dos EUA; textos escritos por pesquisadores |
+| Medir a pessoa, não só a acurácia | [arXiv:2308.10800](https://arxiv.org/abs/2308.10800), seções "Ineffectiveness of LLM intervention" e "Accounting for LLM accuracy": sem ganho geral de discernimento; verdadeiras rotuladas como falsas perderam crença; falsas com resposta incerta ganharam | Manchetes políticas, outro desenho de resposta, sem WhatsApp |
+| R3 a R6: explicar, não só rotular | [Ecker et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7004143/), DOI 10.1111/bjop.12383: refutação curta superou o selo "falso" no intervalo de uma semana, não no de um dia | Participantes dos EUA; textos escritos por pesquisadores |
 | Medir dano em alegações verdadeiras | No mesmo estudo, houve alguma evidência de que refutações detalhadas reduziram a crença em itens verdadeiros | Evidência mista |
-| Não travar a ordem das partes | Swire-Thompson et al. 2021, DOI 10.1186/s41235-021-00346-6: o formato pesou pouco quando os ingredientes da correção estavam presentes | Correções em inglês, fora de mensageiros |
+| Não travar a ordem das partes | [Swire-Thompson et al. 2021](https://link.springer.com/article/10.1186/s41235-021-00346-6), DOI 10.1186/s41235-021-00346-6: o formato pesou pouco quando os ingredientes da correção estavam presentes | Correções em inglês, fora de mensageiros |
 
 Nenhum desses estudos testa o Sentinela. A comparação A contra B é uma pergunta em
 aberto.
