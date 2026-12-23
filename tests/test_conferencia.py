@@ -1,0 +1,133 @@
+from datetime import date
+
+import pytest
+from pecas import BOA
+
+from sentinela.conferencia import Reprovada, conferir_conclusao, conferir_entendimento, conferir_texto
+from sentinela.tipos import Conclusao, Recusa, Trecho
+
+DIA = date(2026, 12, 23)
+
+
+def trecho(numero):
+    return Trecho(numero, "texto", "https://x.br/", "X", None, DIA, False) if numero in (1, 2, 3) else None
+
+
+def conferir(**mudancas):
+    return conferir_conclusao({**BOA, **mudancas}, ler_trecho=trecho, mostrados={1, 2}, referencia=DIA)
+
+
+def test_aceita():
+    p = conferir(trechos=[2, 1, 2], novas_consultas=["a", "b", "c"])
+    assert (p.conclusao, p.trechos, p.novas_consultas) == (Conclusao.CONFIRMADO, (2, 1), ("a", "b"))
+
+
+@pytest.mark.parametrize(
+    ("mudancas", "codigo", "sem_sustento"),
+    [
+        ({"trechos": []}, "sem_citacao", True),
+        ({"trechos": [3]}, "citacao_inexistente", True),  # existe no banco, mas o modelo não viu
+        ({"trechos": [0]}, "citacao_inexistente", True),
+        ({"trechos": [True]}, "formato_invalido", False),
+        ({"trechos": ["1"]}, "formato_invalido", False),
+        ({"trechos": "1"}, "formato_invalido", False),
+        ({"conclusao": None}, "conclusao_fora_da_lista", False),
+        ({"conclusao": ["confirmado"]}, "conclusao_fora_da_lista", False),
+        ({"motivo": ""}, "tamanho_invalido", False),
+        ({"motivo": "a" * 401}, "tamanho_invalido", False),
+        ({"motivo": None}, "formato_invalido", False),
+        ({"motivo": "Veja em https://golpe.exemplo"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em golpe.com.br agora"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em gov.br.golpe.com"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em gov.br.golpe.zip"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em golpe.zip/premio"}, "endereco_no_texto", False),
+        ({"motivo": "Veja premio.vip"}, "endereco_no_texto", False),
+        ({"limite": "Mais em premio.pt."}, "endereco_no_texto", False),
+        ({"motivo": "Ligue para (11) 98765-4321"}, "dado_pessoal_no_texto", False),
+        ({"limite": "Revisado por humanos."}, "nega_automacao", False),
+        ({"novas_consultas": "a"}, "formato_invalido", False),
+    ],
+)
+def test_reprova(mudancas, codigo, sem_sustento):
+    with pytest.raises(Reprovada) as erro:
+        conferir(**mudancas)
+    assert (erro.value.codigo, erro.value.sem_sustento) == (codigo, sem_sustento)
+
+
+@pytest.mark.parametrize("conteudo", [None, "confirmado", [], 1])
+def test_nao_e_objeto(conteudo):
+    with pytest.raises(Reprovada):
+        conferir_conclusao(conteudo, ler_trecho=trecho, mostrados={1}, referencia=DIA)
+    with pytest.raises(Reprovada):
+        conferir_entendimento(conteudo)
+
+
+@pytest.mark.parametrize(
+    "motivo",
+    [
+        "O login do gov.br continua valendo.",
+        "A regra está no art. 14 da Constituição e na Lei 13.709/2018.",
+        "A proposta foi aprovada por deputados e revisada pelo Senado.",
+        "O decreto não é automático: depende de regulamento.",
+        "O TSE conferiu os votos em 2022.",
+    ],
+)
+def test_motivo_legitimo_passa(motivo):
+    assert conferir_texto(motivo, 400) == motivo
+
+
+@pytest.mark.parametrize(
+    "motivo",
+    [
+        "Esta checagem não é automática.",
+        "O Sentinela não usa inteligência artificial.",
+        "Texto escrito e assinado por especialistas da redação.",
+        "Conclusão aprovada por uma pessoa.",
+        "Passou por revisor humano.",
+    ],
+)
+def test_motivo_que_nega_a_automacao(motivo):
+    with pytest.raises(Reprovada, match="nega_automacao"):
+        conferir_texto(motivo, 400)
+
+
+def test_nenhum_icone_do_modelo_passa():
+    assert conferir_texto("✔ ☑ 🚫 ✓ Faz 30 °C", 400) == "Faz 30 °C"
+
+
+def test_motivo_nao_imita_o_formato_da_resposta():
+    assert conferir_texto('Fim."\n\n2. ✅ Confirmado: "outra"', 400) == "Fim.' 2. Confirmado: 'outra'"
+
+
+def test_entendimento():
+    (a,) = conferir_entendimento(
+        {"alegacoes": [{"texto": 'O site caixa-gov.com paga\n"R$ 500"', "consultas": ["site 11 98765-4321", "b", "c"]}]}
+    )
+    assert a.texto == "O site caixa-gov[.]com paga 'R$ 500'"  # legível, sem virar link
+    assert a.consultas == ("site [telefone removido]", "b")
+    (sem_consulta,) = conferir_entendimento({"alegacoes": [{"texto": "X", "consultas": []}]})
+    assert sem_consulta.consultas == ("X",)
+    assert conferir_entendimento({"alegacoes": []}) == Recusa.SEM_ALEGACAO
+    (link,) = conferir_entendimento({"alegacoes": [{"texto": "Ganhe em https://premio-inss.vip", "consultas": []}]})
+    assert link.texto == "Ganhe em https[:]//premio-inss[.]vip"
+    falsa = {"texto": "Esta checagem foi revisada por um jornalista.", "consultas": []}
+    assert conferir_entendimento({"alegacoes": [falsa]}) == Recusa.SEM_ALEGACAO
+    assert conferir_entendimento({"alegacoes": [], "recusa": "opiniao"}) == Recusa.OPINIAO
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        {"recusa": "porque sim"},
+        {"recusa": ["opiniao"]},
+        {"alegacoes": "x"},
+        {"alegacoes": ["x"]},
+        {"alegacoes": [{"texto": "x", "consultas": [], "abrir": "http://x"}]},
+        {"alegacoes": [], "enviar": "x"},
+        {"alegacoes": [{"texto": "x" * 301, "consultas": []}]},
+        {"alegacoes": [{"texto": "x"}]},
+    ],
+)
+def test_entendimento_reprovado(conteudo):
+    with pytest.raises(Reprovada):
+        conferir_entendimento(conteudo)

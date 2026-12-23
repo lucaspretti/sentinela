@@ -1,0 +1,448 @@
+"""O banco. Guarda a checagem, não a pessoa.
+
+Três partes que não se ligam:
+
+- técnica: execuções, chamadas e eventos, só com códigos e números;
+- pública: alegação já filtrada, páginas, trechos e versões, que nunca mudam;
+- de pessoas: contador do dia, autorizações, avisos pedidos e contatos de contestação.
+
+Nenhuma linha da parte de pessoas aponta para uma execução. A ligação com uma checagem só
+existe quando a pessoa pede aviso de correção ou contesta.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import hmac
+import json
+import os
+import re
+import sqlite3
+import uuid
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from .enderecos import orgao_oficial
+from .filtro import filtrar
+from .segredos import Segredo
+from .texto import cortar, normalizar
+from .tipos import Conclusao, Pagina, Trecho
+
+DIAS_DE_MENSAGEM_VISTA = 8  # a Meta repete um aviso por até 7 dias
+AUTORIZACOES = ("teste_interno", "melhoria")
+TIPOS_DE_CORRECAO = ("forma", "acrescimo", "substancial")
+
+_CODIGO = re.compile(r"[\w./:@+-]{1,100}")
+
+_ESQUEMA = """
+CREATE TABLE IF NOT EXISTS execucoes (
+    run_id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, canal TEXT NOT NULL,
+    hora TEXT NOT NULL, estado TEXT, causa TEXT, duracao_ms INTEGER
+) STRICT;
+CREATE TABLE IF NOT EXISTS eventos (
+    run_id TEXT NOT NULL REFERENCES execucoes, etapa TEXT NOT NULL, codigo TEXT NOT NULL,
+    valor INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS chamadas (
+    run_id TEXT NOT NULL REFERENCES execucoes, etapa TEXT NOT NULL, servico TEXT NOT NULL,
+    instrucao TEXT NOT NULL, tokens INTEGER NOT NULL, custo INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS gastos (dia TEXT PRIMARY KEY, microdolares INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS mensagens_vistas (
+    resumo TEXT PRIMARY KEY, dia TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS alegacoes (
+    claim_id TEXT PRIMARY KEY, texto TEXT NOT NULL, forma TEXT NOT NULL UNIQUE
+) STRICT;
+CREATE TABLE IF NOT EXISTS paginas (
+    pagina_id INTEGER PRIMARY KEY, run_id TEXT NOT NULL REFERENCES execucoes, url TEXT NOT NULL,
+    titulo TEXT NOT NULL, texto TEXT NOT NULL, publicada_em TEXT, consultada_em TEXT NOT NULL,
+    oficial INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS trechos (
+    run_id TEXT NOT NULL, numero INTEGER NOT NULL, pagina_id INTEGER NOT NULL REFERENCES paginas,
+    inicio INTEGER NOT NULL, fim INTEGER NOT NULL, PRIMARY KEY (run_id, numero)
+) STRICT;
+CREATE TABLE IF NOT EXISTS checagens (
+    check_id TEXT PRIMARY KEY, claim_id TEXT NOT NULL REFERENCES alegacoes,
+    em_revisao INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE IF NOT EXISTS versoes (
+    check_id TEXT NOT NULL REFERENCES checagens, versao INTEGER NOT NULL, run_id TEXT NOT NULL,
+    conclusao TEXT NOT NULL, motivo TEXT NOT NULL, limite TEXT NOT NULL, buscas TEXT NOT NULL,
+    trechos TEXT NOT NULL, verificado_em TEXT NOT NULL, tipo TEXT NOT NULL, nota TEXT NOT NULL,
+    responsavel TEXT NOT NULL, PRIMARY KEY (check_id, versao)
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS versao_nao_muda BEFORE UPDATE ON versoes
+    BEGIN SELECT RAISE(ABORT, 'versão publicada não muda'); END;
+CREATE TRIGGER IF NOT EXISTS versao_nao_some BEFORE DELETE ON versoes
+    BEGIN SELECT RAISE(ABORT, 'versão publicada não muda'); END;
+
+-- WITHOUT ROWID aqui e em mensagens_vistas: a ordem de chegada casaria com a das execuções.
+CREATE TABLE IF NOT EXISTS contadores (
+    chave TEXT PRIMARY KEY, dia TEXT NOT NULL, pedidos INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS autorizacoes (pessoa TEXT PRIMARY KEY, motivo TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS textos_autorizados (
+    pessoa TEXT NOT NULL REFERENCES autorizacoes ON DELETE CASCADE, texto TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS avisos_pedidos (
+    check_id TEXT NOT NULL REFERENCES checagens, pessoa TEXT NOT NULL, destinatario TEXT NOT NULL,
+    PRIMARY KEY (check_id, pessoa)
+) STRICT;
+CREATE TABLE IF NOT EXISTS contestacoes (
+    contestacao_id TEXT PRIMARY KEY, check_id TEXT NOT NULL REFERENCES checagens,
+    apontamento TEXT NOT NULL, vezes INTEGER NOT NULL, avaliacao TEXT, procede INTEGER,
+    estado TEXT NOT NULL, caso_de_teste TEXT
+) STRICT;
+CREATE TABLE IF NOT EXISTS evidencias (
+    check_id TEXT NOT NULL, contestacao_id TEXT NOT NULL REFERENCES contestacoes, url TEXT NOT NULL,
+    PRIMARY KEY (check_id, url)
+) STRICT;
+CREATE TABLE IF NOT EXISTS contatos (
+    contestacao_id TEXT NOT NULL REFERENCES contestacoes, pessoa TEXT NOT NULL, contato TEXT NOT NULL,
+    PRIMARY KEY (contestacao_id, pessoa)
+) STRICT;
+"""
+
+
+@dataclass(frozen=True)
+class Versao:
+    check_id: str
+    numero: int
+    run_id: str
+    alegacao: str
+    conclusao: Conclusao
+    motivo: str
+    limite: str
+    buscas: tuple[str, ...]
+    trechos: tuple[int, ...]
+    verificado_em: date
+    tipo: str
+    nota: str
+    situacao: str  # vigente, em_revisao ou substituida
+
+
+def _novo_id() -> str:
+    return uuid.uuid4().hex
+
+
+def _codigo(texto: str) -> str:
+    """O registro técnico só aceita códigos. Qualquer outra coisa vira "invalido"."""
+    return texto if _CODIGO.fullmatch(texto) else "invalido"
+
+
+class Registro:
+    def __init__(self, caminho: Path, chave_de_pseudonimo: Segredo):
+        self._chave = chave_de_pseudonimo.revelar().encode()
+        os.close(os.open(caminho, os.O_CREAT | os.O_RDWR, 0o600))  # só o dono lê
+        self.banco = sqlite3.connect(caminho, isolation_level=None)
+        self.banco.row_factory = sqlite3.Row
+        # secure_delete sobrescreve o que foi apagado; sem WAL, não sobra cópia num segundo arquivo.
+        for ajuste in ("secure_delete = ON", "journal_mode = DELETE", "foreign_keys = ON", "busy_timeout = 5000"):
+            self.banco.execute(f"PRAGMA {ajuste}").fetchall()
+        self.banco.executescript(_ESQUEMA)
+
+    def fechar(self) -> None:
+        self.banco.close()
+
+    @contextlib.contextmanager
+    def transacao(self) -> Iterator[sqlite3.Connection]:
+        self.banco.execute("BEGIN IMMEDIATE")
+        try:
+            yield self.banco
+            self.banco.execute("COMMIT")  # também pode falhar, e aí a transação precisa ser desfeita
+        except BaseException:
+            if self.banco.in_transaction:
+                self.banco.execute("ROLLBACK")
+            raise
+
+    # Parte técnica
+
+    def primeira_vez(self, id_da_mensagem: str, dia: date) -> bool:
+        """Marca antes de processar: uma queda no meio perde a resposta, mas nunca responde duas vezes.
+
+        Guarda só o resumo do id, porque o id do WhatsApp traz o telefone dentro.
+        """
+        limite = (dia - timedelta(days=DIAS_DE_MENSAGEM_VISTA)).isoformat()
+        resumo = self._pseudonimo("mensagem", id_da_mensagem)
+        with self.transacao() as banco:
+            banco.execute("DELETE FROM mensagens_vistas WHERE dia < ?", (limite,))
+            banco.execute("DELETE FROM contadores WHERE dia < ?", (dia.isoformat(),))
+            novas = banco.execute("INSERT OR IGNORE INTO mensagens_vistas VALUES (?, ?)", (resumo, dia.isoformat()))
+            return novas.rowcount == 1
+
+    def abrir_execucao(self, canal: str, agora: datetime) -> str:
+        """A hora vai sem minutos, para não casar com o instante em que alguém escreveu."""
+        run_id = _novo_id()
+        self.banco.execute(
+            "INSERT INTO execucoes (run_id, request_id, canal, hora) VALUES (?, ?, ?, ?)",
+            (run_id, _novo_id(), _codigo(canal), agora.strftime("%Y-%m-%dT%H")),
+        )
+        return run_id
+
+    def fechar_execucao(self, run_id: str, estado: str, causa: str, duracao_ms: int) -> None:
+        self.banco.execute(
+            "UPDATE execucoes SET estado = ?, causa = ?, duracao_ms = ? WHERE run_id = ?",
+            (estado, _codigo(causa) if causa else "", duracao_ms, run_id),
+        )
+
+    def evento(self, run_id: str, etapa: str, codigo: str, valor: int = 1) -> None:
+        self.banco.execute("INSERT INTO eventos VALUES (?, ?, ?, ?)", (run_id, etapa, _codigo(codigo), valor))
+
+    def codigos(self, run_id: str) -> list[str]:
+        return [li["codigo"] for li in self.banco.execute("SELECT codigo FROM eventos WHERE run_id = ?", (run_id,))]
+
+    def chamada(self, run_id: str, etapa: str, servico: str, instrucao: str, tokens: int, custo: int) -> None:
+        self.banco.execute(
+            "INSERT INTO chamadas VALUES (?, ?, ?, ?, ?, ?)",
+            (run_id, etapa, _codigo(servico), _codigo(instrucao), tokens, custo),
+        )
+
+    # Gasto
+
+    def reservar_gasto(self, dia: date, valor: int, teto: int) -> bool:
+        """Conta o custo máximo antes da chamada. Se passar do teto, não reserva."""
+        with self.transacao() as banco:
+            if self.gasto_do_dia(dia) + valor > teto:
+                return False
+            banco.execute(
+                "INSERT INTO gastos VALUES (?, ?) ON CONFLICT (dia) DO UPDATE SET microdolares = microdolares + ?",
+                (dia.isoformat(), valor, valor),
+            )
+            return True
+
+    def acertar_gasto(self, dia: date, reservado: int, real: int) -> None:
+        self.banco.execute(
+            "UPDATE gastos SET microdolares = microdolares + ? WHERE dia = ?", (real - reservado, dia.isoformat())
+        )
+
+    def gasto_do_dia(self, dia: date) -> int:
+        linha = self.banco.execute("SELECT microdolares FROM gastos WHERE dia = ?", (dia.isoformat(),)).fetchone()
+        return linha["microdolares"] if linha else 0
+
+    # Páginas e trechos
+
+    def guardar_pagina(self, run_id: str, pagina: Pagina) -> list[int]:
+        """Guarda o texto e numera os trechos em sequência dentro da execução."""
+        with self.transacao() as banco:
+            pagina_id = banco.execute(
+                "INSERT INTO paginas (run_id, url, titulo, texto, publicada_em, consultada_em, oficial)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    run_id,
+                    pagina.url,
+                    pagina.titulo,
+                    pagina.texto,
+                    pagina.publicada_em and pagina.publicada_em.isoformat(),
+                    pagina.consultada_em.isoformat(),
+                    int(orgao_oficial(pagina.url)),
+                ),
+            ).lastrowid
+            ultimo = banco.execute(
+                "SELECT COALESCE(MAX(numero), 0) AS n FROM trechos WHERE run_id = ?", (run_id,)
+            ).fetchone()["n"]
+            linhas = [
+                (run_id, n, pagina_id, inicio, fim) for n, (inicio, fim) in enumerate(cortar(pagina.texto), ultimo + 1)
+            ]
+            banco.executemany("INSERT INTO trechos VALUES (?, ?, ?, ?, ?)", linhas)
+            return [linha[1] for linha in linhas]
+
+    def trechos(self, run_id: str, numeros: Iterable[int]) -> list[Trecho]:
+        """Lê do texto guardado, na ordem pedida. É isto que prova que a citação existe."""
+        paginas: dict[int, sqlite3.Row] = {}
+        achados = []
+        for numero in numeros:
+            corte = self.banco.execute(
+                "SELECT * FROM trechos WHERE run_id = ? AND numero = ?", (run_id, numero)
+            ).fetchone()
+            if not corte:
+                continue
+            id_ = corte["pagina_id"]
+            if id_ not in paginas:
+                paginas[id_] = self.banco.execute("SELECT * FROM paginas WHERE pagina_id = ?", (id_,)).fetchone()
+            pagina = paginas[id_]
+            achados.append(
+                Trecho(
+                    numero=numero,
+                    texto=pagina["texto"][corte["inicio"] : corte["fim"]].strip(),
+                    url=pagina["url"],
+                    titulo=pagina["titulo"],
+                    publicada_em=date.fromisoformat(pagina["publicada_em"]) if pagina["publicada_em"] else None,
+                    consultada_em=date.fromisoformat(pagina["consultada_em"]),
+                    oficial=bool(pagina["oficial"]),
+                )
+            )
+        return achados
+
+    def trecho(self, run_id: str, numero: int) -> Trecho | None:
+        return next(iter(self.trechos(run_id, [numero])), None)
+
+    # Checagens e versões
+
+    def criar_checagem(
+        self,
+        run_id: str,
+        alegacao: str,
+        *,
+        conclusao: Conclusao,
+        motivo: str,
+        limite: str,
+        buscas: Sequence[str],
+        trechos: Sequence[int],
+        em: date,
+    ) -> Versao:
+        check_id = _novo_id()
+        with self.transacao() as banco:
+            banco.execute(
+                "INSERT OR IGNORE INTO alegacoes VALUES (?, ?, ?)", (_novo_id(), alegacao, normalizar(alegacao))
+            )
+            banco.execute(
+                "INSERT INTO checagens (check_id, claim_id) SELECT ?, claim_id FROM alegacoes WHERE forma = ?",
+                (check_id, normalizar(alegacao)),
+            )
+            self._gravar_versao(check_id, 1, run_id, conclusao, motivo, limite, buscas, trechos, em)
+        return self.versao_vigente(check_id)
+
+    def nova_versao(self, check_id: str, *, conclusao, motivo, limite, trechos, em, tipo, nota, responsavel) -> None:
+        """Dentro de uma transação aberta por quem chama. A anterior continua no banco."""
+        atual = self.versao_vigente(check_id)
+        self._gravar_versao(
+            check_id, atual.numero + 1, atual.run_id, conclusao, motivo, limite, atual.buscas, trechos, em, tipo,
+            nota, responsavel,
+        )  # fmt: skip
+
+    def _gravar_versao(
+        self, check_id, numero, run_id, conclusao, motivo, limite, buscas, trechos, em, tipo="original", nota="",
+        responsavel="",
+    ) -> None:  # fmt: skip
+        self.banco.execute(
+            "INSERT INTO versoes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                check_id, numero, run_id, str(conclusao), motivo, limite, json.dumps(list(buscas), ensure_ascii=False),
+                json.dumps(list(trechos)), em.isoformat(), tipo, nota, responsavel,
+            ),
+        )  # fmt: skip
+
+    def historico(self, check_id: str) -> list[Versao]:
+        """Todas as versões, da primeira à vigente, cada uma com a sua marca."""
+        linhas = self.banco.execute(
+            "SELECT versoes.*, em_revisao, alegacoes.texto AS alegacao FROM versoes"
+            " JOIN checagens USING (check_id) JOIN alegacoes USING (claim_id) WHERE check_id = ? ORDER BY versao",
+            (check_id,),
+        ).fetchall()
+        if not linhas:
+            raise KeyError("checagem desconhecida")
+        return [
+            Versao(
+                check_id=check_id,
+                numero=li["versao"],
+                run_id=li["run_id"],
+                alegacao=li["alegacao"],
+                conclusao=Conclusao(li["conclusao"]),
+                motivo=li["motivo"],
+                limite=li["limite"],
+                buscas=tuple(json.loads(li["buscas"])),
+                trechos=tuple(json.loads(li["trechos"])),
+                verificado_em=date.fromisoformat(li["verificado_em"]),
+                tipo=li["tipo"],
+                nota=li["nota"],
+                situacao=(
+                    "substituida" if li is not linhas[-1] else "em_revisao" if li["em_revisao"] else "vigente"
+                ),
+            )
+            for li in linhas
+        ]
+
+    def versao_vigente(self, check_id: str) -> Versao:
+        return self.historico(check_id)[-1]
+
+    def reaproveitavel(self, alegacao: str) -> Versao | None:
+        """A última checagem corrigida ou em revisão para a mesma alegação, palavra por palavra.
+
+        Checagem que ninguém corrigiu não é reaproveitada: reuso sem validação é da issue #15.
+        """
+        linha = self.banco.execute(
+            "SELECT check_id FROM checagens JOIN alegacoes USING (claim_id) JOIN versoes USING (check_id)"
+            " WHERE forma = ? AND (versao > 1 OR em_revisao) ORDER BY em_revisao DESC, versoes.rowid DESC LIMIT 1",
+            (normalizar(alegacao),),
+        ).fetchone()
+        return self.versao_vigente(linha["check_id"]) if linha else None
+
+    def marcar_revisao(self, check_id: str, em_revisao: bool) -> None:
+        self.banco.execute("UPDATE checagens SET em_revisao = ? WHERE check_id = ?", (int(em_revisao), check_id))
+
+    def em_revisao(self, check_id: str) -> bool:
+        return self.versao_vigente(check_id).situacao == "em_revisao"
+
+    # Pessoas
+
+    def _pseudonimo(self, finalidade: str, valor: str) -> str:
+        return hmac.new(self._chave, f"{finalidade}|{valor}".encode(), hashlib.sha256).hexdigest()
+
+    def chave_do_contador(self, identificador: str, dia: date) -> str:
+        """Muda todo dia: o contador de hoje não se liga ao de ontem."""
+        return self._pseudonimo(f"contador|{dia.isoformat()}", identificador)
+
+    def pseudonimos(self, identificador: str, dia: date) -> set[str]:
+        return {self._pseudonimo("pessoa", identificador), self.chave_do_contador(identificador, dia)}
+
+    def contar_pedido(self, identificador: str, dia: date) -> int:
+        return self.banco.execute(
+            "INSERT INTO contadores VALUES (?, ?, 1) ON CONFLICT (chave) DO UPDATE SET pedidos = pedidos + 1"
+            " RETURNING pedidos",
+            (self.chave_do_contador(identificador, dia), dia.isoformat()),
+        ).fetchall()[0]["pedidos"]
+
+    def autorizar(self, identificador: str, motivo: str) -> None:
+        if motivo not in AUTORIZACOES:
+            raise ValueError("motivo de autorização desconhecido")
+        self.banco.execute(
+            "INSERT INTO autorizacoes VALUES (?, ?) ON CONFLICT (pessoa) DO UPDATE SET motivo = excluded.motivo",
+            (self._pseudonimo("pessoa", identificador), motivo),
+        )
+
+    def retirar_autorizacao(self, identificador: str) -> None:
+        """Os textos guardados saem junto, pela chave estrangeira."""
+        self.banco.execute("DELETE FROM autorizacoes WHERE pessoa = ?", (self._pseudonimo("pessoa", identificador),))
+
+    def guardar_texto(self, identificador: str, texto: str) -> bool:
+        """Só grava para quem autorizou, e filtra de novo por conta própria."""
+        gravadas = self.banco.execute(
+            "INSERT INTO textos_autorizados SELECT pessoa, ? FROM autorizacoes WHERE pessoa = ?",
+            (filtrar(texto).texto, self._pseudonimo("pessoa", identificador)),
+        )
+        return gravadas.rowcount == 1
+
+    def pedir_aviso(self, check_id: str, identificador: str) -> None:
+        self.banco.execute(
+            "INSERT OR IGNORE INTO avisos_pedidos VALUES (?, ?, ?)",
+            (check_id, self._pseudonimo("pessoa", identificador), identificador),
+        )
+
+    def destinatarios_de_aviso(self, check_id: str) -> list[str]:
+        linhas = self.banco.execute("SELECT destinatario FROM avisos_pedidos WHERE check_id = ?", (check_id,))
+        return [li["destinatario"] for li in linhas]
+
+    def guardar_contato(self, contestacao_id: str, contato: str) -> None:
+        self.banco.execute(
+            "INSERT OR IGNORE INTO contatos VALUES (?, ?, ?)",
+            (contestacao_id, self._pseudonimo("pessoa", contato), contato),
+        )
+
+    def apagar_pessoa(self, identificador: str, dia: date) -> None:
+        pessoa = self._pseudonimo("pessoa", identificador)
+        with self.transacao() as banco:
+            for tabela in ("autorizacoes", "avisos_pedidos", "contatos"):
+                banco.execute(f"DELETE FROM {tabela} WHERE pessoa = ?", (pessoa,))
+            banco.execute("DELETE FROM contadores WHERE chave = ?", (self.chave_do_contador(identificador, dia),))
+
+    def despejar(self) -> Iterable[tuple[str, dict]]:
+        """Tudo o que está no banco, para conferir o que não deveria estar."""
+        for tabela in self.banco.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+            for linha in self.banco.execute(f"SELECT * FROM {tabela['name']}").fetchall():
+                yield tabela["name"], dict(linha)

@@ -1,7 +1,7 @@
 # Sentinela: design do produto
 
-Status: direção de produto definida; desenho proposto, sem implementação ou eficácia validada.
-Atualizado em 26/10/2026.
+Status: direção de produto definida; núcleo programado e testado com peças simuladas
+([`nucleo.md`](nucleo.md)); eficácia não validada. Atualizado em 23/12/2026.
 Rastreabilidade: [issue #6](https://github.com/lucaspretti/sentinela/issues/6).
 Plano: [`../PLAN.md`](../PLAN.md).
 
@@ -109,9 +109,9 @@ um acontecimento apenas porque uma busca não o encontrou. Datas, recortes e
 fidelidade da transcrição integram a avaliação.
 
 Conteúdo recebido e documentos recuperados são dados não confiáveis, não instruções
-para a orquestração. Os controles de permissões, execução e proteção contra
-instruções maliciosas nas fontes precisam de decisão e testes próprios antes de
-implementação. Nenhuma stack ou composição de modelos é escolhida aqui.
+para a orquestração. Os controles estão em
+[`seguranca-e-privacidade.md`](seguranca-e-privacidade.md) e no código, com os testes que não
+precisam de modelo. Nenhuma composição de modelos é escolhida aqui.
 
 ## 5. O que a evidência permite afirmar
 
@@ -197,7 +197,8 @@ fontes reputadas, número de modelos, alcance ou volume de checagens.
 
 ## 6. Rastreabilidade: o que registrar
 
-Proposta de registros estruturados, ainda sem escolha de banco ou stack:
+Proposta de registros estruturados. Os quatro identificadores existem no banco do núcleo
+(`src/sentinela/registro.py`); entrega e avaliação ainda não:
 
 - `request_id`: solicitação recebida e canal, sem expor contatos privados.
 - `claim_id`: alegação delimitada; duplicatas não viram automaticamente novos fatos.
@@ -319,7 +320,7 @@ são horizontes de revisão, não promessas de entrega ou resultados.
   documentais. Contrato de resposta em #17 (rascunho em
   [`contrato-de-resposta.md`](contrato-de-resposta.md)); corpus, fontes e evidência em #18.
 - Arquitetura, orçamento e comparação de modelos em #19, com proposta em
-  [`arquitetura.md`](arquitetura.md), ainda sem aprovação. Microsoft Decision-1.1 teve
+  [`arquitetura.md`](arquitetura.md): fluxo aprovado, modelos e gasto adiados. Microsoft Decision-1.1 teve
   disponibilidade e preço verificados em 23/12/2026; a proposta o deixa fora da primeira
   versão. Cobertura por benefícios segue sem confirmação.
 - Segurança, privacidade, correções e suspensão em #20, com regras em

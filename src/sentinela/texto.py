@@ -1,0 +1,195 @@
+"""De HTML para texto, e de texto para trechos numeráveis."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import unicodedata
+from collections import Counter
+from collections.abc import Sequence
+from datetime import date
+from html.parser import HTMLParser
+
+from .filtro import sem_invisiveis
+
+_SEM_FECHAMENTO = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
+}  # fmt: skip
+_IGNORADOS = {"script", "style", "noscript", "template", "svg", "iframe", "object", "select", "textarea"}
+_EM_LINHA = {
+    "a", "abbr", "b", "bdi", "cite", "code", "data", "em", "font", "i", "mark", "q", "s", "small", "span",
+    "strong", "sub", "sup", "time", "u", "var",
+}  # fmt: skip
+_ESCONDIDO = re.compile(r"display:none|visibility:hidden|opacity:0(?:\.0+)?(?:;|$|!)|font-size:0(?:px|em|%|;|$|!)")
+_DATAS = {"article:published_time", "datepublished", "date", "dc.date", "dcterms.created", "publish-date"}
+
+# Só os conjuntos de caracteres que páginas brasileiras usam. A página escolhe o nome, e o Python
+# conhece decodificadores que não foram feitos para texto hostil.
+_CONJUNTOS = {"utf-8": "utf-8-sig", "utf8": "utf-8-sig", "us-ascii": "cp1252"}
+_CONJUNTOS |= dict.fromkeys(("iso-8859-1", "iso-8859-15", "latin1", "latin-1", "windows-1252", "cp1252"), "cp1252")
+
+# "Publicado em 30/10/2022 10:00", sozinha na linha, como no site do TSE.
+_LINHA_DE_DATA = re.compile(
+    r"(?:publicad[oa](?: em)?:? ?)?(\d{2})/(\d{2})/(\d{4})(?:[ ,-]*(?:às )?\d{1,2}[h:]\d{0,2}(?:min)?)?", re.I
+)
+
+TAMANHO_DO_TRECHO = 700
+
+
+class _Leitor(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.partes: list[str] = []
+        self.titulo: list[str] = []
+        self.datas: list[str] = []
+        self.json_ld: list[str] = []
+        self._ocultos: list[str] = []  # pilha aberta dentro de um pedaço que ninguém vê
+        self._abertos: Counter[str] = Counter()  # o mesmo, contado: procurar na pilha seria lento
+        self._no_titulo = False
+        self._no_json = False
+
+    def handle_starttag(self, tag, attrs):
+        atributos = {nome: valor or "" for nome, valor in attrs}
+        if tag == "meta":
+            nome = (atributos.get("property") or atributos.get("name") or atributos.get("itemprop") or "").lower()
+            if nome in _DATAS:
+                self.datas.append(atributos.get("content", ""))
+        if tag == "script" and atributos.get("type", "").lower() == "application/ld+json":
+            self._no_json = True
+        if tag == "title" and not self._ocultos:
+            self._no_titulo = True
+        if tag not in _EM_LINHA:
+            self.partes.append("\n")
+        if tag in _SEM_FECHAMENTO:
+            return
+        estilo = re.sub(r"\s", "", atributos.get("style", "").lower())
+        if (
+            self._ocultos
+            or tag in _IGNORADOS
+            or "hidden" in atributos
+            or atributos.get("aria-hidden", "").lower() == "true"
+            or _ESCONDIDO.search(estilo)
+        ):
+            self._ocultos.append(tag)
+            self._abertos[tag] += 1
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._no_titulo = False
+        if tag == "script":
+            self._no_json = False
+        if tag not in _EM_LINHA:
+            self.partes.append("\n")
+        while self._abertos[tag]:
+            fechada = self._ocultos.pop()
+            self._abertos[fechada] -= 1
+            if fechada == tag:
+                break
+
+    def handle_data(self, data):
+        if self._no_json:
+            self.json_ld.append(data)
+        elif self._no_titulo:
+            self.titulo.append(data)
+        elif not self._ocultos:
+            self.partes.append(data)
+
+
+def _data(texto: str) -> date | None:
+    try:
+        return date.fromisoformat(texto.strip()[:10])
+    except ValueError:
+        return None
+
+
+def _data_em_json(textos: list[str]) -> list[str]:
+    achadas: list[str] = []
+    for texto in textos:
+        try:
+            pendentes = [json.loads(texto)]
+        except (ValueError, RecursionError):
+            continue
+        while pendentes:
+            item = pendentes.pop()
+            if isinstance(item, dict):
+                if isinstance(item.get("datePublished"), str):
+                    achadas.append(item["datePublished"])
+                pendentes += item.values()
+            elif isinstance(item, list):
+                pendentes += item
+    return achadas
+
+
+def _decodificar(corpo: bytes, conjunto: str | None) -> str:
+    declarado = re.search(rb"charset=[\"']?([\w-]+)", corpo[:2048])
+    for nome in (conjunto, declarado and declarado[1].decode("ascii"), "utf-8"):
+        if nome and nome.lower() in _CONJUNTOS:
+            try:
+                return corpo.decode(_CONJUNTOS[nome.lower()])
+            except UnicodeDecodeError:
+                continue
+    return corpo.decode("cp1252", errors="replace")
+
+
+def arrumar(texto: str) -> str:
+    linhas = (re.sub(r"[^\S\n]+", " ", li).strip() for li in sem_invisiveis(texto).split("\n"))
+    return "\n".join(filter(None, linhas))
+
+
+def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[str, str, date | None]:
+    """Título, texto visível e data de publicação, quando a página informa."""
+    cru = _decodificar(corpo, conjunto)
+    if not html:
+        return "", arrumar(cru), None
+    leitor = _Leitor()
+    leitor.feed(cru)
+    leitor.close()
+    texto = arrumar("".join(leitor.partes))
+    datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
+    if not datas:
+        linhas = (_LINHA_DE_DATA.fullmatch(li) for li in texto.split("\n"))
+        datas = [d for m in linhas if m and (d := _data(f"{m[3]}-{m[2]}-{m[1]}"))][:1]
+    titulo = arrumar("".join(leitor.titulo)).replace("\n", " ")
+    # Havendo mais de uma data, vale a mais nova: barra mais, e o erro fica do lado seguro.
+    return titulo, texto, max(datas, default=None)
+
+
+def cortar(texto: str, tamanho: int = TAMANHO_DO_TRECHO) -> list[tuple[int, int]]:
+    """Início e fim de cada trecho. Corta entre linhas ou frases sempre que dá."""
+    cortes: list[tuple[int, int]] = []
+    inicio = 0
+    while inicio < len(texto):
+        fim = min(inicio + tamanho, len(texto))
+        if fim < len(texto):
+            pedaco = texto[inicio:fim]
+            quebra = max(pedaco.rfind("\n"), max((m.end() - 1 for m in re.finditer(r"[.!?;] ", pedaco)), default=-1))
+            if quebra < tamanho // 3:
+                quebra = pedaco.rfind(" ")
+            if quebra > 0:
+                fim = inicio + quebra + 1
+        if texto[inicio:fim].strip():
+            cortes.append((inicio, fim))
+        inicio = fim
+    return cortes
+
+
+def normalizar(texto: str) -> str:
+    """Forma de comparação: sem acento, maiúscula nem pontuação. Números e % ficam."""
+    sem_acento = "".join(
+        c for c in unicodedata.normalize("NFKD", sem_invisiveis(texto)) if not unicodedata.combining(c)
+    )
+    return " ".join(re.sub(r"[^\w%$]+", " ", sem_acento.casefold()).split())
+
+
+def termos(texto: str) -> set[str]:
+    return {p for p in normalizar(texto).split() if len(p) > 3 or p.isdigit()}
+
+
+def ordenar_por_assunto(textos: Sequence[str], assunto: str) -> list[int]:
+    """Índices, do que mais trata do assunto ao que menos. Palavra rara pesa mais que comum."""
+    procurados = termos(assunto)
+    achados = [procurados & termos(t) for t in textos]
+    em_quantos = Counter(p for a in achados for p in a)
+    peso = {p: math.log(1 + len(textos) / n) for p, n in em_quantos.items()}
+    return sorted(range(len(textos)), key=lambda i: -sum(peso[p] for p in achados[i]))

@@ -1,0 +1,114 @@
+# O núcleo de checagem
+
+Versão 0.1, 23/12/2026. Issue #21. Código em `src/sentinela/`, testes em `tests/`.
+
+**O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
+modelo pago. **O que não existe:** a ligação com um modelo, com uma busca e com o WhatsApp.
+Essas três peças são simuladas nos testes. Nenhuma checagem real foi feita, e a qualidade das
+conclusões não foi medida.
+
+## Como rodar
+
+```bash
+uv run pytest
+```
+
+Não precisa de internet, chave nem conta. Os testes impedem qualquer conexão para fora do
+próprio computador. O único programa usado além do Python é o `pytest`, e só nos testes.
+
+## O caminho de uma mensagem
+
+| Passo | Arquivo | O que garante |
+|---|---|---|
+| Aviso do canal | `avisos.py` | Só entra aviso com assinatura certa |
+| Entrada | `nucleo.py` | Uma resposta por mensagem, limite por pessoa, tamanho e idade máximos |
+| Filtro | `filtro.py` | Telefone, e-mail, documento, endereço, conta e chave saem antes do modelo |
+| Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado |
+| Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados |
+| Conferência | `conferencia.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação |
+| Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
+| Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
+| Registro | `registro.py` | Guarda a checagem, não a pessoa |
+| Correção | `correcao.py` | Versão nova ligada à anterior; evidência antes da identidade |
+
+`tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`
+e `Canal`). `config.py` reúne os limites. **O teto diário de gasto começa em zero:** enquanto
+ninguém autorizar um valor, a primeira chamada paga para o sistema.
+
+## Operar a chave de parada
+
+```bash
+uv run sentinela ver --arquivo parada.json
+uv run sentinela parar --arquivo parada.json --causa "motivo"
+uv run sentinela parar --arquivo parada.json --causa "vazamento" --tudo
+uv run sentinela suspender --arquivo parada.json --fonte exemplo.com
+uv run sentinela religar --arquivo parada.json
+```
+
+`religar` pergunta quem é, a causa e qual teste novo passou, e recusa funcionar sem uma pessoa no
+terminal. O arquivo não existe até alguém ligar pela primeira vez: sem ele, o sistema está parado.
+Se não der para gravar uma parada, por disco cheio, o arquivo é renomeado para `parada.tirado`. Assim o
+próximo processo também começa parado, e o histórico volta quando alguém religar.
+
+## O que foi provado
+
+- Os 30 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
+  cada. Um teste extra falha se algum caso ficar de fora.
+- **Controle negativo, em 23/12/2026:** 61 defesas foram desligadas numa cópia do código, uma por vez,
+  e a suíte acusou todas. Cada um dos 30 casos tem ao menos uma defesa cuja falta o próprio teste
+  percebe.
+- **Revisão independente, em 23/12/2026,** feita por outro agente de IA que não escreveu o código, e
+  não por uma pessoa: achou nove defeitos reais, todos corrigidos com um teste que falhava antes.
+  Não achou acesso à rede interna, envio em dobro nem gasto acima do teto.
+- O filtro não altera nenhuma das 62 alegações do corpus.
+- Os exemplos do [contrato](contrato-de-resposta.md) saem do código palavra por palavra.
+- **Leitura real, sem simulação, em 23/12/2026:** abriu TSE, INSS, Câmara, Senado e Planalto; recusou
+  certificado vencido, certificado de outro site e dois nomes públicos que apontam para o próprio
+  computador.
+
+## O que não foi provado
+
+- Que o trecho citado **sustenta** a frase. O código prova que ele existe. O resto é da #24.
+- Os 9 casos de `comportamento`, que precisam de modelo (#19).
+- O envio real, o servidor que recebe os avisos e o uso por muitas pessoas ao mesmo tempo (#23).
+- O ensaio de parada e de correção com uma pessoa, que a #20 pede antes de qualquer piloto.
+
+## Limites conhecidos
+
+- **O filtro não reconhece nome de pessoa nem número escrito por extenso.**
+- **O STF recusa programas** (resposta 403). Não contornamos o bloqueio. Falta decidir como citar
+  decisões dele, por cópia arquivada ou pelo texto que o serviço de busca devolver.
+- O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
+  frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
+- PDF não é lido. Muitos documentos oficiais só existem assim.
+- Página sem data conhecida é aceita. Só é barrada a que diz, ou que a busca estima, ser posterior.
+- A escolha de trechos compara palavras. Na Constituição, com 1.365 trechos, o artigo certo ficou em
+  1º lugar com uma consulta bem escrita e em 109º só com a frase da pessoa. Depende do modelo
+  escrever boas consultas.
+- Se o sistema cair no meio de uma checagem, aquela mensagem fica sem resposta. É de propósito: a
+  alternativa seria arriscar responder duas vezes.
+- Entre a última leitura da chave de parada e o envio há um instante em que uma parada não alcança a
+  mensagem que já saiu.
+- Parar um **tema** ainda não existe, só uma fonte, uma checagem ou o sistema.
+- O registro permite guardar quem pediu aviso de correção, mas nada envia esse aviso ainda.
+- Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa
+  pedir exclusão, isso conflita com o histórico. Fica para a consulta jurídica (#20).
+- Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos.
+
+## Decisões técnicas e fontes
+
+| Decisão | Base | Contraponto ou limite |
+|---|---|---|
+| O núcleo depende só de interfaces próprias, e modelo, busca e canal entram por elas | Aniche, *Effective Software Testing*, 2022, cap. 7: se o domínio depende só de portas, dá para exercitar todo o comportamento simulando as portas. Cap. 6: simular a interface própria, não a peça de terceiros | O cap. 6 também diz que realismo vence isolamento. Por isso banco, arquivos e leitor de páginas são os de verdade nos testes |
+| Banco de verdade nos testes | Khorikov, *Unit Testing Principles, Practices, and Patterns*, 2020, cap. 8: simular um banco que é só seu tira a proteção do teste | Testes um pouco mais lentos: a suíte leva entre 5 e 20 segundos, conforme a máquina |
+| Resolver o nome uma vez, conferir o IP e conectar nesse IP; repetir a cada redirecionamento | Satheesh Kumar e Sekar, *Breaking the Model Context Protocol*, 2026, cap. 9: devolver o IP validado, e não um sim ou não, é o que fecha a brecha | A função pronta do Python que diz se um IP é público aceita endereços que levam para dentro, como NAT64 e multicast. Foi preciso restringir mais |
+| Guardar o id da mensagem na transação que a aceita | Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Exactly-Once Message Processing Revisited" | O livro repete com segurança porque o efeito está no banco. Envio não se desfaz, então aqui não se repete |
+| Guardar só um resumo do id | O [exemplo da própria Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/text) traz o telefone dentro do id, em base64 | Conferido decodificando o exemplo |
+| Apagar o dado pessoal antes do modelo | [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), seção 4 | Siyan et al., [PAPILLON](https://arxiv.org/abs/2410.17127), 2024: apagar detalhes pode piorar a resposta do modelo. Medir na #24 |
+| Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
+
+**Duas falhas achadas no caminho.** A primeira versão do filtro travava com uma mensagem feita de
+propósito, porque as expressões regulares tinham repetição sem limite. Uma página com cem mil elementos
+escondidos também travava o leitor. Corrigidas, com teste. Os livros
+consultados não tratam desse ataque; a referência usual é a
+[página da OWASP](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS).

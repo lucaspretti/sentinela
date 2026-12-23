@@ -1,0 +1,479 @@
+"""O fluxo de uma checagem, do recebimento à resposta. A ordem é fixa e está toda aqui.
+
+    receber → filtrar → entender → buscar → abrir → concluir → conferir → responder → registrar
+
+O modelo aparece em duas etapas e só devolve dados. Quem busca, abre, envia e para é o código.
+Os passos seguem docs/arquitetura.md, e os controles, docs/seguranca-e-privacidade.md.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from . import resposta
+from .conferencia import Alegacao, Parecer, Reprovada, conferir_conclusao, conferir_entendimento, conferir_texto
+from .config import Config
+from .enderecos import EnderecoRecusado, host_de, separar_links
+from .filtro import filtrar, tem_dado_pessoal
+from .leitura import PaginaRecusada
+from .parada import ChaveDeParada, Nivel
+from .registro import Registro
+from .texto import ordenar_por_assunto
+from .tipos import (
+    Busca,
+    Canal,
+    Conclusao,
+    FalhaTecnica,
+    Leitor,
+    Mensagem,
+    ModeloQueConclui,
+    ModeloQueEntende,
+    Pagina,
+    PedidoDeConclusao,
+    Recusa,
+    SaidaDoModelo,
+    Trecho,
+)
+
+ENVIO_FALHOU = "envio_falhou"
+
+
+@dataclass(frozen=True)
+class Resultado:
+    """O que aconteceu com uma mensagem. `respondida` quer dizer que o canal aceitou o envio."""
+
+    estado: str
+    causa: str = ""
+    run_id: str = ""
+    check_ids: tuple[str, ...] = ()
+
+
+class _Parou(Exception):
+    """O sistema está parado. `aqui`: foi esta execução que parou, então cabe avisar da pausa."""
+
+    def __init__(self, causa: str, *, aqui: bool = False):
+        super().__init__(causa)
+        self.causa = causa
+        self.aqui = aqui
+
+
+@dataclass
+class _Execucao:
+    run_id: str
+    inicio: datetime
+    referencia: date
+    ultima_falha: str = ""
+
+
+@dataclass
+class _Medidor:
+    """O que uma alegação já consumiu."""
+
+    buscas: int = 0
+    paginas: int = 0
+    tokens: int = 0
+    vistas: set[str] = field(default_factory=set)
+
+
+class Nucleo:
+    def __init__(
+        self,
+        *,
+        entendem: Sequence[ModeloQueEntende],
+        concluem: Sequence[ModeloQueConclui],
+        busca: Busca,
+        leitor: Leitor,
+        canal: Canal,
+        registro: Registro,
+        parada: ChaveDeParada,
+        config: Config,
+        agora: Callable[[], datetime],
+    ):
+        """`entendem` e `concluem` trazem o modelo principal primeiro e a reserva depois."""
+        self._entendem = entendem
+        self._concluem = concluem
+        self._busca = busca
+        self._leitor = leitor
+        self._canal = canal
+        self._registro = registro
+        self._parada = parada
+        self._config = config
+        self._limites = config.limites
+        self._agora = agora
+        self._fuso = ZoneInfo(config.fuso)
+
+    # Entrada
+
+    def atender(self, mensagem: Mensagem) -> Resultado:
+        hoje = self._hoje()
+        # Marcada antes de tudo: o que chega durante a parada não volta como fila depois.
+        if not self._registro.primeira_vez(mensagem.id, hoje):
+            return Resultado("repetida")
+        estado = self._parada.estado()
+        if estado.nivel >= Nivel.TUDO:
+            return Resultado("parada", estado.causa)
+        if self._agora() - mensagem.recebida_em > timedelta(hours=self._limites.idade_maxima_horas):
+            return Resultado("vencida")
+        excesso = self._registro.contar_pedido(mensagem.remetente, hoje) - self._limites.pedidos_por_pessoa_por_dia
+        if excesso > 0:
+            if excesso == 1 and estado.nivel < Nivel.RESPOSTAS:
+                self._avisar(mensagem, resposta.LIMITE)
+            return Resultado("limite_por_pessoa")
+        if estado.nivel >= Nivel.RESPOSTAS:
+            self._avisar_pausa(mensagem)
+            return Resultado("parada", estado.causa)
+
+        inicio = self._agora()
+        execucao = _Execucao(
+            self._registro.abrir_execucao(mensagem.canal, inicio), inicio, mensagem.data_de_referencia or hoje
+        )
+        resultado = self._executar(execucao, mensagem)
+        self._registro.fechar_execucao(
+            execucao.run_id, resultado.estado, resultado.causa, int((self._agora() - inicio).total_seconds() * 1000)
+        )
+        return resultado
+
+    def _executar(self, ex: _Execucao, mensagem: Mensagem) -> Resultado:
+        try:
+            return self._checar(ex, mensagem)
+        except _Parou as parou:
+            if parou.aqui:
+                self._avisar_pausa(mensagem)
+            return Resultado("parada", parou.causa, ex.run_id)
+        except FalhaTecnica as falha:
+            if falha.causa == ENVIO_FALHOU:  # pode ter chegado: um segundo texto confundiria
+                self._registro.evento(ex.run_id, "responder", ENVIO_FALHOU)
+                return Resultado(ENVIO_FALHOU, "", ex.run_id)
+            causa = falha.causa
+        except Exception as erro:  # o texto do erro pode trazer a mensagem ou uma chave: só o tipo fica
+            causa = f"erro_{type(erro).__name__}"
+        self._registro.evento(ex.run_id, "execucao", causa)
+        self._avisar(mensagem, resposta.FALHA)
+        return Resultado("falha_tecnica", causa, ex.run_id)
+
+    # O fluxo
+
+    def _checar(self, ex: _Execucao, mensagem: Mensagem) -> Resultado:
+        if len(mensagem.texto) > self._limites.caracteres_por_mensagem:
+            return self._recusar(ex, mensagem, "mensagem_grande", resposta.MENSAGEM_GRANDE)
+
+        texto, links = separar_links(mensagem.texto)
+        filtrado = filtrar(texto)
+        for tipo, quantos in filtrado.removidos.items():
+            self._registro.evento(ex.run_id, "filtro", f"removido:{tipo}", quantos)
+        paginas = [
+            filtrar(p.texto[: self._limites.caracteres_por_link]).texto
+            for link in links[: self._limites.links_por_mensagem]
+            if (p := self._abrir(ex, "link", link))
+        ]
+        if links and not paginas and not _tem_frase(filtrado.texto):
+            return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
+
+        medidor = _Medidor()
+        saida = self._chamar(ex, medidor, "entender", self._entendem, filtrado.texto, paginas)
+        try:
+            entendido = conferir_entendimento(saida.conteudo)
+        except Reprovada as reprovada:
+            raise FalhaTecnica(reprovada.codigo) from None
+        if isinstance(entendido, Recusa):
+            return self._recusar(ex, mensagem, str(entendido), resposta.RECUSAS[entendido])
+
+        alegacoes = entendido[: self._limites.alegacoes_por_mensagem]
+        itens = [self._item(ex, a) for a in alegacoes]
+        self._guardar_se_autorizado(mensagem, filtrado.texto)
+        if all(isinstance(i, resposta.NaoChecada) and i.razao == resposta.FALHA_NO_ITEM for i in itens):
+            raise FalhaTecnica(ex.ultima_falha)
+        self._responder(ex, mensagem, itens, sobraram=len(entendido) > len(alegacoes))
+        checadas = tuple(i.versao.check_id for i in itens if isinstance(i, resposta.Checada))
+        return Resultado("respondida" if checadas else "sem_fonte", "", ex.run_id, checadas)
+
+    def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
+        self._avisar(mensagem, texto)
+        return Resultado("recusada", causa, ex.run_id)
+
+    def _item(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
+        """Uma falha numa alegação não apaga as outras."""
+        try:
+            return self._checar_alegacao(ex, alegacao)
+        except FalhaTecnica as falha:
+            ex.ultima_falha = falha.causa
+            self._registro.evento(ex.run_id, "alegacao", falha.causa)
+            return resposta.NaoChecada(alegacao.texto, resposta.FALHA_NO_ITEM)
+
+    def _checar_alegacao(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
+        anterior = self._registro.reaproveitavel(alegacao.texto)
+        if anterior and anterior.situacao == "em_revisao":
+            return resposta.NaoChecada(alegacao.texto, resposta.EM_REVISAO)
+        if anterior:
+            fontes = self._fontes(anterior.run_id, anterior.trechos)
+            if not any(self._suspensa(f.url) for f in fontes):
+                self._registro.evento(ex.run_id, "alegacao", "versao_corrigida")
+                return resposta.Checada(anterior, fontes)
+
+        medidor = _Medidor()
+        numeros: list[int] = []
+        buscas: list[str] = []
+        consultas: Sequence[str] = alegacao.consultas
+        parecer: Parecer | None = None
+        for ultima_rodada in (False, True):
+            buscas += consultas
+            numeros += self._buscar_e_abrir(ex, medidor, consultas)
+            if not numeros:
+                self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
+                return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
+            parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
+            if parecer.conclusao != Conclusao.INCONCLUSIVO or not parecer.novas_consultas:
+                break
+            consultas = parecer.novas_consultas
+
+        versao = self._registro.criar_checagem(
+            ex.run_id,
+            alegacao.texto,
+            conclusao=parecer.conclusao,
+            motivo=parecer.motivo,
+            limite=parecer.limite,
+            buscas=buscas,
+            trechos=parecer.trechos,
+            em=self._hoje(),
+        )
+        return resposta.Checada(versao, self._fontes(versao.run_id, versao.trechos))
+
+    def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str]) -> list[int]:
+        numeros: list[int] = []
+        for consulta in consultas:
+            if medidor.buscas >= self._limites.buscas_por_alegacao:
+                break
+            medidor.buscas += 1
+            for achado in self._pesquisar(ex, consulta):
+                if medidor.paginas >= self._limites.paginas_por_alegacao:
+                    break
+                if achado.url in medidor.vistas:
+                    continue
+                medidor.vistas.add(achado.url)
+                try:
+                    suspensa = self._suspensa(achado.url)
+                except EnderecoRecusado as recusado:
+                    self._registro.evento(ex.run_id, "buscar", recusado.motivo)
+                    continue
+                if suspensa:
+                    self._registro.evento(ex.run_id, "buscar", "fonte_suspensa")
+                    continue
+                medidor.paginas += 1
+                pagina = self._abrir(ex, "fonte", achado.url)
+                if not pagina:
+                    continue
+                if self._suspensa(pagina.url):  # chegou lá por um redirecionamento
+                    self._registro.evento(ex.run_id, "abrir", "fonte_suspensa")
+                    continue
+                if any(d and d > ex.referencia for d in (pagina.publicada_em, achado.data_estimada)):
+                    self._registro.evento(ex.run_id, "abrir", "fonte_posterior")
+                    continue
+                if len(pagina.url) > resposta.MAX_URL or not pagina.texto.strip():
+                    self._registro.evento(ex.run_id, "abrir", "pagina_sem_uso")
+                    continue
+                limpa = replace(pagina, titulo=_titulo_seguro(pagina))
+                numeros += self._registro.guardar_pagina(ex.run_id, limpa)
+        return numeros
+
+    def _suspensa(self, url: str) -> bool:
+        host = host_de(url)
+        return any(host == s or host.endswith(f".{s}") for s in self._parada.estado().fontes_suspensas)
+
+    def _pesquisar(self, ex: _Execucao, consulta: str):
+        reservado = self._antes_de_pagar(ex, self._busca.custo_maximo, consulta)
+        try:
+            achados = self._busca.buscar(consulta, ex.referencia)
+        except Exception:
+            self._registro.evento(ex.run_id, "buscar", "busca_falhou")
+            raise FalhaTecnica("busca_falhou") from None
+        self._registro.acertar_gasto(reservado, self._busca.custo_maximo, achados.custo)
+        self._registro.chamada(ex.run_id, "buscar", "busca", "-", 0, achados.custo)
+        return achados.resultados
+
+    def _abrir(self, ex: _Execucao, etapa: str, url: str) -> Pagina | None:
+        self._seguir(ex)
+        try:
+            return self._leitor.ler(url)
+        except PaginaRecusada as recusada:
+            self._registro.evento(ex.run_id, etapa, recusada.motivo)
+        except Exception:
+            self._registro.evento(ex.run_id, etapa, "leitura_falhou")
+        return None
+
+    def _concluir(
+        self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
+    ) -> Parecer:
+        trechos = self._escolher(ex, alegacao, numeros)
+        mostrados = {t.numero for t in trechos}
+        problema: Reprovada | None = None
+        for _ in range(2):
+            pedido = PedidoDeConclusao(
+                alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca
+            )
+            saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
+            try:
+                return conferir_conclusao(
+                    saida.conteudo,
+                    ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
+                    mostrados=mostrados,
+                    referencia=ex.referencia,
+                )
+            except Reprovada as reprovada:
+                problema = reprovada
+                self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+        if not problema.sem_sustento:
+            raise FalhaTecnica(problema.codigo)
+        return Parecer(
+            Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,)
+        )
+
+    def _escolher(self, ex: _Execucao, alegacao: Alegacao, numeros: Sequence[int]) -> list[Trecho]:
+        """Os trechos que mais tratam da alegação, até o tamanho máximo, na ordem da página."""
+        todos = self._registro.trechos(ex.run_id, numeros)
+        ordem = ordenar_por_assunto([t.texto for t in todos], " ".join([alegacao.texto, *alegacao.consultas]))
+        cabem, tamanho = [], 0
+        for trecho in (todos[i] for i in ordem):
+            if tamanho + len(trecho.texto) > self._limites.caracteres_de_evidencia:
+                break
+            tamanho += len(trecho.texto)
+            cabem.append(trecho)
+        return sorted(cabem, key=lambda t: t.numero)
+
+    # Modelos, gasto e parada
+
+    def _chamar(self, ex: _Execucao, medidor: _Medidor, etapa: str, modelos: Sequence, *entrada) -> SaidaDoModelo:
+        for modelo in modelos:
+            reservado = self._antes_de_pagar(ex, modelo.custo_maximo, *_textos(entrada))
+            try:
+                saida: SaidaDoModelo = getattr(modelo, etapa)(*entrada)
+            except Exception:  # a reserva de gasto fica: a chamada pode ter sido cobrada
+                self._registro.evento(ex.run_id, etapa, "fornecedor_falhou")
+                continue
+            servico = f"{modelo.nome}@{saida.versao}"
+            self._registro.acertar_gasto(reservado, modelo.custo_maximo, saida.custo)
+            self._registro.chamada(ex.run_id, etapa, servico, saida.instrucao, saida.tokens, saida.custo)
+            if servico not in self._config.versoes_aprovadas:
+                self._parar(ex, Nivel.RESPOSTAS, "modelo_nao_aprovado")
+            medidor.tokens += saida.tokens
+            if medidor.tokens > self._limites.tokens_por_alegacao:
+                raise FalhaTecnica("tokens_demais")
+            return saida
+        raise FalhaTecnica("fornecedores_fora")
+
+    def _antes_de_pagar(self, ex: _Execucao, custo_maximo: int, *textos: str) -> date:
+        """Confere a parada, as chaves e o teto antes de cada chamada que sai do sistema."""
+        self._seguir(ex)
+        if any(s.esta_em(t) for s in self._config.segredos for t in textos):
+            self._parar(ex, Nivel.TUDO, "chave_em_texto")
+        hoje = self._hoje()
+        if not self._registro.reservar_gasto(hoje, custo_maximo, self._limites.teto_diario):
+            self._parar(ex, Nivel.RESPOSTAS, "teto_diario")
+        return hoje
+
+    def _ligado(self) -> None:
+        estado = self._parada.estado()
+        if estado.nivel >= Nivel.RESPOSTAS:
+            raise _Parou(estado.causa)
+
+    def _seguir(self, ex: _Execucao) -> None:
+        self._ligado()
+        if self._agora() - ex.inicio > timedelta(seconds=self._limites.segundos_por_mensagem):
+            raise FalhaTecnica("tempo_esgotado")
+
+    def _parar(self, ex: _Execucao, nivel: Nivel, causa: str) -> None:
+        self._parada.parar(nivel, causa)
+        self._registro.evento(ex.run_id, "parada", causa)
+        raise _Parou(causa, aqui=True)
+
+    # Saída
+
+    def _responder(self, ex: _Execucao, mensagem: Mensagem, itens: Sequence[resposta.Item], *, sobraram: bool) -> None:
+        texto = resposta.curta(itens, sobraram=sobraram)
+        defeito = self._defeito(texto, itens)
+        if defeito:
+            self._parar(ex, Nivel.TUDO if defeito == "chave_em_texto" else Nivel.RESPOSTAS, defeito)
+        self._ligado()  # última leitura da chave de parada, colada no envio
+        self._enviar(mensagem, texto)
+
+    def _defeito(self, texto: str, itens: Sequence[resposta.Item]) -> str | None:
+        """O que nunca pode sair. Já foi impedido antes; se chegou aqui, algo quebrou: para tudo."""
+        checadas = [i for i in itens if isinstance(i, resposta.Checada)]
+        if checadas and not texto.endswith(
+            resposta.AVISO.format(data=max(c.versao.verificado_em for c in checadas).strftime("%d/%m/%Y"))
+        ):
+            return "resposta_sem_aviso"
+        for c in checadas:
+            if not c.fontes or c.fontes[0].url not in texto:
+                return "resposta_sem_fonte"
+            if [f.numero for f in c.fontes] != list(c.versao.trechos):
+                return "citacao_publicada_inexistente"
+        sem_enderecos = texto
+        for url in sorted((c.fontes[0].url for c in checadas), key=len, reverse=True):  # um pode conter o outro
+            sem_enderecos = sem_enderecos.replace(url, "")
+        if tem_dado_pessoal(sem_enderecos):
+            return "dado_pessoal_na_resposta"
+        if any(s.esta_em(texto) for s in self._config.segredos):
+            return "chave_em_texto"
+        if len(texto) > resposta.MAX_RESPOSTA:
+            raise FalhaTecnica("resposta_grande")
+        return None
+
+    def _fontes(self, run_id: str, numeros: Sequence[int]) -> list[Trecho]:
+        return self._registro.trechos(run_id, numeros)
+
+    def _enviar(self, mensagem: Mensagem, texto: str) -> None:
+        """Só responde a quem escreveu, e tenta uma vez: repetir poderia mandar em dobro."""
+        try:
+            self._canal.enviar(mensagem.remetente, texto)
+        except Exception:
+            raise FalhaTecnica(ENVIO_FALHOU) from None
+
+    def _avisar(self, mensagem: Mensagem, texto: str, *, ate: Nivel = Nivel.LIGADO) -> None:
+        """Um texto fixo, sem conclusão. Se não sair, não há mais o que fazer."""
+        if self._parada.estado().nivel <= ate:
+            try:
+                self._enviar(mensagem, texto)
+            except FalhaTecnica:
+                pass
+
+    def _avisar_pausa(self, mensagem: Mensagem) -> None:
+        self._avisar(mensagem, resposta.PAUSA, ate=Nivel.RESPOSTAS)
+
+    def _guardar_se_autorizado(self, mensagem: Mensagem, texto_filtrado: str) -> None:
+        self._registro.guardar_texto(mensagem.remetente, texto_filtrado)
+
+    def _hoje(self) -> date:
+        return self._agora().astimezone(self._fuso).date()
+
+
+def _tem_frase(texto: str) -> bool:
+    """Sobra algo para checar depois de tirar as marcas de link? Quatro palavras já servem."""
+    return len(re.findall(r"[^\W\d_]{2,}", re.sub(r"\[[^\]]*\]", " ", texto))) >= 4
+
+
+def _titulo_seguro(pagina: Pagina) -> str:
+    """O título é escrito por quem fez a página e aparece na resposta. Na dúvida, vai o domínio."""
+    titulo = pagina.titulo.strip()
+    if len(titulo) > resposta.MAX_TITULO:
+        titulo = titulo[: resposta.MAX_TITULO - 1].rstrip() + "…"
+    try:
+        return conferir_texto(titulo, resposta.MAX_TITULO)
+    except Reprovada:
+        return host_de(pagina.url)
+
+
+def _textos(entrada: Sequence) -> list[str]:
+    """Todo texto que vai a um modelo, para procurar chaves antes de mandar."""
+    textos: list[str] = []
+    for parte in entrada:
+        if isinstance(parte, str):
+            textos.append(parte)
+        elif isinstance(parte, PedidoDeConclusao):
+            textos += [parte.alegacao, *(f"{t.titulo} {t.url} {t.texto}" for t in parte.trechos)]
+        else:
+            textos += parte
+    return textos

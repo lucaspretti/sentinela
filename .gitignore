@@ -1,0 +1,12 @@
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.db-journal
+parada.json
+parada.lock
+.env
+.env.*
+parada.novo
+parada.tirado

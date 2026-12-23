@@ -1,9 +1,10 @@
 # Arquitetura, orçamento e modelos do protótipo
 
-Versão 0.1, proposta de 23/12/2026. Issue #19.
+Versão 0.2, 23/12/2026. Issue #19.
 
-**Nada aqui está aprovado.** Stack, modelos e orçamento são decisões do operador
-(seção 8). Preços e termos foram lidos nas páginas oficiais em 23/12/2026. Qualidade
+**O fluxo da seção 2 está aprovado e programado** (#21), em Python, com o código neste
+repositório: ver [`nucleo.md`](nucleo.md). **Modelos, busca e orçamento não estão aprovados**
+e continuam sendo decisões do operador (seção 8). A comparação foi adiada por falta de crédito. Preços e termos foram lidos nas páginas oficiais em 23/12/2026. Qualidade
 ainda não foi medida: nenhuma chamada paga foi feita.
 
 ## 1. Resumo da proposta
@@ -188,19 +189,19 @@ na cota grátis da Tavily.
 
 **Componentes propostos:** Python, com os clientes oficiais dos fornecedores; SQLite para
 evidências e registros, num arquivo local; nenhum framework de agentes. A justificativa é
-ter poucas peças para operar e trocar. O código da medição ficaria neste repositório, em
-`experimentos/`, o que muda a regra atual de repositório só com documentos.
+ter poucas peças para operar e trocar. Os clientes dos fornecedores ainda não entraram. O
+código da medição ficaria em `experimentos/`.
 
 ### Decisões do operador
 
-| # | Decisão | Recomendação |
-|---|---|---|
-| 1 | Aprovar o fluxo fixo com busca própria | Sim |
-| 2 | Autorizar a comparação, com teto | USD 30, uma vez |
-| 3 | Teto mensal do protótipo | USD 20 |
-| 4 | Conta que paga e chaves próprias | Contas pré-pagas, criadas pelo operador |
-| 5 | Código da medição neste repositório | Sim, em `experimentos/` |
-| 6 | Modelo principal e reserva | Só depois da medição |
+| # | Decisão | Recomendação | Estado |
+|---|---|---|---|
+| 1 | Aprovar o fluxo fixo com busca própria | Sim | **Aprovado em 23/12/2026** |
+| 2 | Autorizar a comparação, com teto | USD 30, uma vez | Adiado, sem data |
+| 3 | Teto mensal do protótipo | USD 20 | Adiado. No código, o teto é zero |
+| 4 | Conta que paga e chaves próprias | Contas pré-pagas, criadas pelo operador | Adiado |
+| 5 | Código neste repositório | Sim | **Aprovado em 23/12/2026** |
+| 6 | Modelo principal e reserva | Só depois da medição | Adiado |
 
 ## 9. Dados enviados a fornecedores
 
@@ -217,7 +218,7 @@ alegações já são públicas.
 
 ## 10. O que falta para a #19
 
-- Decisões 1 a 5.
+- Decisões 2, 3 e 4.
 - Medição e escolha dos modelos (decisão 6).
 - Termos da Brave e do Google para guardar resultados.
 - Hospedagem, que só faz sentido junto com o canal (#23).
