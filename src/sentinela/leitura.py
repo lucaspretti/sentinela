@@ -19,10 +19,11 @@ from urllib.parse import urljoin
 from .config import Limites
 from .enderecos import Alvo, EnderecoRecusado, Resolvedor, analisar, ips_aprovados
 from .pdf import PdfRecusado, extrair_pdf
-from .texto import extrair
+from .texto import UTF16, extrair
 from .tipos import Pagina
 
-TIPOS_DE_TEXTO = {"text/html", "application/xhtml+xml", "text/plain"}
+TIPOS_SEM_MARCAS = {"text/plain", "application/json"}
+TIPOS_DE_TEXTO = {"text/html", "application/xhtml+xml"} | TIPOS_SEM_MARCAS
 TIPOS_DE_PDF = {"application/pdf", "application/x-pdf"}
 TIPO_GENERICO = "application/octet-stream"  # muito site manda PDF assim; só passa se for mesmo
 # O formato usual de robô que se identifica. O Planalto derruba a conexão sem o "Mozilla/5.0".
@@ -95,7 +96,7 @@ class LeitorSeguro:
             return Pagina(
                 alvo.url, p.titulo or alvo.host, p.texto, None, self._hoje(), p.criado_em, p.paginas_perdidas
             )
-        titulo, texto, publicada_em = extrair(recebido.corpo, recebido.conjunto, html=recebido.tipo != "text/plain")
+        titulo, texto, publicada_em = extrair(recebido.corpo, recebido.conjunto, html=recebido.tipo not in TIPOS_SEM_MARCAS)
         return Pagina(alvo.url, titulo or alvo.host, texto, publicada_em, self._hoje())
 
     def _pedir(self, alvo: Alvo, ip: str) -> str | _Corpo:
@@ -187,6 +188,6 @@ class LeitorSeguro:
             raise PaginaRecusada("conexao_falhou")
         if pdf:
             return corpo
-        if b"\x00" in corpo[:4096] or corpo.startswith((b"MZ", b"\x7fELF", b"PK\x03\x04", b"%PDF")):
+        if (b"\x00" in corpo[:4096] and not corpo.startswith(UTF16)) or corpo.startswith((b"MZ", b"\x7fELF", b"PK\x03\x04", b"%PDF")):
             raise PaginaRecusada("conteudo_binario")
         return corpo

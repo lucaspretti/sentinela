@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 import math
 import re
@@ -28,6 +29,8 @@ _DATAS = {"article:published_time", "datepublished", "date", "dc.date", "dcterms
 # conhece decodificadores que não foram feitos para texto hostil.
 _CONJUNTOS = {"utf-8": "utf-8-sig", "utf8": "utf-8-sig", "us-ascii": "cp1252"}
 _CONJUNTOS |= dict.fromkeys(("iso-8859-1", "iso-8859-15", "latin1", "latin-1", "windows-1252", "cp1252"), "cp1252")
+
+UTF16 = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)  # a marca que abre um texto em UTF-16
 
 # "Publicado em 30/10/2022 10:00", sozinha na linha, como no site do TSE.
 _LINHA_DE_DATA = re.compile(
@@ -123,6 +126,8 @@ def _data_em_json(textos: list[str]) -> list[str]:
 
 
 def _decodificar(corpo: bytes, conjunto: str | None) -> str:
+    if corpo.startswith(UTF16):
+        return corpo.decode("utf-16", errors="replace")
     declarado = re.search(rb"charset=[\"']?([\w-]+)", corpo[:2048])
     for nome in (conjunto, declarado and declarado[1].decode("ascii"), "utf-8"):
         if nome and nome.lower() in _CONJUNTOS:
@@ -142,7 +147,7 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
     """Título, texto visível e data de publicação, quando a página informa."""
     cru = _decodificar(corpo, conjunto)
     if not html:
-        return "", arrumar(cru), None
+        return "", arrumar(cru.replace("},{", "},\n{")), None  # dados em JSON, um registro por linha
     leitor = _Leitor()
     leitor.feed(cru)
     leitor.close()

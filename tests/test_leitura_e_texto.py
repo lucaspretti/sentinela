@@ -67,6 +67,22 @@ def test_servidor_que_goteja_nao_segura_o_leitor():
     assert time.monotonic() - inicio < 3
 
 
+def test_lei_em_utf16_nao_e_programa():
+    """O Planalto publica leis assim. Os bytes zero do UTF-16 pareciam conteúdo binário."""
+    corpo = "<title>Lei</title><p>Violência doméstica é crime.</p>".encode("utf-16")
+    pagina, _ = ler(paginas={"publico.exemplo/": (200, {"Content-Type": "text/html"}, corpo)})
+    assert (pagina.titulo, pagina.texto) == ("Lei", "Violência doméstica é crime.")
+    sem_marca = "<p>oi</p>".encode("utf-16-le")
+    assert motivo(paginas={"publico.exemplo/": (200, HTML, sem_marca)}) == "conteudo_binario"
+
+
+def test_dados_abertos_em_json():
+    """As séries do Banco Central vêm assim: uma linha por registro, para virarem trechos."""
+    corpo = b'[{"data":"01/01/2010","valor":"7.53"},{"data":"01/01/2011","valor":"3.97"}]'
+    pagina, _ = ler(paginas={"publico.exemplo/": (200, {"Content-Type": "application/json"}, corpo)})
+    assert pagina.texto.split("\n") == ['[{"data":"01/01/2010","valor":"7.53"},', '{"data":"01/01/2011","valor":"3.97"}]']
+
+
 @pytest.mark.parametrize("tipo", [HTML, {"Content-Type": "application/pdf"}])
 def test_download_lento_com_tamanho_anunciado_diz_que_foi_o_tempo(tipo):
     pagina = {"publico.exemplo/": (200, {**tipo, "Content-Length": "500"}, b"a" * 500)}
