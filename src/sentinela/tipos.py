@@ -103,6 +103,7 @@ class PedidoDeConclusao:
     referencia: date
     problema_anterior: str | None
     pode_pedir_busca: bool
+    numeros_sem_prova: tuple[str, ...] = ()  # com `problema_anterior`, os que o motivo trouxe e nenhum trecho citado traz
 
 
 @dataclass(frozen=True)

@@ -31,6 +31,7 @@ from relatar import APOIOS, FIRMES, impressao, ler_linhas
 from sentinela.enderecos import orgao_oficial
 from sentinela.filtro import filtrar
 from sentinela.instrucoes import _DADOS, _dados
+from sentinela.numeros import sem_prova
 from sentinela.texto import cortar, normalizar
 from sentinela.tipos import Pagina
 
@@ -62,15 +63,7 @@ Não julgue se a resposta é verdadeira pelo que você sabe. Diga só se os trec
 Responda só com este JSON:
 {{"frases": [{{"numero": 1, "fatos": [{{"fato": "...", "prova": "..."}}]}}], "faltas": [], "conclusao_combina": true}}"""
 
-MESES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
-EXTENSO = dict(zip("um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze".split(), range(1, 16), strict=True))
-EXTENSO |= {"uma": 1, "duas": 2, "catorze": 14, "dezesseis": 16, "dezessete": 17, "dezoito": 18, "dezenove": 19}
-EXTENSO |= dict(zip("vinte trinta quarenta cinquenta sessenta setenta oitenta noventa".split(), range(20, 100, 10), strict=True))
-EXTENSO |= {"cem": 100, "cento": 100, "duzentos": 200, "trezentos": 300, "quinhentos": 500}
-_NUMERO = re.compile(r"\d+(?:[.,/]\d+)*")
-_ARTIGO = re.compile(r"(?:\b(?:arts?|artigos?)\b\.?|§+) ?\d+[ºo°]?(?:-[A-Z])?(?:(?:, | e )\d+[ºo°]?(?:-[A-Z])?(?! ?[%\w]))*", re.I)
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?;])\s+(?=[\"'“‘(]?[A-ZÀ-Ú])")
-_POR_EXTENSO = re.compile(rf"\b(?:{'|'.join(EXTENSO)})(?: e (?:{'|'.join(EXTENSO)}))*\b")
 
 
 @dataclass(frozen=True)
@@ -165,46 +158,10 @@ def tirar_juizo(conteudo: object, quantas: int) -> tuple[str, list[str]] | None:
     return ("em_parte" if problemas else "sustenta"), problemas
 
 
-def em_algarismos(texto: str) -> set[str]:
-    """Os números num formato só: 01/2026, 7,50, 853.2 e 1.500 viram 1, 2026, 7,5, 853,2 e 1500."""
-    partes = [parte for numero in _NUMERO.findall(texto) for parte in numero.split("/")]
-    partes = [re.sub(r"[.,](?=\d{3}(?!\d))", "", parte).replace(".", ",") for parte in partes]
-    partes = [parte.rstrip("0").rstrip(",") if "," in parte else parte for parte in partes]
-    return {parte.lstrip("0") or "0" for parte in partes}
-
-
-def numeros_de(texto: str) -> set[str]:
-    """Os números do texto, comparáveis entre "12/01/2023" e "12 de janeiro de 2023", ou entre "21" e "vinte e um"."""
-    simples = normalizar(texto)
-    achados = em_algarismos(texto)
-    achados |= {str(n) for n, mes in enumerate(MESES, 1) if re.search(rf"\b{mes[:3]}(?:{mes[3:]})?\b", simples)}
-    for junto in _POR_EXTENSO.findall(simples):
-        achados.add(str(sum(EXTENSO[p] for p in junto.split(" e "))))
-    return achados
-
-
-def _arredonda_para(numero: str, fontes: Iterable[float]) -> bool:
-    """Só número com vírgula: 443,2 (bilhões) sai de 443.154,4 (milhões). Inteiro casaria com coisa demais."""
-    if "," not in numero:
-        return False
-    casas, valor = len(numero.split(",")[1]), _valor(numero)
-    return any(round(fonte / escala, casas) == valor for fonte in fontes for escala in (1, 1e3, 1e6, 1e9))
-
-
-def _valor(numero: str) -> float:
-    return float(numero.replace(",", ".", 1).replace(",", ""))
-
-
 def numeros_sem_prova(item: Item) -> list[str]:
-    """Números do motivo que não estão em nenhum trecho citado, na frase checada nem na data de referência.
-
-    É conta de código: o leitor às vezes aceita "30/11/2022" com a prova "novembro do ano passado". O número do artigo
-    de uma lei fica para o leitor, porque o trecho citado pode começar no meio do artigo.
-    """
+    """A conferência do núcleo, sobre os trechos citados: o leitor às vezes aceita "30/11/2022" com "novembro do ano passado"."""
     fontes = " ".join(f"{t.titulo} {t.url} {_quando(t)} {t.texto}" for t in item.trechos)
-    conhecidos = numeros_de(f"{fontes} {item.alegacao} {item.referencia:%d/%m/%Y}")
-    valores = [_valor(n) for n in em_algarismos(fontes)]
-    return sorted(n for n in em_algarismos(_ARTIGO.sub(" ", item.motivo)) - conhecidos if not _arredonda_para(n, valores))
+    return sem_prova(item.motivo, fontes, f"{item.alegacao} {item.referencia:%d/%m/%Y}")
 
 
 def ler(item: Item, modelo: ModeloPi) -> dict | None:

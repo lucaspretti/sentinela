@@ -16,7 +16,7 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
 from .tipos import PedidoDeConclusao, Trecho
 
-VERSAO = "v7"
+VERSAO = "v8"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -86,6 +86,10 @@ _PROBLEMAS = {
     "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
+_CONSERTO_DOS_NUMEROS = (
+    'Se um trecho da lista traz esse número, cite-o também em "trechos". Se nenhum traz, reescreva o motivo sem ele. '
+    "Só mude a conclusão se os trechos pedirem."
+)
 
 
 def _dados(partes: Sequence[str]) -> str:
@@ -123,21 +127,27 @@ def _idade(publicada: date, referencia: date) -> str:
     return f"{quanto} antes da data de referência"
 
 
-def _cabecalho(trecho: Trecho, referencia: date) -> str:
+def cabecalho(trecho: Trecho, referencia: date) -> str:
+    """O que o modelo sabe de cada trecho além do texto."""
     oficial = "site oficial" if trecho.oficial else "site não oficial"
     dia = trecho.publicada_em
     quando = f"publicada em {dia:%d/%m/%Y}, {_idade(dia, referencia)}" if dia else "sem data de publicação"
-    return f"[{trecho.numero}] {trecho.nome} ({oficial}, {quando})"
+    return f"{trecho.nome} ({oficial}, {quando})"
 
 
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     """A alegação vai depois das fontes: fica perto da resposta, longe do texto comprido."""
-    linhas = [_dados([f"{_cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
+    linhas = [_dados([f"[{t.numero}] {cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
     linhas.append(f"Data de referência: {pedido.referencia:%d/%m/%Y}. A alegação vale para essa data.")
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:
         linhas.append(_MAIS_BUSCA)
-    if pedido.problema_anterior:
+    if pedido.numeros_sem_prova:
+        numeros = ", ".join(pedido.numeros_sem_prova)
+        linhas.append(
+            f"Sua resposta anterior foi recusada porque nenhum trecho que você citou traz: {numeros}. {_CONSERTO_DOS_NUMEROS}"
+        )
+    elif pedido.problema_anterior:
         problema = _PROBLEMAS.get(pedido.problema_anterior, "não seguiu o formato pedido")
         linhas.append(f"Sua resposta anterior foi recusada porque {problema}. Corrija.")
     return "\n\n".join(linhas)

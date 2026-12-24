@@ -138,20 +138,6 @@ def test_numero_do_motivo_que_nao_esta_no_trecho(motivo, faltam, guardada):
     assert julgar.numeros_sem_prova(replace(item, referencia=date(2026, 12, 23))) == faltam
 
 
-def test_numeros_por_extenso_e_de_formatos_diferentes():
-    assert {"21", "180", "30", "11", "2022"} <= julgar.numeros_de("vinte e um anos, cento e oitenta dias, 30 de novembro de 2022")
-    assert julgar.em_algarismos("7,50 e 7,5; 1.500 e 1500; 01/02/2026; 100") == {"7,5", "1500", "1", "2", "2026", "100"}
-    assert julgar.em_algarismos("US$ 853.2 million, 853,2 milhões, 1,500 e 443.154,4") == {"853,2", "1500", "443154,4"}
-
-
-def test_valor_arredondado_e_em_outra_unidade_tem_prova(guardada):
-    (item,) = julgar.itens([linha(motivo="O gasto foi de R$ 443,2 bilhões.")])
-    tabela = replace(item.trechos[0], texto="Resultado nominal -443.154,4 (em milhões)")
-    assert julgar.numeros_sem_prova(replace(item, trechos=(tabela,))) == []
-    assert julgar.numeros_sem_prova(replace(item, trechos=(tabela,), motivo="O gasto foi de R$ 443,3 bilhões.")) == ["443,3"]
-    assert julgar.numeros_sem_prova(replace(item, trechos=(tabela,), motivo="O gasto foi de R$ 443 bilhões.")) == ["443"]
-
-
 class Leitor:
     """Um modelo de mentira, que devolve em ordem o que o teste mandar."""
 

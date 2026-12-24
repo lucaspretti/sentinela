@@ -21,6 +21,7 @@ from .conferencia import (
     Reprovada,
     conferir_conclusao,
     conferir_entendimento,
+    conferir_numeros,
     conferir_texto,
     inteirar,
 )
@@ -28,6 +29,7 @@ from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
 from .evidencia import escolher
 from .filtro import filtrar, tem_dado_pessoal
+from .instrucoes import cabecalho
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
@@ -379,16 +381,20 @@ class Nucleo:
         problema: Reprovada | None = None
         for _ in range(2):
             pedido = PedidoDeConclusao(
-                alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca
-            )
+                alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
+                problema.numeros if problema else (),
+            )  # fmt: skip
             saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:
-                return conferir_conclusao(
+                parecer = conferir_conclusao(
                     saida.conteudo,
                     ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
                     mostrados=mostrados,
                     referencia=ex.referencia,
                 )
+                citados = self._registro.trechos(ex.run_id, parecer.trechos)
+                fontes = [f"{cabecalho(t, ex.referencia)} {t.url} {t.texto}" for t in citados]
+                return conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
             except Reprovada as reprovada:
                 problema = reprovada
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)

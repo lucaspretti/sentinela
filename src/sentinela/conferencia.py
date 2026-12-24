@@ -4,7 +4,8 @@ O modelo leu páginas que podem ter sido escritas para enganá-lo. Então o que 
 tratado como o texto de um desconhecido: formato fechado, tamanho limitado, sem endereço, sem
 dado pessoal, e citação que precisa existir no texto guardado.
 
-O que esta conferência não faz: dizer se o trecho sustenta a frase. Isso é medido na #24.
+O que esta conferência não faz: dizer se o trecho sustenta a frase. Isso é medido na #24. Ela só vê se cada número do
+motivo aparece no que foi citado (#59).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from unicodedata import name
 
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
+from .numeros import sem_prova
 from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, Trecho
 
@@ -92,12 +94,16 @@ def em_linha(texto: str) -> str:
 
 
 class Reprovada(Exception):
-    """`sem_sustento`: faltou ligar a conclusão a um trecho. O resto é desobediência ao formato."""
+    """`sem_sustento`: faltou ligar a conclusão a um trecho. O resto é desobediência ao formato.
 
-    def __init__(self, codigo: str, *, sem_sustento: bool = False):
+    `numeros`, só algarismos e pontuação, volta ao modelo: ele conserta melhor quando sabe onde está o erro.
+    """
+
+    def __init__(self, codigo: str, *, sem_sustento: bool = False, numeros: Sequence[str] = ()):
         super().__init__(codigo)
         self.codigo = codigo
         self.sem_sustento = sem_sustento
+        self.numeros = tuple(numeros)
 
 
 @dataclass(frozen=True)
@@ -277,3 +283,10 @@ def conferir_conclusao(
         ),
         novas_consultas=_consultas(campos.get("novas_consultas", [])),
     )
+
+
+def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Parecer:
+    """Conclusão firme com número que nenhum trecho citado traz não sai. `dados` é o que já se sabia: a alegação e a data."""
+    if parecer.conclusao != Conclusao.INCONCLUSIVO and (faltam := sem_prova(parecer.motivo, "\n".join(fontes), dados)):
+        raise Reprovada("numero_fora_do_trecho", sem_sustento=True, numeros=faltam)
+    return parecer
