@@ -307,8 +307,8 @@ def test_parecidas_nao_trazem_a_fonte_certa_nem_o_que_veio_depois_nem_o_veredito
 def test_pagina_da_reserva_so_faz_ruido_na_reserva(acervo):
     """Senão, somar casos novos mudaria as medições antigas."""
     antigo, alegacao, _ = acervo
-    assert "https://r.gov.br/" not in antigo.fontes(alegacao, "sem_fonte")
-    assert "https://r.gov.br/" in medir.Acervo("reserva").fontes(alegacao, "sem_fonte")
+    assert antigo.fontes(alegacao, "sem_fonte") == ["https://c.gov.br/"]
+    assert medir.Acervo("reserva").fontes(alegacao, "sem_fonte") == ["https://r.gov.br/", "https://c.gov.br/"]
 
 
 @pytest.mark.parametrize("protocolo", [[], ["--protocolo", "https://exemplo.org/"]])
