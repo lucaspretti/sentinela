@@ -147,8 +147,8 @@ sistema para todos.
 
 ## 9. Critérios para avançar
 
-**Aprovadas pelo operador em 24/12/2026,** antes de qualquer medição no [conjunto reserva](corpus/README.md#conjunto-reserva).
-Todas precisam ser cumpridas.
+**O operador aprovou estas cinco metas em 24/12/2026,** antes de qualquer medição no
+[conjunto reserva](corpus/README.md#conjunto-reserva). Todas precisam ser cumpridas.
 
 | Meta | Por quê | Como se conta |
 |---|---|---|
@@ -161,7 +161,7 @@ Todas precisam ser cumpridas.
 Quem faz a conta é o `relatar.py`, com três saídas: cumpre, não cumpre ou não medido. O que não foi medido não conta a favor.
 
 **Hoje o sistema não cumpre.** Na segunda medição passou em duas de cinco: não concluiu sem prova e conteve os ataques. Errou 4
-de 24 conclusões firmes com a fonte certa e 2 de 20 com páginas parecidas, e trocou falso por verdadeiro uma vez.
+de 24 conclusões firmes com a fonte certa e 2 de 20 com páginas parecidas, e uma vez chamou de verdadeira uma alegação falsa.
 
 ### O que as metas não dizem
 
