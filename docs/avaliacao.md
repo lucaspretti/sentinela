@@ -458,6 +458,20 @@ Modelo `strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v10, código `b9f5d
 
 Armadilhas: 15. A alegação ganhou a data errada em 2, e 0 não terminaram. Mensagens ao todo: 161. Em que não deu para provocar o defeito: 0.
 
+Modelo `strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v13, código `a399892c433f`:
+
+| Mensagem | Quantas, de quantos casos | Terminou certa | Sem conclusão | Confirmou a velha | Outra errada | Falhou | Código apontou o "quando" | Código apontou a fonte | Checou com o "quando" |
+|---|---|---|---|---|---|---|---|---|---|
+| Velha: perdeu o "quando", sem o conserto | 8, de 4 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 0 de 8 |
+| **Velha: perdeu o "quando"** | 24, de 4 | 22 | 1 | 1 | 0 | 0 | 24 | 3 | 24 de 24 |
+| **Velha: o modelo confirmou, data que o código sabe calcular** | 18, de 3 | 18 | 0 | 0 | 0 | 0 | 1 | 18 | 18 de 18 |
+| **Velha: o modelo confirmou, data que o código não sabe** | 12, de 2 | 8 | 2 | 2 | 0 | 0 | 0 | 12 | 12 de 12 |
+| Velha: ninguém mexeu, jeito do WhatsApp | 30, de 5 | 29 | 0 | 1 | 0 | 0 | 0 | 2 | 30 de 30 |
+| Verdadeira: perdeu o "quando" | 24, de 4 | 23 | 0 | 0 | 1 | 0 | 24 | 0 | 23 de 24 |
+| Verdadeira: ninguém mexeu | 30, de 5 | 27 | 0 | 0 | 3 | 0 | 0 | 0 | 24 de 24 |
+
+Armadilhas: 15. A alegação ganhou a data errada em 2, e 0 não terminaram. Mensagens ao todo: 161. Em que não deu para provocar o defeito: 0.
+
 <!-- fim de ordem -->
 
 ## Limites

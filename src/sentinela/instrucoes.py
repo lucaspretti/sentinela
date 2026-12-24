@@ -17,7 +17,7 @@ from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO, sem_acento
 from .tempo import diz_quando, eleicoes
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v13"
+VERSAO = "v14"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -87,10 +87,11 @@ _PROBLEMAS = {
     "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
+_QUANDO_MUDOU = "Se a alegação diz que algo mudou, conta a data em que a mudança começou a valer, e não a do anúncio."
 _CONSERTO_DO_QUANDO = (
     "Nenhuma das alegações traz essas palavras, e a ordem dos fatos muda o que se checa. Se elas dizem quando aconteceu o que "
     "uma alegação conta, devolva essa alegação com elas, como na mensagem. Se tratam de outra coisa, como o dia em que a "
-    "pessoa viu ou mandou a notícia, ou se a mensagem nega essa ordem, devolva as alegações iguais. Não mude mais nada."
+    "pessoa viu ou mandou a notícia, ou se a mensagem nega essa ordem, devolva as alegações iguais. Não traga insulto nem mude mais nada."
 )
 _CONSERTO_DA_DATA = (
     "Ache, nos trechos ou no calendário, a data do que ela diz que veio antes, e compare com a data do fato. Se ela diz que foi há "
@@ -170,7 +171,7 @@ def calendario(alegacao: str, referencia: date) -> str:
         f"{'municipal' if um.year % 4 == 0 else 'geral'} de {um.year}, primeiro turno em {um:%d/%m/%Y} e segundo em {dois:%d/%m/%Y}"
         for um, dois in eleicoes(alegacao, referencia)
     ]
-    return f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}." if datas else ""
+    return f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}. {_QUANDO_MUDOU}" if datas else ""
 
 
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:

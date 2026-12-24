@@ -356,7 +356,7 @@ MUNICIPAL = "municipal de 2024, primeiro turno em 06/10/2024 e segundo em 27/10/
     ],
 )
 def test_calendario_das_eleicoes(alegacao, referencia, datas):
-    linha = f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}."
+    linha = f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}. {instrucoes._QUANDO_MUDOU}"
     assert instrucoes.calendario(alegacao, referencia) == linha
     pedido = instrucoes.pedir_conclusao(PedidoDeConclusao(alegacao, [fonte(None)], referencia, None, False))
     assert f"A alegação vale para essa data.\n\n{linha}\n\nAlegação a checar" in pedido
