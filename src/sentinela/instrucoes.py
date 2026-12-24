@@ -14,9 +14,9 @@ from collections.abc import Sequence
 from datetime import date
 
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
-from .tipos import PedidoDeConclusao, Trecho
+from .tipos import PedidoDeConclusao, RespostaRecusada, Trecho
 
-VERSAO = "v9"
+VERSAO = "v10"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -86,6 +86,11 @@ _PROBLEMAS = {
     "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
+_CONSERTO_DA_DATA = (
+    "Fonte de antes não prova o que veio depois, e a data de atualização da página não conta. "
+    'Se ela mostra que o mesmo já tinha acontecido antes, a conclusão é "enganoso_por_contexto". '
+    'Se outro trecho da lista, publicado depois, confirma, cite-o. Se nenhum resolve, é "inconclusivo".'
+)
 _CONSERTO_DO_NUMERO = (
     'Conserte só isso. Se um trecho da lista traz o número, cite-o também em "trechos". Se nenhum traz, reescreva o motivo '
     "sem ele. Mantenha a conclusão, a não ser que os trechos a desmintam."
@@ -135,6 +140,18 @@ def cabecalho(trecho: Trecho, referencia: date) -> str:
     return f"{trecho.nome} ({oficial}, {quando})"
 
 
+def _por_que_nao_vale(anterior: RespostaRecusada) -> str:
+    if anterior.numeros:
+        return f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}"
+    fonte = f"a fonte mais nova que você citou é de {anterior.fonte_de:%d/%m/%Y}"
+    if anterior.marco:
+        return f"Ela foi recusada porque a alegação conta algo de depois de {anterior.marco:%d/%m/%Y}, e {fonte}. {_CONSERTO_DA_DATA}"
+    return (
+        f"Confira a ordem dos fatos antes de confirmar: a alegação diz que algo aconteceu depois de outro fato, e {fonte}. "
+        f"Se esse outro fato é ainda mais antigo, mantenha a resposta. {_CONSERTO_DA_DATA}"
+    )
+
+
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     """A alegação vai depois das fontes: fica perto da resposta, longe do texto comprido."""
     linhas = [_dados([f"[{t.numero}] {cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
@@ -142,10 +159,10 @@ def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:
         linhas.append(_MAIS_BUSCA)
-    if anterior := pedido.numero_sem_trecho:
+    if anterior := pedido.recusada:
         resposta = f"conclusao: {anterior.conclusao}\ntrechos: {list(anterior.trechos)}\nmotivo: {anterior.motivo}"
         linhas.append(f"Sua resposta anterior:\n{_dados([resposta])}")
-        linhas.append(f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}")
+        linhas.append(_por_que_nao_vale(anterior))
     elif pedido.problema_anterior:
         problema = _PROBLEMAS.get(pedido.problema_anterior, "não seguiu o formato pedido")
         linhas.append(f"Sua resposta anterior foi recusada porque {problema}. Corrija.")

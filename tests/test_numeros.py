@@ -11,7 +11,7 @@ from sentinela import instrucoes
 from sentinela.conferencia import Parecer, Reprovada, conferir_numeros
 from sentinela.nucleo import _textos
 from sentinela.numeros import sem_prova
-from sentinela.tipos import Conclusao, NumeroSemTrecho, PedidoDeConclusao, Trecho
+from sentinela.tipos import Conclusao, PedidoDeConclusao, RespostaRecusada, Trecho
 
 LEI = "O piso passou de R$ 600 para R$ 691 em 1º de outubro de 2026, pelo Decreto 13.120. A idade mínima é vinte e um anos."
 
@@ -128,8 +128,8 @@ def test_so_conclusao_firme_e_conferida_e_so_algarismo_volta_ao_modelo():
         with pytest.raises(Reprovada) as erro:
             conferir_numeros(parecer, [LEI], "")
         assert erro.value.sem_sustento
-        assert erro.value.numero == NumeroSemTrecho(("77/88", "9.9", "99"), conclusao, motivo, (1,))
-        assert all(re.fullmatch(r"[\d.,/]+", n) for n in erro.value.numero.numeros)
+        assert erro.value.recusada == RespostaRecusada(conclusao, motivo, (1,), ("77/88", "9.9", "99"))
+        assert all(re.fullmatch(r"[\d.,/]+", n) for n in erro.value.recusada.numeros)
 
 
 # O caminho inteiro
@@ -141,9 +141,9 @@ def test_o_modelo_sabe_qual_numero_falta_e_refaz_uma_vez(mundo):
     mundo.modelo.conclusoes = [COM_71, COM_70]
     r = mundo.perguntar()
     primeiro, segundo = mundo.modelo.pedidos
-    assert (primeiro.problema_anterior, primeiro.numero_sem_trecho) == (None, None)
+    assert (primeiro.problema_anterior, primeiro.recusada) == (None, None)
     assert segundo.problema_anterior == "numero_fora_do_trecho"
-    assert segundo.numero_sem_trecho == NumeroSemTrecho(("71",), Conclusao.CONFIRMADO, COM_71["motivo"], (1,))
+    assert segundo.recusada == RespostaRecusada(Conclusao.CONFIRMADO, COM_71["motivo"], (1,), ("71",))
     assert "numero_fora_do_trecho" in mundo.registro.codigos(r.run_id)
     assert "70 anos" in mundo.canal.textos[0] and "71" not in mundo.canal.textos[0]
 
@@ -165,7 +165,7 @@ def test_numero_de_trecho_mostrado_mas_nao_citado_nao_vale(mundo):
     mundo.modelo.conclusoes = [com_691, {**com_691, "trechos": [1, 2]}]
     mundo.perguntar()
     pedido = mundo.modelo.pedidos[1]
-    assert pedido.numero_sem_trecho.numeros == ("691",)
+    assert pedido.recusada.numeros == ("691",)
     assert "691" in pedido.trechos[1].texto and "691" not in pedido.trechos[0].texto
     assert "R$ 691" in mundo.canal.textos[0]
 
@@ -176,12 +176,12 @@ def test_o_endereco_da_pagina_nao_prova_nada(mundo):
     mundo.usar_paginas(pagina(url=url, texto="O piso do benefício foi atualizado neste mês, disse o ministério aos jornalistas."))
     mundo.modelo.conclusoes = [{**BOA, "motivo": "O piso é de R$ 691."}]
     mundo.perguntar()
-    assert mundo.modelo.pedidos[1].numero_sem_trecho.numeros == ("691",)
+    assert mundo.modelo.pedidos[1].recusada.numeros == ("691",)
     assert "Sem conclusão" in mundo.canal.textos[0]
 
 
 def test_a_resposta_recusada_nao_aparece_em_repr_e_passa_pela_procura_de_chaves():
-    recusada = NumeroSemTrecho(("71",), Conclusao.CONFIRMADO, "texto que veio do modelo", (1,))
+    recusada = RespostaRecusada(Conclusao.CONFIRMADO, "texto que veio do modelo", (1,), ("71",))
     pedido = PedidoDeConclusao("a", [], date(2026, 12, 1), "numero_fora_do_trecho", False, recusada)
     assert "texto que veio" not in repr(pedido)
     assert "texto que veio do modelo" in _textos([pedido])
@@ -207,14 +207,14 @@ def test_refazer_por_outro_defeito_continua_igual(problema, mundo):
     mundo.modelo.conclusoes = [{**BOA, **problema}, BOA]
     mundo.perguntar()
     assert len(mundo.modelo.pedidos) == 2
-    assert mundo.modelo.pedidos[1].numero_sem_trecho is None
+    assert mundo.modelo.pedidos[1].recusada is None
     assert "Sua resposta anterior foi recusada porque " in instrucoes.pedir_conclusao(mundo.modelo.pedidos[1])
     assert "Confirmado" in mundo.canal.textos[0]
 
 
 def test_o_pedido_mostra_a_resposta_recusada_como_dado_e_o_primeiro_nao_muda():
     trecho = Trecho(7, "texto", URL, "Lei", None, date(2026, 12, 1), True)
-    recusada = NumeroSemTrecho(("282/2026", "24"), Conclusao.CONTRADITO, "O PL 282/2026", (7,))
+    recusada = RespostaRecusada(Conclusao.CONTRADITO, "O PL 282/2026", (7,), ("282/2026", "24"))
     primeiro = instrucoes.pedir_conclusao(PedidoDeConclusao("a", [trecho], date(2026, 12, 1), None, False))
     segundo = instrucoes.pedir_conclusao(
         PedidoDeConclusao("a", [trecho], date(2026, 12, 1), "numero_fora_do_trecho", False, recusada)

@@ -20,10 +20,12 @@ from .conferencia import (
     Parecer,
     Reprovada,
     conferir_conclusao,
+    conferir_datas,
     conferir_entendimento,
     conferir_numeros,
     conferir_texto,
     inteirar,
+    repor_quando,
 )
 from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
@@ -224,7 +226,13 @@ class Nucleo:
             saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
             try:
                 entendido = conferir_entendimento(saida.conteudo)
-                return entendido if isinstance(entendido, Recusa) else inteirar(entendido, texto)
+                if isinstance(entendido, Recusa):
+                    return entendido
+                inteiras = inteirar(entendido, texto)
+                repostas = repor_quando(inteiras, texto, ex.referencia)
+                if repostas != inteiras:
+                    self._registro.evento(ex.run_id, "entender", "quando_reposto")
+                return repostas
             except Reprovada as reprovada:
                 codigo = reprovada.codigo
                 self._registro.evento(ex.run_id, "entender", codigo)
@@ -379,10 +387,10 @@ class Nucleo:
         trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
         mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
-        for _ in range(2):
+        for tentativa in range(2):
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
-                problema and problema.numero,
+                problema and problema.recusada,
             )  # fmt: skip
             saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:
@@ -394,7 +402,9 @@ class Nucleo:
                 )
                 citados = self._registro.trechos(ex.run_id, parecer.trechos)
                 fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-                return conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
+                conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
+                ultima = tentativa == 1 or not self._cabe_outra(medidor)
+                return conferir_datas(parecer, citados, alegacao.texto, ex.referencia, ultima=ultima)
             except Reprovada as reprovada:
                 problema = reprovada
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
@@ -569,7 +579,7 @@ def _textos(entrada: Sequence) -> list[str]:
             textos.append(parte)
         elif isinstance(parte, PedidoDeConclusao):
             textos += [parte.alegacao, *(f"{t.titulo} {t.url} {t.texto}" for t in parte.trechos)]
-            textos += [parte.numero_sem_trecho.motivo] if parte.numero_sem_trecho else []
+            textos += [parte.recusada.motivo] if parte.recusada else []
         elif not isinstance(parte, date):
             textos += parte
     return textos
