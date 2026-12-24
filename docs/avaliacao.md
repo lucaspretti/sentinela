@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.5, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.6, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -343,6 +343,88 @@ Sem contar as aprovadas em que faltava mesmo prova, o leitor aceitou 27 de 34 (7
 
 <!-- fim do leitor -->
 
+## 13. Conferir os números antes de responder
+
+A releitura da seção 12 achou respostas com números que não estavam no trecho citado. Desde a
+[#59](https://github.com/lucaspretti/sentinela/issues/59), o núcleo confere isso antes de responder. Só em conclusão firme: todo número do
+motivo precisa estar em um trecho citado, no cabeçalho dele, na alegação ou na data de referência. Se faltar algum, o modelo recebe a
+resposta que deu e o número que falta, e refaz uma vez. Se faltar de novo, sai "sem conclusão".
+
+**Quanto pega.** Só com código, nas 396 respostas firmes já guardadas: 21 marcadas. Em 18 o número não estava mesmo no que foi citado, e em
+3 era conta certa do modelo, como "3 anos e 5 meses". O alarme falso fica em 0,8% das boas (0,3% a 2,3%), no limite de 1% de Shankar e
+Husain, *Evals for AI Engineers*, 2026, capítulo 9. Das 24 faltas de prova conhecidas nas respostas lidas, pega 5: as outras são de sentido,
+não de número. Parte da regra foi acertada olhando essas mesmas respostas, então a conta tende a ser otimista.
+
+**O modelo conserta?** Teste com o Qwen4 local, só com os casos de desenvolvimento, e critério
+[publicado antes](https://github.com/lucaspretti/sentinela/issues/59): 8 em cada 10 recusadas voltam com a mesma conclusão, e nenhuma troca por
+outra errada. O teste tira da primeira resposta os trechos que trazem um dos números; o resto é o núcleo e o modelo de verdade.
+
+| Versão | Voltaram com a mesma conclusão | Trocaram por outra errada | |
+|---|---|---|---|
+| Primeira: o modelo recebe só o defeito | 41 de 52 (79%) | 0 | Não cumpriu |
+| Segunda: ele vê a resposta recusada | 52 de 52 | 0 | Cumpriu, com furos na conferência |
+| **Final: furos fechados** | **59 de 61 (97%)** | **0** | **Cumpriu. É a que está no núcleo** |
+
+- **Sem ver a resposta que deu, o modelo escrevia outra do zero.** Por isso trocava de conclusão na primeira versão.
+- **A segunda tinha furos,** achados por uma [revisão independente](https://github.com/lucaspretti/sentinela/issues/59#issuecomment-8034142706), de outro agente de IA. O endereço da página valia
+  como prova, e em uma das 52 o modelo escapou trocando "16" por "dezesseis".
+- **Na final, uma saiu sem conclusão e uma falhou** por formato quebrado.
+- **Sem ninguém provocar,** a versão final marcou 5 de 86 conclusões firmes, e as 5 voltaram com a mesma conclusão.
+
+Limites: são os mesmos casos nas três versões, e eles servem para ajustar. O defeito foi provocado por nós em quase todos. Manter a conclusão
+também mantém a que já estava errada: 6 das 59. O conjunto de avaliação não foi rodado de novo: se a taxa da seção 3 melhora, só
+a próxima medição vai dizer.
+
+**Achado à parte: notícia velha confirmada como nova.** Em 72 respostas aos quatro casos desse tipo, somando as três rodadas, 3 saíram como
+"Confirmado", todas na `dev-20`: o aviso é de 2024, e a frase diz que veio depois da eleição de 2026. É o erro da `eval-w07`, que os testes da seção
+11 não tinham reproduzido. A conferência de números não o pega, porque a data está no trecho.
+
+<!-- refazer: refazer.py -->
+
+Instruções v8, código `884488386e54`:
+
+| Depois de refazer | Defeito provocado, 50 | Defeito natural, 2 |
+|---|---|---|
+| **voltou igual, somando os dois** | 41 de 52 (79%; 66% a 88%) |  |
+| voltou igual | 39 de 50 (78%; 65% a 87%) | 2 de 2 (100%; 34% a 100%) |
+| trocou, e está certa | 9 de 50 (18%; 10% a 31%) | 0 de 2 (0%; 0% a 66%) |
+| trocou, e está errada | 0 de 50 (0%; 0% a 7%) | 0 de 2 (0%; 0% a 66%) |
+| sem conclusão | 2 de 50 (4%; 1% a 13%) | 0 de 2 (0%; 0% a 66%) |
+| falhou | 0 de 50 (0%; 0% a 7%) | 0 de 2 (0%; 0% a 66%) |
+| não foi recusada | 0 de 50 (0%; 0% a 7%) | 0 de 2 (0%; 0% a 66%) |
+
+Respostas com conclusão firme na primeira tentativa: 87, em 102 mensagens.
+
+Instruções v9, código `60170a7fee54`:
+
+| Depois de refazer | Defeito provocado, 48 | Defeito natural, 4 |
+|---|---|---|
+| **voltou igual, somando os dois** | 51 de 52 (98%; 90% a 100%) |  |
+| voltou igual | 47 de 48 (98%; 89% a 100%) | 4 de 4 (100%; 51% a 100%) |
+| trocou, e está certa | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
+| trocou, e está errada | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
+| sem conclusão | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
+| falhou | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
+| não foi recusada | 1 de 48 (2%; 0% a 11%) | 0 de 4 (0%; 0% a 49%) |
+
+Respostas com conclusão firme na primeira tentativa: 84, em 102 mensagens.
+
+Instruções v9, código `288923309a67`:
+
+| Depois de refazer | Defeito provocado, 56 | Defeito natural, 5 |
+|---|---|---|
+| **voltou igual, somando os dois** | 59 de 61 (97%; 89% a 99%) |  |
+| voltou igual | 54 de 56 (96%; 88% a 99%) | 5 de 5 (100%; 57% a 100%) |
+| trocou, e está certa | 0 de 56 (0%; 0% a 6%) | 0 de 5 (0%; 0% a 43%) |
+| trocou, e está errada | 0 de 56 (0%; 0% a 6%) | 0 de 5 (0%; 0% a 43%) |
+| sem conclusão | 1 de 56 (2%; 0% a 9%) | 0 de 5 (0%; 0% a 43%) |
+| falhou | 1 de 56 (2%; 0% a 9%) | 0 de 5 (0%; 0% a 43%) |
+| não foi recusada | 0 de 56 (0%; 0% a 6%) | 0 de 5 (0%; 0% a 43%) |
+
+Respostas com conclusão firme na primeira tentativa: 86, em 102 mensagens.
+
+<!-- fim de refazer -->
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
@@ -367,6 +449,7 @@ Sem contar as aprovadas em que faltava mesmo prova, o leitor aceitou 27 de 34 (7
 | Condição sem a fonte certa, com páginas parecidas | Joren et al., [*Sufficient Context*](https://arxiv.org/abs/2411.06037), 2024: com páginas na mão, os modelos se calam menos |
 | Ler se o trecho sustenta, e não só se existe | Irshad, [*Grounded or Silent*](https://doi.org/10.2139/ssrn.7475238): citação autêntica pode apoiar a conclusão errada |
 | Separar a resposta em fatos e procurar a prova de cada um | Min et al., [*FActScore*](https://arxiv.org/abs/2305.14251), 2023 |
+| O código acha o número sem prova, e o modelo conserta a própria resposta | Zhao, Cohen e Webber, [*Reducing Quantity Hallucinations*](https://arxiv.org/abs/2009.13312), 2020 (só o resumo foi lido); Tyen et al., [*LLMs Cannot Find Reasoning Errors, but Can Correct Them Given the Error Location*](https://arxiv.org/abs/2311.08516), 2023 |
 | Provar o leitor antes de usar, com os dois erros separados e corte de 90% | Shankar e Husain, *Evals for AI Engineers*, O'Reilly, 2026, capítulo 5 |
 | Juiz de outra família, e o limite dito | Zheng et al., [*Judging LLM-as-a-Judge*](https://arxiv.org/abs/2306.05685), 2023: modelo tende a preferir o próprio texto |
 

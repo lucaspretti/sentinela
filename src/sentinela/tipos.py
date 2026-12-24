@@ -97,12 +97,23 @@ class SaidaDoModelo:
 
 
 @dataclass(frozen=True)
+class NumeroSemTrecho:
+    """A resposta recusada porque o motivo traz números que nenhum trecho citado traz. Volta ao modelo para ele consertar."""
+
+    numeros: tuple[str, ...]  # só algarismos e pontuação
+    conclusao: Conclusao
+    motivo: str = field(repr=False)
+    trechos: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class PedidoDeConclusao:
     alegacao: str
     trechos: Sequence[Trecho]
     referencia: date
     problema_anterior: str | None
     pode_pedir_busca: bool
+    numero_sem_trecho: NumeroSemTrecho | None = None  # quando foi esse o `problema_anterior`
 
 
 @dataclass(frozen=True)
