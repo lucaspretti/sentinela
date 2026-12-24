@@ -97,13 +97,22 @@ class SaidaDoModelo:
 
 
 @dataclass(frozen=True)
-class NumeroSemTrecho:
-    """A resposta recusada porque o motivo traz números que nenhum trecho citado traz. Volta ao modelo para ele consertar."""
+class SemQuando:
+    """A mensagem diz quando foi, e as alegações que o modelo separou não dizem. Volta a ele, uma vez."""
 
-    numeros: tuple[str, ...]  # só algarismos e pontuação
+    palavras: tuple[str, ...] = field(repr=False)
+    alegacoes: tuple[str, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class RespostaRecusada:
+    """O que o modelo respondeu e por que ele precisa olhar de novo: número sem trecho, ou fonte velha."""
+
     conclusao: Conclusao
     motivo: str = field(repr=False)
     trechos: tuple[int, ...]
+    numeros: tuple[str, ...] = ()  # do motivo, que nenhum trecho citado traz: só algarismos e pontuação
+    velhas: tuple[date, ...] = ()  # as datas das fontes citadas que são de antes do que a alegação conta
 
 
 @dataclass(frozen=True)
@@ -113,7 +122,7 @@ class PedidoDeConclusao:
     referencia: date
     problema_anterior: str | None
     pode_pedir_busca: bool
-    numero_sem_trecho: NumeroSemTrecho | None = None  # quando foi esse o `problema_anterior`
+    recusada: RespostaRecusada | None = None  # se o `problema_anterior` foi um número ou a data das fontes
 
 
 @dataclass(frozen=True)
@@ -132,7 +141,9 @@ class ModeloQueEntende(Protocol):
     nome: str
     custo_maximo: int
 
-    def entender(self, texto: str, paginas: Sequence[str], referencia: date) -> SaidaDoModelo: ...
+    def entender(
+        self, texto: str, paginas: Sequence[str], referencia: date, sem_quando: SemQuando | None = None
+    ) -> SaidaDoModelo: ...
 
 
 class ModeloQueConclui(Protocol):

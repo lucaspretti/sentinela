@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.7, 24/12/2026. Issues #18, #24 e #51.
+Versão 0.8, 24/12/2026. Issues #18, #24, #51 e #61.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -14,10 +14,11 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
 ## Arquivos
 
-- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 20 casos redigidos aqui, para
+- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 25 casos redigidos aqui, para
   construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`. Os casos `dev-13`
-  a `dev-20` são alegações novas, a partir dos padrões de erro achados na #24.
+  a `dev-20` são alegações novas, a partir dos padrões de erro achados na #24. Os casos `dev-21` a `dev-25` são da
+  conferência de datas (#61): quatro em que "depois da eleição" é verdade e um de notícia velha.
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48. Já foi lido e usado para consertar o núcleo: não serve mais como prova.
 - [`reserva.jsonl`](reserva.jsonl): 55 alegações reais que o sistema ainda não viu. Entram na
@@ -111,6 +112,7 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
 | 1 | 23/12/2026 | Qwen4 local, raciocínio baixo, instruções v5, fontes na mão ([protocolo](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8009197802)) | [`avaliacao.md`](../avaliacao.md) |
 | 2 | 23/12/2026 | O mesmo modelo e as mesmas fontes, instruções v6, depois dos consertos da #21 ([aviso](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8011342411)). **Não é independente** | [`avaliacao.md`](../avaliacao.md), seção 11 |
 | 3 | 24/12/2026 | Nenhuma resposta nova. As respostas dos usos 1 e 2 foram lidas pelo Qwen4, para provar o segundo leitor: casos pares para ajustar a instrução dele, ímpares para a prova ([regras](https://github.com/lucaspretti/sentinela/issues/55#issuecomment-8031330914)) | [`avaliacao.md`](../avaliacao.md), seção 12 |
+| 4 | 24/12/2026 | Nenhuma resposta nova. As respostas guardadas passaram, só com código, pela conferência de datas, para contar o que ela marca ([regras](https://github.com/lucaspretti/sentinela/issues/61)) | [`avaliacao.md`](../avaliacao.md), seção 14 |
 
 As respostas foram lidas uma a uma, e o núcleo foi ajustado depois disso. Nenhum número novo neste conjunto será
 independente, e isso precisa ser dito ao lado dele. Para estimar o acerto de novo são precisos casos novos.
@@ -143,6 +145,10 @@ Por agência: Lupa 33, Aos Fatos 12, Truco (Agência Pública) 10. As 45 primeir
 2. O núcleo não muda entre a publicação do protocolo e o fim da medição.
 3. Quem ler as respostas e ajustar qualquer coisa gasta o conjunto: ele passa a valer como o de avaliação vale hoje.
 4. Cada uso entra na tabela "Usos do conjunto".
+
+**Descuido de 24/12/2026.** Na [#61](https://github.com/lucaspretti/sentinela/issues/61#issuecomment-8036668843), um comando de conferência
+percorreu os três conjuntos e mostrou a quem escreve o núcleo duas alegações deste, `res-44` e `res-50`. O sistema não rodou nelas, e
+nenhuma regra saiu delas. O lacre continua, mas a próxima medição precisa dar o resultado também sem as duas.
 
 ### Como foi montado
 
@@ -231,8 +237,8 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 - Nenhuma alegação se repete entre os três. `tests/test_corpus.py` confere a reserva contra os outros.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
 - Limite: algumas fontes aparecem em mais de um, com alegações diferentes: a Constituição, em outros artigos; o anuário de
-  segurança (`dev-14`); e as páginas de `dev-16` a `dev-20`, que também são de `eval-w08`,
-  `eval-r13`, `eval-w01` e `eval-r29`. A reserva repete quatro fontes: a Constituição, o anuário de 2026, a Lei
+  segurança (`dev-14`); e as páginas de `dev-16` a `dev-22`, `dev-24` e `dev-25`, que também são de `eval-w01`, `eval-w04`,
+  `eval-w08`, `eval-r13` e `eval-r29`. A reserva repete quatro fontes: a Constituição, o anuário de 2026, a Lei
   Antifacção e a página do MDS sobre os R$ 691.
 - **Decisão do operador (23/12/2026):** o gabarito fica neste repositório público. Os
   vereditos já estão publicados nos sites das agências.

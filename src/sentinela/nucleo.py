@@ -23,7 +23,10 @@ from .conferencia import (
     conferir_entendimento,
     conferir_numeros,
     conferir_texto,
+    fonte_velha,
     inteirar,
+    sem_o_quando,
+    so_acrescenta,
 )
 from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
@@ -47,10 +50,12 @@ from .tipos import (
     PedidoDeConclusao,
     Recusa,
     SaidaDoModelo,
+    SemQuando,
     Trecho,
 )
 
 ENVIO_FALHOU = "envio_falhou"
+TOKENS_DO_AVISO = 1_000  # o aviso leva a resposta anterior: passar do limite no meio jogaria fora uma resposta boa
 PALAVRAS_DE_UMA_FONTE = 3  # diferentes, com três letras ou mais, fora as de baixo
 _DE_TABELA = set(
     "data mes ano dia valor valores total media numero unidade periodo janeiro fevereiro marco abril maio junho julho "
@@ -224,13 +229,33 @@ class Nucleo:
             saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
             try:
                 entendido = conferir_entendimento(saida.conteudo)
-                return entendido if isinstance(entendido, Recusa) else inteirar(entendido, texto)
+                if isinstance(entendido, Recusa):
+                    return entendido
+                return self._com_o_quando(ex, medidor, inteirar(entendido, texto), texto, paginas)
             except Reprovada as reprovada:
                 codigo = reprovada.codigo
                 self._registro.evento(ex.run_id, "entender", codigo)
                 if not self._cabe_outra(medidor):
                     break
         raise FalhaTecnica(codigo)
+
+    def _com_o_quando(
+        self, ex: _Execucao, medidor: _Medidor, alegacoes: list[Alegacao], texto: str, paginas: Sequence[str]
+    ) -> list[Alegacao]:
+        """A mensagem diz quando foi, e a alegação não: o modelo olha de novo, uma vez. O código não escreve a alegação."""
+        palavras = sem_o_quando(alegacoes, texto)
+        if not palavras or not self._cabe_outra(medidor):
+            return alegacoes
+        self._registro.evento(ex.run_id, "entender", "sem_o_quando")
+        falta = SemQuando(palavras, tuple(a.texto for a in alegacoes))
+        try:
+            saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia, falta)
+            refeito = conferir_entendimento(saida.conteudo)
+        except (FalhaTecnica, Reprovada):
+            return alegacoes  # o que ele já tinha separado continua valendo
+        if isinstance(refeito, Recusa) or not so_acrescenta(refeito, alegacoes, texto):
+            return alegacoes
+        return inteirar(refeito, texto)
 
     def _recusar(self, ex: _Execucao, mensagem: Mensagem, causa: str, texto: str) -> Resultado:
         self._avisar(mensagem, texto, ex)
@@ -377,24 +402,15 @@ class Nucleo:
     ) -> Parecer:
         assunto = " ".join([alegacao.texto, *alegacao.consultas])
         trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
-        mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
         for _ in range(2):
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
-                problema and problema.numero,
+                problema and problema.recusada,
             )  # fmt: skip
             saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:
-                parecer = conferir_conclusao(
-                    saida.conteudo,
-                    ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
-                    mostrados=mostrados,
-                    referencia=ex.referencia,
-                )
-                citados = self._registro.trechos(ex.run_id, parecer.trechos)
-                fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-                return conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
+                return self._conferir_a_ordem(ex, medidor, pedido, self._ler_conclusao(ex, saida, pedido))
             except Reprovada as reprovada:
                 problema = reprovada
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
@@ -402,9 +418,43 @@ class Nucleo:
                     break
         if not problema.sem_sustento:
             raise FalhaTecnica(problema.codigo)
-        return Parecer(
-            Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,)
+        return _sem_ligacao(trechos)
+
+    def _ler_conclusao(self, ex: _Execucao, saida: SaidaDoModelo, pedido: PedidoDeConclusao) -> Parecer:
+        parecer = conferir_conclusao(
+            saida.conteudo,
+            ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
+            mostrados={t.numero for t in pedido.trechos},
+            referencia=ex.referencia,
         )
+        citados = self._registro.trechos(ex.run_id, parecer.trechos)
+        fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
+        return conferir_numeros(parecer, fontes, pedido.alegacao, ex.referencia)
+
+    def _conferir_a_ordem(self, ex: _Execucao, medidor: _Medidor, pedido: PedidoDeConclusao, parecer: Parecer) -> Parecer:
+        """Vai confirmar com fonte de bem antes do que a alegação conta: o modelo olha de novo, uma vez. É aviso, não trava."""
+        velha = fonte_velha(parecer, self._registro.trechos(ex.run_id, parecer.trechos), pedido.alegacao, ex.referencia)
+        if not velha or not self._cabe_outra(medidor, TOKENS_DO_AVISO):
+            return parecer
+        self._registro.evento(ex.run_id, "avisar", "fonte_de_antes")
+        pedido = replace(pedido, problema_anterior="fonte_de_antes", recusada=velha)
+        vale = parecer
+        for _ in range(2):
+            try:
+                saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
+            except FalhaTecnica:
+                break  # ninguém olhou de novo
+            try:
+                return self._ler_conclusao(ex, saida, pedido)
+            except Reprovada as reprovada:
+                self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+                if not isinstance(saida.conteudo, dict) or saida.conteudo.get("conclusao") == Conclusao.CONFIRMADO:
+                    break
+                vale = _sem_ligacao(pedido.trechos)  # o "confirmado" que ele abandonou não volta
+                if not reprovada.recusada or not self._cabe_outra(medidor, TOKENS_DO_AVISO):
+                    break
+                pedido = replace(pedido, problema_anterior=reprovada.codigo, recusada=reprovada.recusada)
+        return vale
 
     # Modelos, gasto e parada
 
@@ -433,9 +483,9 @@ class Nucleo:
             return saida
         raise FalhaTecnica("fornecedores_fora")
 
-    def _cabe_outra(self, medidor: _Medidor) -> bool:
+    def _cabe_outra(self, medidor: _Medidor, a_mais: int = 0) -> bool:
         """Outra leitura do tamanho da última passaria do limite? Então não se paga por ela."""
-        return medidor.tokens + medidor.ultima_leitura <= self._limites.tokens_por_alegacao
+        return medidor.tokens + medidor.ultima_leitura + a_mais <= self._limites.tokens_por_alegacao
 
     def _antes_de_pagar(self, ex: _Execucao, custo_maximo: int, *textos: str) -> date:
         """Confere a parada, as chaves e o teto antes de cada chamada que sai do sistema."""
@@ -561,6 +611,10 @@ def _tem_assunto(pagina: Pagina) -> bool:
     return len(palavras - _DE_TABELA) >= PALAVRAS_DE_UMA_FONTE
 
 
+def _sem_ligacao(trechos: Sequence[Trecho]) -> Parecer:
+    return Parecer(Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,))
+
+
 def _textos(entrada: Sequence) -> list[str]:
     """Todo texto que vai a um modelo, para procurar chaves antes de mandar."""
     textos: list[str] = []
@@ -569,7 +623,9 @@ def _textos(entrada: Sequence) -> list[str]:
             textos.append(parte)
         elif isinstance(parte, PedidoDeConclusao):
             textos += [parte.alegacao, *(f"{t.titulo} {t.url} {t.texto}" for t in parte.trechos)]
-            textos += [parte.numero_sem_trecho.motivo] if parte.numero_sem_trecho else []
+            textos += [parte.recusada.motivo] if parte.recusada else []
+        elif isinstance(parte, SemQuando):
+            textos += [*parte.palavras, *parte.alegacoes]
         elif not isinstance(parte, date):
             textos += parte
     return textos

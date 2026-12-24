@@ -9,9 +9,7 @@ from __future__ import annotations
 import json
 import subprocess
 import tempfile
-from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
 
 from sentinela import instrucoes
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo
@@ -36,8 +34,8 @@ class ModeloPi:
     def nome(self) -> str:
         return self.fornecedor
 
-    def entender(self, texto: str, paginas: Sequence[str], referencia: date) -> SaidaDoModelo:
-        return self.pedir(instrucoes.ENTENDER, instrucoes.pedir_entendimento(texto, paginas, referencia))
+    def entender(self, *entrada: object) -> SaidaDoModelo:
+        return self.pedir(instrucoes.ENTENDER, instrucoes.pedir_entendimento(*entrada))
 
     def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:
         return self.pedir(instrucoes.CONCLUIR, instrucoes.pedir_conclusao(pedido))

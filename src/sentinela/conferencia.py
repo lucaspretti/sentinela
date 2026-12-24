@@ -5,7 +5,7 @@ tratado como o texto de um desconhecido: formato fechado, tamanho limitado, sem 
 dado pessoal, e citação que precisa existir no texto guardado.
 
 O que esta conferência não faz: dizer se o trecho sustenta a frase. Isso é medido na #24. Ela só vê se cada número do
-motivo aparece no que foi citado (#59).
+motivo aparece no que foi citado (#59) e se a fonte é de bem antes do que a alegação conta (#61).
 """
 
 from __future__ import annotations
@@ -20,8 +20,9 @@ from unicodedata import name
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
+from .tempo import diz_quando, sem_datas_de_eleicao, velha_antes_de
 from .texto import normalizar, termos
-from .tipos import Conclusao, NumeroSemTrecho, Recusa, Trecho
+from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 
 MAX_ALEGACAO = 300
 MAX_MOTIVO = 400
@@ -96,14 +97,14 @@ def em_linha(texto: str) -> str:
 class Reprovada(Exception):
     """`sem_sustento`: faltou ligar a conclusão a um trecho. O resto é desobediência ao formato.
 
-    `numero` volta ao modelo: ele conserta melhor quando vê a resposta que deu e onde está o erro.
+    `recusada` volta ao modelo: ele conserta melhor quando vê a resposta que deu e onde está o erro.
     """
 
-    def __init__(self, codigo: str, *, sem_sustento: bool = False, numero: NumeroSemTrecho | None = None):
+    def __init__(self, codigo: str, *, sem_sustento: bool = False, recusada: RespostaRecusada | None = None):
         super().__init__(codigo)
         self.codigo = codigo
         self.sem_sustento = sem_sustento
-        self.numero = numero
+        self.recusada = recusada
 
 
 @dataclass(frozen=True)
@@ -165,7 +166,7 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
     return alegacoes or Recusa.SEM_ALEGACAO
 
 
-def _plana(texto: str) -> str:
+def sem_acento(texto: str) -> str:
     """Sem acento nem maiúscula, com o mesmo tamanho: a posição aqui é a posição no original."""
     return "".join(unicodedata.normalize("NFKD", c)[0].lower()[0] for c in texto)
 
@@ -190,7 +191,7 @@ def _frase_inteira(mensagem: str, plana: str, inicio: int, fim: int, partes: Seq
     """A frase que as partes deviam ser, ou nada quando ela não foi cortada numa ligação."""
     ligacoes = _LIGACAO.finditer(plana, inicio, fim)
     ligacao = next((m for m in ligacoes if termos(plana[inicio : m.start()]) and termos(plana[m.end() : fim])), None)
-    if not ligacao or any(_LIGACAO.search(_plana(a.texto)) for a in partes):
+    if not ligacao or any(_LIGACAO.search(sem_acento(a.texto)) for a in partes):
         return None
     # Tira o que vem antes ("Gente, dizem que"), se o modelo copiou a primeira metade.
     inicio = min((p for a in partes if (p := mensagem.find(a.texto, inicio, ligacao.start())) >= 0), default=inicio)
@@ -213,7 +214,7 @@ def inteirar(alegacoes: Sequence[Alegacao], mensagem: str) -> list[Alegacao]:
 
     Só reconhece as ligações da lista, e só na mensagem, não na página de um link.
     """
-    plana, frases = _plana(mensagem), _frases(mensagem)
+    plana, frases = sem_acento(mensagem), _frases(mensagem)
     palavras = [termos(mensagem[i:f]) for i, f in frases]
     donas: dict[int, list[int]] = {}
     for n, alegacao in enumerate(alegacoes):
@@ -228,6 +229,48 @@ def inteirar(alegacoes: Sequence[Alegacao], mensagem: str) -> list[Alegacao]:
         if inteira := _frase_inteira(mensagem, plana, inicio, fim, [alegacoes[n] for n in partes]):
             trocas |= dict.fromkeys(partes) | {partes[0]: inteira}
     return [a for n, original in enumerate(alegacoes) if (a := trocas.get(n, original))]
+
+
+def sem_o_quando(alegacoes: Sequence[Alegacao], mensagem: str) -> tuple[str, ...]:
+    """O que a mensagem diz sobre quando foi, e nenhuma alegação tirada daquela frase diz.
+
+    Sem o "depois da eleição de 2026", a notícia velha confirma a alegação, e ninguém mais adiante vê o erro (#61).
+    """
+    plana, frases = sem_acento(mensagem), _frases(mensagem)
+    palavras = [termos(mensagem[i:f]) for i, f in frases]
+    donas: dict[int, list[str]] = {}
+    for alegacao in alegacoes:
+        if (dona := _dona(alegacao.texto, palavras)) is not None:
+            donas.setdefault(dona, []).append(sem_acento(alegacao.texto))
+    faltam = []
+    for dona, partes in sorted(donas.items()):
+        ditas = {quando for parte in partes for quando in diz_quando(parte)}
+        faltam += [mensagem[slice(*onde)].strip() for quando, onde in diz_quando(plana, *frases[dona]).items() if quando not in ditas]
+    return tuple(faltam)
+
+
+def so_acrescenta(novas: Sequence[Alegacao], velhas: Sequence[Alegacao], mensagem: str) -> bool:
+    """As mesmas alegações, na mesma ordem. Cada uma ganhou no máximo um pedaço, copiado da mensagem, que diz quando foi."""
+    plana = sem_acento(mensagem)
+    return len(novas) == len(velhas) and all(
+        _ganhou_o_quando(normalizar(n.texto).split(), normalizar(v.texto).split(), plana) for n, v in zip(novas, velhas, strict=True)
+    )
+
+
+def _ganhou_o_quando(nova: list[str], velha: list[str], mensagem: str) -> bool:
+    a_mais = len(nova) - len(velha)
+    if a_mais <= 0:
+        return nova == velha
+    for i in range(len(velha) + 1):
+        pedaco = nova[i : i + a_mais]
+        if nova[:i] + nova[i + a_mais :] != velha or not diz_quando(" ".join(pedaco)):
+            continue
+        for achado in re.finditer(rf"\b{r'\W+'.join(map(re.escape, pedaco))}\b", mensagem):
+            # "Não foi depois da eleição que A" não pode virar "depois da eleição, A".
+            antes = re.split(r"[.!?\n]", mensagem[: achado.start()])[-1]
+            if not {"nao", "nunca", "nem"} & set(normalizar(antes).split()) - set(nova):
+                return True
+    return False
 
 
 def conferir_texto(valor: object, maximo: int) -> str:
@@ -285,9 +328,22 @@ def conferir_conclusao(
     )
 
 
-def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Parecer:
-    """Conclusão firme com número que nenhum trecho citado traz não sai. `dados` é o que já se sabia: a alegação e a data."""
-    if parecer.conclusao != Conclusao.INCONCLUSIVO and (faltam := sem_prova(parecer.motivo, "\n".join(fontes), dados)):
-        numero = NumeroSemTrecho(tuple(faltam), parecer.conclusao, parecer.motivo, parecer.trechos)
-        raise Reprovada("numero_fora_do_trecho", sem_sustento=True, numero=numero)
+def numeros_sem_trecho(motivo: str, fontes: str, alegacao: str, referencia: date) -> list[str]:
+    """Os números do motivo que não estão nas fontes nem no que o pedido já dizia: a alegação, a data e o calendário."""
+    return sem_prova(sem_datas_de_eleicao(motivo, alegacao, referencia), fontes, f"{alegacao} {referencia:%d/%m/%Y}")
+
+
+def conferir_numeros(parecer: Parecer, fontes: Sequence[str], alegacao: str, referencia: date) -> Parecer:
+    """Conclusão firme com número que nenhum trecho citado traz não sai."""
+    faltam = numeros_sem_trecho(parecer.motivo, "\n".join(fontes), alegacao, referencia)
+    if parecer.conclusao != Conclusao.INCONCLUSIVO and faltam:
+        recusada = RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, numeros=tuple(faltam))
+        raise Reprovada("numero_fora_do_trecho", sem_sustento=True, recusada=recusada)
     return parecer
+
+
+def fonte_velha(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date) -> RespostaRecusada | None:
+    """O que dizer ao modelo, se ele vai confirmar com fonte de bem antes do que a alegação diz que aconteceu depois."""
+    limite = velha_antes_de(alegacao, referencia) if parecer.conclusao == Conclusao.CONFIRMADO else None
+    velhas = sorted({t.publicada_em for t in citados if limite and t.publicada_em and t.publicada_em < limite})
+    return RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, velhas=tuple(velhas)) if velhas else None

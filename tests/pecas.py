@@ -58,6 +58,7 @@ class ModeloFalso:
         self.entendimentos, self.conclusoes = list(entendimentos), list(conclusoes)
         self.recebido: list[str] = []
         self.pedidos = []
+        self.sem_quando = []
         self.chamadas = 0
         self.ao_concluir = self.demora = lambda: None
 
@@ -69,8 +70,9 @@ class ModeloFalso:
             raise resposta
         return SaidaDoModelo(self.versao, resposta, tokens=500, custo=self.custo_maximo, instrucao="v1")
 
-    def entender(self, texto, paginas, referencia):
+    def entender(self, texto, paginas, referencia, sem_quando=None):
         self.recebido += [texto, *paginas]
+        self.sem_quando.append(sem_quando)
         self.data_ao_entender = referencia
         return self._proxima(self.entendimentos)
 

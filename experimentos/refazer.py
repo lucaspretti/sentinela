@@ -26,7 +26,7 @@ from relatar import FIRMES, preencher, tabela, taxa
 
 from sentinela import instrucoes
 from sentinela.config import Limites
-from sentinela.numeros import sem_prova
+from sentinela.conferencia import numeros_sem_trecho
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo, Trecho
 
 CONJUNTO = "desenvolvimento"
@@ -37,7 +37,7 @@ MARCAS = ("<!-- refazer: refazer.py -->", "<!-- fim de refazer -->")
 def faltam(motivo: str, citados: Iterable[Trecho], pedido: PedidoDeConclusao) -> list[str]:
     """A mesma conta do núcleo."""
     fontes = "\n".join(f"{instrucoes.cabecalho(t, pedido.referencia)}\n{t.texto}" for t in citados)
-    return sem_prova(motivo, fontes, f"{pedido.alegacao} {pedido.referencia:%d/%m/%Y}")
+    return numeros_sem_trecho(motivo, fontes, pedido.alegacao, pedido.referencia)
 
 
 def tirar_a_prova(resposta: dict, pedido: PedidoDeConclusao) -> list[int] | None:
