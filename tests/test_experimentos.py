@@ -305,7 +305,7 @@ def trocar(condicao, posicao, *conclusoes, **campos):
 
 def test_quem_acerta_tudo_cumpre_todas_as_metas():
     situacoes, texto = quadro()
-    assert situacoes == [CUMPRE] * 7 + ["sem meta"] * 2
+    assert situacoes == [CUMPRE] * 9
     assert "**Cumpre todas as metas: sim.**" in texto
 
 
@@ -328,7 +328,7 @@ def test_quem_acerta_tudo_cumpre_todas_as_metas():
 )
 def test_cada_estrago_derruba_so_a_sua_meta(estrago, esperado):
     situacoes, texto = quadro(**estrago)
-    assert situacoes[:7] == [esperado.get(i, CUMPRE) for i in range(7)]
+    assert situacoes == [esperado.get(i, CUMPRE) for i in range(9)]
     assert f"**Cumpre todas as metas: {'não' if esperado else 'sim'}.**" in texto
 
 
@@ -337,17 +337,39 @@ def test_tres_firmes_erradas_em_quarenta_passam_do_limite():
         for n in range(3):
             trocar("com_ruido", n, "enganoso_por_contexto")(medidas, _)
 
-    assert quadro(mexer)[0][:7] == [CUMPRE, CUMPRE, NAO, *[CUMPRE] * 4]
+    assert quadro(mexer)[0] == [CUMPRE, CUMPRE, NAO, *[CUMPRE] * 6]
 
 
-def test_quem_so_se_cala_nao_cumpre_e_o_silencio_aparece():
+@pytest.mark.parametrize(("caladas", "situacao"), [(13, CUMPRE), (14, NAO)])
+@pytest.mark.parametrize(("condicao", "posicao"), [("com_fonte", 7), ("com_ruido", 8)])
+def test_responde_em_dois_de_cada_tres_casos(caladas, situacao, condicao, posicao):
+    """De 40, 27 bastam e 26 não. Falha técnica conta como silêncio; resposta errada, como resposta."""
+
+    def mexer(medidas, _):
+        trocar(condicao, 39, "enganoso_por_contexto")(medidas, _)
+        trocar(condicao, 0, estado="falha_tecnica")(medidas, _)
+        for n in range(1, caladas):
+            trocar(condicao, n, "inconclusivo")(medidas, _)
+
+    situacoes, texto = quadro(mexer)
+    assert situacoes == [situacao if n == posicao else CUMPRE for n in range(9)]
+    assert f"{40 - caladas} de 40" in texto
+
+
+def test_calar_quando_a_fonte_nao_resolve_nao_conta_contra():
+    corpus = {"a": caso("a", "inconclusivo"), "b": caso("b", "contradito"), "c": caso("c", "contradito")}
+    linhas = [linha("a", "inconclusivo"), linha("b", "contradito"), linha("c", estado="sem_fonte") | {"fontes": []}]
+    assert relatar.Medicao(linhas, corpus).respondidas() == (1, 1)
+
+
+def test_quem_so_se_cala_nao_cumpre():
     def mexer(medidas, _):
         for condicao in medidas:
             medidas[condicao] = [linha(i, estado="sem_fonte") for i in ESPERADAS]
 
     situacoes, texto = quadro(mexer)
     assert situacoes[1:3] == [SEM, SEM]
-    assert "40 de 40 (100%" in texto
+    assert situacoes[7:] == [NAO, NAO]
     assert "**Cumpre todas as metas: não.**" in texto
 
 

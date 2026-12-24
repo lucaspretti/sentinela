@@ -74,7 +74,7 @@ para o sistema.
 **Estado em 24/12/2026:** esse caminho está programado e testado com modelo, busca e envio
 simulados (#21, `docs/nucleo.md`), com painel interno e trilha de cada caso (#22, `docs/painel.md`).
 As conclusões foram medidas duas vezes com um modelo local e as fontes já na mão, sem busca (#24,
-`docs/avaliacao.md`): os consertos trouxeram estabilidade, não mais acerto. O operador aprovou cinco
+`docs/avaliacao.md`): os consertos trouxeram estabilidade, não mais acerto. O operador aprovou seis
 metas para avançar, e hoje o sistema cumpre duas. Um conjunto novo de 54 alegações reais está
 guardado para a próxima medição (#51, `docs/corpus/README.md`). Nenhuma checagem foi enviada a alguém.
 

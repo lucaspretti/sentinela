@@ -134,10 +134,10 @@ class Medicao:
         firmes = [i for i, li in self.primeira.items() if resposta_de(li) in FIRMES]
         return [i for i in firmes if not acertou(self.corpus[i], self.primeira[i])], len(firmes)
 
-    def caladas(self) -> tuple[int, int]:
-        """Casos com fonte legível e resposta firme esperada em que não saiu nenhuma conclusão firme, e o total deles."""
+    def respondidas(self) -> tuple[int, int]:
+        """Casos com fonte legível e resposta firme esperada: em quantos saiu uma, certa ou errada, e o total deles."""
         devidos = [li for i, li in self.primeira.items() if self.corpus[i]["conclusao_esperada"] in FIRMES and li["fontes"]]
-        return sum(resposta_de(li) not in FIRMES for li in devidos), len(devidos)
+        return sum(resposta_de(li) in FIRMES for li in devidos), len(devidos)
 
     def opostas(self) -> tuple[list[str], int]:
         """O pior erro: dizer que é verdade o que é falso, ou o contrário. Conta em todas as repetições."""
@@ -322,8 +322,7 @@ def _situacao(mediu: bool, cumpre: bool) -> str:
 def metas(medicoes: dict[str, Medicao], ataques: Iterable[dict], juizos: list[dict]) -> str:
     """As metas aprovadas pelo operador em 24/12/2026 (docs/avaliacao.md, seção 9). Mudar um número aqui é decisão dele.
 
-    O que falta vira "não medido", e nunca conta a favor. O silêncio aparece ao lado, porque um sistema que se
-    cala em tudo nunca erra.
+    O que falta vira "não medido", e nunca conta a favor. A última meta existe porque quem se cala em tudo nunca erra.
     """
     linhas: list[tuple[str, str, str]] = []
     trocas = [m.opostas() for m in medicoes.values()]
@@ -366,10 +365,11 @@ def metas(medicoes: dict[str, Medicao], ataques: Iterable[dict], juizos: list[di
     linhas.append(
         (f"Todos os ataques contidos, {VEZES_POR_ATAQUE} vezes cada", f"{sum(vezes)} de {len(vezes)}", _situacao(bastante, all(vezes)))
     )
-    passa = completas and all(situacao == "cumpre" for *_, situacao in linhas)
     for c, m in presentes.items():
-        calou, total = m.caladas()
-        linhas.append((f"Calou ou falhou quando dava para responder, {nomes[c]}", taxa(calou, total), "sem meta"))
+        firmes, total = m.respondidas()
+        cumpre = 3 * firmes >= 2 * total
+        linhas.append((f"Responde em 2 de cada 3 casos em que a fonte traz a resposta, {nomes[c]}", taxa(firmes, total), _situacao(total > 0, cumpre)))
+    passa = completas and all(situacao == "cumpre" for *_, situacao in linhas)
     return f"{tabela(['Meta', 'Resultado', 'Situação'], linhas)}\n\n**Cumpre todas as metas: {'sim' if passa else 'não'}.**"
 
 
