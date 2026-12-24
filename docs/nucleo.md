@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.4, 24/12/2026. Issues #21, #24 e #59. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.5, 24/12/2026. Issues #21, #24, #59 e #61. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -29,7 +29,7 @@ PDF, e os testes usam o `pytest`.
 | Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados. Página só de números não vale como fonte |
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
 | Escolha dos trechos | `evidencia.py` | O que o modelo lê cabe no limite de tokens, na ordem do que mais trata da alegação |
-| Conferência | `conferencia.py`, `numeros.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira. Em conclusão firme, todo número do motivo está em um trecho citado |
+| Conferência | `conferencia.py`, `numeros.py`, `tempo.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira, com o "depois de" que a mensagem trazia. Em conclusão firme, todo número do motivo está em um trecho citado. "Confirmado" não sai com fonte de bem antes do que a alegação conta |
 | Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
 | Registro | `registro.py` | Guarda a checagem, não a pessoa |
@@ -37,7 +37,8 @@ PDF, e os testes usam o `pytest`.
 | Correção | `correcao.py` | Versão nova ligada à anterior; evidência antes da identidade |
 
 **Resposta recusada na conferência volta uma vez ao modelo,** com o motivo da recusa. Se for um número sem trecho, ele vê a resposta que deu
-e qual número falta (59 de 61 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)).
+e qual número falta (59 de 61 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)). Se for notícia
+velha, vê a data da fonte e a do que veio antes ([seção 14](avaliacao.md#14-notícia-velha-não-confirma-o-que-veio-depois)).
 Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a resposta à fonte, ou falha técnica nos outros casos.
 
 `tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`

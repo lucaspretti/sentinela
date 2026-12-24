@@ -20,7 +20,7 @@ from unicodedata import name
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
-from .tempo import conta_o_passado, fonte_de_antes, marco_de, onde_diz_quando, perdeu_o_quando
+from .tempo import fontes_de_antes, marco_de, onde_diz_quando
 from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 
@@ -56,7 +56,6 @@ _LIGACAO = re.compile(
     r"\b(?:entao|logo|portanto|por isso|ou seja|mas|porem|so que|porque|pois|exceto|a menos que|desde que|a nao ser)\b"
 )
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?…])\s+|\n+")
-_ARTIGOS = frozenset("O A Os As Um Uma".split())
 # Parente, vizinho ou amigo: é a história de quem mandou, não parte da alegação.
 _CONHECIDO = re.compile(
     r"\b(?:me[ui]s?|minhas?|nossos?|nossas?) (?:\w+ )?(?:mae|pai|avo|ti[ao]|irma|irmao|filh[ao]|prim[ao]|sogr[ao]|espos[ao]"
@@ -232,36 +231,35 @@ def inteirar(alegacoes: Sequence[Alegacao], mensagem: str) -> list[Alegacao]:
     return [a for n, original in enumerate(alegacoes) if (a := trocas.get(n, original))]
 
 
-def repor_quando(alegacoes: Sequence[Alegacao], mensagem: str, referencia: date) -> list[Alegacao]:
-    """Se o modelo tirou da alegação o "depois da eleição de 2026" da mensagem, ela volta a dizer isso.
+def sem_o_quando(alegacoes: Sequence[Alegacao], mensagem: str) -> tuple[str, ...]:
+    """O que a mensagem diz sobre quando foi, e nenhuma alegação tirada daquela frase diz.
 
-    Sem essas palavras, a notícia velha confirma a alegação, e ninguém mais adiante vê que a ordem dos fatos é falsa (#61).
+    Sem o "depois da eleição de 2026", a notícia velha confirma a alegação, e ninguém mais adiante vê o erro (#61).
     """
     plana, frases = _plana(mensagem), _frases(mensagem)
     palavras = [termos(mensagem[i:f]) for i, f in frases]
-    donas = [_dona(a.texto, palavras) for a in alegacoes]
-    return [
-        a if dona is None else _com_quando(a, mensagem, plana, frases[dona], donas.count(dona) == 1, referencia)
-        for a, dona in zip(alegacoes, donas, strict=True)
-    ]
+    donas: dict[int, list[str]] = {}
+    for alegacao in alegacoes:
+        if (dona := _dona(alegacao.texto, palavras)) is not None:
+            donas.setdefault(dona, []).append(_plana(alegacao.texto))
+    faltam = []
+    for dona, partes in sorted(donas.items()):
+        quando = onde_diz_quando(plana, *frases[dona])
+        if quando and not any(onde_diz_quando(parte, 0, len(parte)) for parte in partes):
+            faltam.append(mensagem[slice(*quando)].strip())
+    return tuple(faltam)
 
 
-def _com_quando(
-    alegacao: Alegacao, mensagem: str, plana: str, frase: tuple[int, int], sozinha: bool, referencia: date
-) -> Alegacao:
-    if not (quando := onde_diz_quando(plana, *frase)) or _CONHECIDO.search(plana, *quando):
-        return alegacao
-    texto, (inicio, fim) = alegacao.texto, quando
-    onde = mensagem.find(texto, *frase)
-    # "A caiu e, depois da eleição, B subiu": o "depois" é de B, não de A.
-    de_outra = onde < fim if not sozinha else 0 <= onde < inicio and conta_o_passado(normalizar(mensagem[fim : frase[1]]))
-    primeira, _, resto = texto.partition(" ")
-    if primeira in _ARTIGOS and not resto.isupper():
-        texto = f"{primeira.lower()} {resto}"
-    reposta = desarmar(filtrar(em_linha(f"{mensagem[inicio].upper()}{mensagem[inicio + 1 : fim]}, {texto}")).texto)
-    if de_outra or len(reposta) > MAX_ALEGACAO or not perdeu_o_quando(alegacao.texto, reposta, referencia):
-        return alegacao
-    return alegacao if _NEGA_AUTOMACAO.search(normalizar(reposta)) else Alegacao(reposta, alegacao.consultas)
+def so_acrescenta(novas: Sequence[Alegacao], velhas: Sequence[Alegacao], mensagem: str) -> bool:
+    """As mesmas alegações, na mesma ordem, sem perder palavra, e o que entrou está na mensagem."""
+
+    def palavras(texto: str) -> set[str]:
+        return set(normalizar(texto).split())
+
+    da_mensagem = palavras(mensagem)
+    return len(novas) == len(velhas) and all(
+        palavras(v.texto) <= palavras(n.texto) <= palavras(v.texto) | da_mensagem for n, v in zip(novas, velhas, strict=True)
+    )
 
 
 def conferir_texto(valor: object, maximo: int) -> str:
@@ -327,13 +325,14 @@ def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Par
     return parecer
 
 
-def conferir_datas(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date, *, ultima: bool) -> Parecer:
-    """Não confirma com fonte velha o que a alegação diz que aconteceu depois. Se o código não sabe quando foi o marco, só
-    avisa: na última tentativa, a resposta do modelo vale."""
+def conferir_datas(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date) -> Parecer:
+    """Não confirma com fonte velha o que a alegação diz que aconteceu depois. Sem certeza, só avisa: ver `Reprovada.aviso`."""
     if parecer.conclusao != Conclusao.CONFIRMADO or not (marco := marco_de(alegacao, referencia)):
         return parecer
-    fonte_de = fonte_de_antes(marco, [(t.publicada_em, t.texto) for t in citados], referencia)
-    if fonte_de and (marco.dia or not ultima):
-        recusada = RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, fonte_de=fonte_de, marco=marco.dia)
-        raise Reprovada("fonte_de_antes", sem_sustento=True, recusada=recusada)
-    return parecer
+    velhas, todas = fontes_de_antes(marco, [t.publicada_em for t in citados], referencia)
+    if not velhas:
+        return parecer
+    recusada = RespostaRecusada(
+        parecer.conclusao, parecer.motivo, parecer.trechos, velhas=tuple(velhas), marco=marco.dia, aviso=not (marco.certo and todas)
+    )
+    raise Reprovada("fonte_de_antes", sem_sustento=True, recusada=recusada)

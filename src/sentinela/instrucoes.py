@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
-from .tipos import PedidoDeConclusao, RespostaRecusada, Trecho
+from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
 VERSAO = "v10"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
@@ -86,6 +86,11 @@ _PROBLEMAS = {
     "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
+_CONSERTO_DO_QUANDO = (
+    "Nenhuma das alegações traz essas palavras, e a ordem dos fatos muda o que se checa. Se elas dizem quando aconteceu o que "
+    "uma alegação conta, devolva essa alegação com elas, como na mensagem. Se tratam de outra coisa, como o dia em que a "
+    "pessoa viu ou mandou a notícia, ou se a mensagem nega essa ordem, devolva as alegações iguais. Não mude mais nada."
+)
 _CONSERTO_DA_DATA = (
     "Fonte de antes não prova o que veio depois, e a data de atualização da página não conta. "
     'Se ela mostra que o mesmo já tinha acontecido antes, a conclusão é "enganoso_por_contexto". '
@@ -103,9 +108,14 @@ def _dados(partes: Sequence[str]) -> str:
     return f"<dados-{codigo}>\n" + "\n\n".join(partes) + f"\n</dados-{codigo}>"
 
 
-def pedir_entendimento(texto: str, paginas: Sequence[str], referencia: date) -> str:
+def pedir_entendimento(texto: str, paginas: Sequence[str], referencia: date, sem_quando: SemQuando | None = None) -> str:
     partes = [f"Mensagem:\n{texto}", *(f"Página do link {n}:\n{p}" for n, p in enumerate(paginas, 1))]
-    return f"{_dados(partes)}\n\nData de referência: {referencia:%d/%m/%Y}."
+    pedido = f"{_dados(partes)}\n\nData de referência: {referencia:%d/%m/%Y}."
+    if not sem_quando:
+        return pedido
+    separadas = _dados([f"- {a}" for a in sem_quando.alegacoes])
+    ditas = _dados([f"- {p}" for p in sem_quando.palavras])
+    return f"{pedido}\n\nAlegações que você separou:\n{separadas}\n\nA mensagem também diz:\n{ditas}\n\n{_CONSERTO_DO_QUANDO}"
 
 
 def _quantos(n: int, um: str, varios: str) -> str:
@@ -143,12 +153,13 @@ def cabecalho(trecho: Trecho, referencia: date) -> str:
 def _por_que_nao_vale(anterior: RespostaRecusada) -> str:
     if anterior.numeros:
         return f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}"
-    fonte = f"a fonte mais nova que você citou é de {anterior.fonte_de:%d/%m/%Y}"
-    if anterior.marco:
-        return f"Ela foi recusada porque a alegação conta algo de depois de {anterior.marco:%d/%m/%Y}, e {fonte}. {_CONSERTO_DA_DATA}"
+    datas = ", ".join(f"{d:%d/%m/%Y}" for d in anterior.velhas)
+    depois = f"depois de {anterior.marco:%d/%m/%Y}" if anterior.marco else "depois de outro fato"
+    if not anterior.aviso:
+        return f"Ela foi recusada porque a alegação conta algo de {depois}, e o que você citou é de {datas}. {_CONSERTO_DA_DATA}"
     return (
-        f"Confira a ordem dos fatos antes de confirmar: a alegação diz que algo aconteceu depois de outro fato, e {fonte}. "
-        f"Se esse outro fato é ainda mais antigo, mantenha a resposta. {_CONSERTO_DA_DATA}"
+        f"Confira a ordem dos fatos antes de confirmar: a alegação diz que algo aconteceu {depois}, e você citou fonte de "
+        f"{datas}. Se um trecho citado mostra que aconteceu mesmo depois, mantenha a resposta. {_CONSERTO_DA_DATA}"
     )
 
 

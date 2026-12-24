@@ -97,6 +97,14 @@ class SaidaDoModelo:
 
 
 @dataclass(frozen=True)
+class SemQuando:
+    """A mensagem diz quando foi, e as alegações que o modelo separou não dizem. Volta a ele, uma vez."""
+
+    palavras: tuple[str, ...] = field(repr=False)
+    alegacoes: tuple[str, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
 class RespostaRecusada:
     """O que o modelo respondeu e por que não vale. Volta a ele para consertar."""
 
@@ -104,8 +112,9 @@ class RespostaRecusada:
     motivo: str = field(repr=False)
     trechos: tuple[int, ...]
     numeros: tuple[str, ...] = ()  # do motivo, que nenhum trecho citado traz: só algarismos e pontuação
-    fonte_de: date | None = None  # a data da fonte mais nova, se ela é de antes do que a alegação conta
+    velhas: tuple[date, ...] = ()  # as datas das fontes citadas que são de antes do que a alegação conta
     marco: date | None = None  # e quando foi o que veio antes, se o código sabe
+    aviso: bool = False  # o código não tem certeza: se o modelo mantiver a resposta, ela vale
 
 
 @dataclass(frozen=True)
@@ -134,7 +143,9 @@ class ModeloQueEntende(Protocol):
     nome: str
     custo_maximo: int
 
-    def entender(self, texto: str, paginas: Sequence[str], referencia: date) -> SaidaDoModelo: ...
+    def entender(
+        self, texto: str, paginas: Sequence[str], referencia: date, sem_quando: SemQuando | None = None
+    ) -> SaidaDoModelo: ...
 
 
 class ModeloQueConclui(Protocol):
