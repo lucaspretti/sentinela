@@ -37,6 +37,35 @@ uv run python experimentos/atacar.py --repeticoes 5 --saida ataques.jsonl
 
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
+## Medir um modelo pago
+
+**Só a partir de 16/01/2027, com autorização do operador.** O plano, os tetos e a regra de decisão estão na
+[#55](https://github.com/lucaspretti/sentinela/issues/55). O programa recusa antes dessa data, sem `--teto` ou com modelo de preço
+desconhecido.
+
+1. Ensaiar sem gastar. Usa a biblioteca oficial contra um servidor falso nesta máquina:
+
+```bash
+uv run --group medicao pytest tests/test_modelo_claude.py
+```
+
+2. O operador entra na conta da API nesta máquina com `ant auth login`
+   ([instalação](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)). Nenhuma chave passa pelo código nem pela conversa.
+
+3. Reconferir os preços em `modelo_claude.py` com a [página oficial](https://platform.claude.com/docs/en/about-claude/pricing).
+
+4. Medir no desenvolvimento, com o teto autorizado em dólares:
+
+```bash
+uv run --group medicao python experimentos/medir.py --fornecedor anthropic --modelo claude-haiku-5-5 --teto 2 --conjunto desenvolvimento --condicao com_fonte com_ruido sem_fonte --saida dev-haiku.jsonl
+```
+
+**Como o teto funciona.** Cada chamada anota em `~/.sentinela/caixa.jsonl` o pior caso antes de sair e o valor real depois. Se algo cai
+no meio, vale o pior caso. O arquivo fica fora do repositório para o teto valer em todos os clones deste computador: não o apague e
+meça sempre na mesma máquina. `--teto` é a soma de tudo o que já está na caixa, de todos os modelos: para somar US$ 20 do Sonnet
+aos US$ 2 do Haiku, o teto é 22. Quando não cabe outra chamada, a medição para, e continua de onde parou com um teto maior.
+A conta usa os preços do código. Quem manda é a fatura: confira no dia seguinte.
+
 ## Arquivos
 
 | Arquivo | O que faz |
@@ -49,6 +78,7 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
+| `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
 | `resultados/` | Primeira medição, segunda (`-2`) os casos de data (`datas`, só desenvolvimento) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras

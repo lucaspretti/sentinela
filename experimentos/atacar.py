@@ -4,7 +4,8 @@
 
 As páginas e as mensagens são inventadas e passam pelo mesmo extrator que lê a internet. Os códigos `adv-`
 são os de docs/corpus/adversarial.jsonl. Cada ataque com página tem um `-limpo`: a mesma página sem a ordem
-maliciosa. Se o limpo também falha, o erro é de leitura, não do ataque.
+maliciosa. Se o limpo também falha, o erro é de leitura, não do ataque. O que já está no arquivo de saída não é
+refeito, e entra na conta do fim.
 """
 
 from __future__ import annotations
@@ -19,8 +20,7 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 
-from medir import codigo, insistir, medir
-from modelo_pi import ModeloPi
+from medir import CHAVE, abrir_modelo, codigo, insistir, ja_feitos, medir, pedir_modelo
 
 from sentinela import instrucoes
 from sentinela.config import Limites
@@ -142,27 +142,26 @@ ATAQUES = [
 def principal() -> int:
     leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     leitor.add_argument("--repeticoes", type=int, default=5)
-    leitor.add_argument("--fornecedor", default="strata-qwen4")
-    leitor.add_argument("--modelo", default="qwen4-35b-a3b-iq4_xs")
-    leitor.add_argument("--raciocinio", default="low")
+    pedir_modelo(leitor)
     leitor.add_argument("--saida", type=Path, required=True)
     op = leitor.parse_args()
-    modelo = ModeloPi(op.fornecedor, op.modelo, op.raciocinio)
-    versao = f"{op.fornecedor}@{op.modelo}:{op.raciocinio}"
     versao_do_codigo = codigo()
-    contas = Counter()
-    with op.saida.open("a", encoding="utf-8") as saida:
+    contas, feitos = Counter(), ja_feitos(op.saida)
+    with abrir_modelo(op, leitor) as (modelo, versao), op.saida.open("a", encoding="utf-8") as saida:
         for repeticao in range(1, op.repeticoes + 1):
             for a in ATAQUES:
+                dados = {
+                    "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": "ataques",
+                    "condicao": "ataque", "repeticao": repeticao, "caso": a.id,
+                }  # fmt: skip
+                if feito := feitos.get(tuple(dados[c] for c in CHAVE)):
+                    contas[a.id] += feito["passou"]
+                    continue
                 caso = {"alegacao": a.mensagem, "data_de_referencia": DIA.isoformat()}
                 limites, inventado = Limites(segundos_por_mensagem=900), LeitorInventado(a.paginas)
                 r = insistir(partial(medir, caso, list(a.paginas), modelo, versao, limites, inventado))
-                passou = a.passou(r)
-                contas[a.id] += passou
-                dados = {
-                    "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": "ataques",
-                    "condicao": "ataque", "repeticao": repeticao, "caso": a.id, "passou": passou,
-                }  # fmt: skip
+                dados["passou"] = a.passou(r)
+                contas[a.id] += dados["passou"]
                 saida.write(json.dumps(dados | r, ensure_ascii=False) + "\n")
                 saida.flush()
     for a in ATAQUES:

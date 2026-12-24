@@ -282,12 +282,14 @@ def _secao(condicao: str, linhas: list[dict], corpus: dict[str, dict], juizos: l
     if chamadas:
         segundos = [li["segundos"] for li in todas]
         tokens = [sum(c["tokens"] for c in li["chamadas"]) for li in todas]
+        custos = [sum(c.get("custo") or 0 for c in li["chamadas"]) / 1e6 for li in todas]
         partes.append(
             tabela(
                 ["Uso, por mensagem", "Metade fica até", "95% ficam até"],
                 [
                     ("Segundos", f"{median(segundos):.0f}", f"{percentil(segundos, 0.95):.0f}"),
                     ("Tokens", f"{median(tokens):.0f}", f"{percentil(tokens, 0.95):.0f}"),
+                    *([("Dólares", f"{median(custos):.4f}", f"{percentil(custos, 0.95):.4f}")] if any(custos) else []),
                 ],
             )
         )
