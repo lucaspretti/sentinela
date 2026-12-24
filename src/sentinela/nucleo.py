@@ -20,10 +20,10 @@ from .conferencia import (
     Parecer,
     Reprovada,
     conferir_conclusao,
-    conferir_datas,
     conferir_entendimento,
     conferir_numeros,
     conferir_texto,
+    fontes_velhas,
     inteirar,
     sem_o_quando,
     so_acrescenta,
@@ -49,6 +49,7 @@ from .tipos import (
     Pagina,
     PedidoDeConclusao,
     Recusa,
+    RespostaRecusada,
     SaidaDoModelo,
     SemQuando,
     Trecho,
@@ -403,7 +404,8 @@ class Nucleo:
         trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
         mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
-        for _ in range(2):
+        defeitos, avisado = 0, False  # uma chance de consertar um defeito, e um aviso sobre a ordem dos fatos
+        while defeitos < 2:
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
                 problema and problema.recusada,
@@ -418,11 +420,17 @@ class Nucleo:
                 )
                 citados = self._registro.trechos(ex.run_id, parecer.trechos)
                 fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-                ja_ditas = [d for d in (ex.referencia, pedido.recusada and pedido.recusada.marco) if d]
-                conferir_numeros(parecer, fontes, f"{alegacao.texto} {' '.join(f'{d:%d/%m/%Y}' for d in ja_ditas)}")
-                return conferir_datas(parecer, citados, alegacao.texto, ex.referencia, pedido.recusada)
+                conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
+                velhas = fontes_velhas(parecer, citados, alegacao.texto, ex.referencia)
+                if not velhas or avisado or not self._cabe_outra(medidor):
+                    return parecer  # é só um aviso: a resposta que o modelo mantém vale
+                avisado = True
+                recusada = RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, velhas=velhas)
+                problema = Reprovada("fonte_de_antes", recusada=recusada)
+                self._registro.evento(ex.run_id, "avisar", problema.codigo)
             except Reprovada as reprovada:
                 problema = reprovada
+                defeitos += 1
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
                 if not self._cabe_outra(medidor):
                     break

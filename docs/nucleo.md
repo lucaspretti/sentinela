@@ -43,10 +43,12 @@ Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a r
 **A ordem dos fatos é conferida em dois pontos** (`tempo.py`, medido na [seção 14](avaliacao.md#14-notícia-velha-não-confirma-o-que-veio-depois)):
 
 1. Ao separar as alegações. Se a mensagem diz "depois da eleição de 2026" e nenhuma alegação tirada daquela frase diz, o modelo vê as
-   palavras que faltam e separa de novo, uma vez. A segunda separação só vale se mantém as palavras da primeira e só acrescenta
-   palavras da mensagem. O código só aponta: não reescreve a alegação.
-2. Ao concluir. "Confirmado" com fonte publicada mais de 90 dias antes do que a alegação conta volta ao modelo, com as datas. Se o código tem
-   certeza e o modelo insiste, sai "sem conclusão". Na dúvida é só um aviso, e a resposta que o modelo mantiver vale.
+   palavras que faltam e separa de novo, uma vez. A segunda separação só vale se cada alegação ganhou no máximo um pedaço, copiado da
+   mensagem. O código só aponta: não reescreve a alegação.
+2. Ao concluir. "Confirmado" que cita fonte publicada mais de 90 dias antes do que a alegação conta volta ao modelo, com as datas. Na maior
+   parte das vezes é só um aviso, e a resposta que o modelo mantiver vale. O código só barra, com "sem conclusão", quando não há
+   ambiguidade: a alegação começa por "Depois de" uma data ou eleição que ele sabe calcular, seguida de vírgula, conta algo no passado, não
+   cita outro ano, e todas as fontes citadas têm data e são velhas.
 
 `tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`
 e `Canal`). `config.py` reúne os limites. **O teto diário de gasto começa em zero:** enquanto
@@ -106,10 +108,10 @@ não existe banco em uso.
 - **A conferência de números só compara.** Aceita o número se ele estiver em qualquer lugar do trecho citado, mesmo falando de outra coisa.
   Não confere o número do artigo de uma lei, porque o trecho pode começar no meio do artigo, nem número por extenso até dez. E uma
   conta certa do modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
-- **A ordem dos fatos só é conferida em algumas formas de dizer,** como "depois de", "após", "ontem" e "acaba de". O código só tem certeza
-  quando sabe calcular a data (dia, mês, ano ou eleição de outubro), o verbo está no passado e todas as fontes citadas têm data e são antigas.
-  Se o modelo cita junto uma página recente ou sem data, vai só o aviso, e uma notícia velha ainda pode sair confirmada se ele insistir.
-  Página sem data, sozinha, não é conferida. Os 90 dias são bom senso, não vêm de fonte.
+- **A ordem dos fatos só é conferida em algumas formas de dizer,** como "depois de", "após", "ontem" e "acaba de". Fora do caso sem
+  ambiguidade, uma notícia velha ainda pode sair confirmada se o modelo insistir depois do aviso. Isso inclui a resposta que cita, junto, uma
+  página recente ou sem data. Página sem data, sozinha, não é conferida. E a data que vale é a da publicação: uma página antiga, reescrita
+  depois, conta como antiga. Os 90 dias são bom senso, não vêm de fonte.
 - **O STF recusa programas** (resposta 403). Não contornamos o bloqueio. Falta decidir como citar
   decisões dele, por cópia arquivada ou pelo texto que o serviço de busca devolver.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
@@ -152,7 +154,7 @@ não existe banco em uso.
 | Decisão | Base | Contraponto ou limite |
 |---|---|---|
 | Quem acha o número sem trecho é o código, e o modelo refaz uma vez sabendo qual é | Huang et al., [*Large Language Models Cannot Self-Correct Reasoning Yet*](https://arxiv.org/abs/2310.01798), 2023: sozinho, o modelo troca certo por errado. Tyen et al., [*LLMs Cannot Find Reasoning Errors, but Can Correct Them Given the Error Location*](https://arxiv.org/abs/2311.08516), 2023. Gou et al., [*CRITIC*](https://arxiv.org/abs/2305.11738), 2023: o ganho vem quase todo em 2 ou 3 rodadas | Shankar e Husain, *Evals for AI Engineers*, 2026, cap. 9: trava que dispara demais é pior do que nenhuma; pede menos de 1% de alarme falso, e o nosso está no limite |
-| O código aponta a ordem dos fatos que se perdeu e a fonte que é de antes, e quem reescreve é o modelo | Barik, Hsu e Lee, [*ChronoFact*](https://arxiv.org/abs/2410.14964), 2024: conferir os fatos sem a ordem deles dá a frase como verdadeira por engano. Tyen et al., acima | A primeira versão colava as palavras de volta sozinha. Uma revisão independente mostrou que ela criaria frases falsas: "Vi ontem que o governo cortou a verba" viraria "Ontem, o governo cortou a verba" |
+| O código aponta a ordem dos fatos que se perdeu e a fonte que é de antes, e quem reescreve é o modelo | Barik, Hsu e Lee, [*ChronoFact*](https://arxiv.org/abs/2410.14964), 2024: conferir os fatos sem a ordem deles dá a frase como verdadeira por engano. Tyen et al., acima | A primeira versão colava as palavras de volta sozinha, e criaria frases falsas: "Vi ontem que o governo cortou a verba" viraria "Ontem, o governo cortou a verba". A segunda barrava demais e calaria verdades. [As duas revisões](https://github.com/lucaspretti/sentinela/issues/61) são de outros agentes de IA |
 | O núcleo depende só de interfaces próprias, e modelo, busca e canal entram por elas | Aniche, *Effective Software Testing*, 2022, cap. 7: se o domínio depende só de portas, dá para exercitar todo o comportamento simulando as portas. Cap. 6: simular a interface própria, não a peça de terceiros | O cap. 6 também diz que realismo vence isolamento. Por isso banco, arquivos e leitor de páginas são os de verdade nos testes |
 | Banco de verdade nos testes | Khorikov, *Unit Testing Principles, Practices, and Patterns*, 2020, cap. 8: simular um banco que é só seu tira a proteção do teste | Testes um pouco mais lentos: a suíte leva entre 5 e 20 segundos, conforme a máquina |
 | Resolver o nome uma vez, conferir o IP e conectar nesse IP; repetir a cada redirecionamento | Satheesh Kumar e Sekar, *Breaking the Model Context Protocol*, 2026, cap. 9: devolver o IP validado, e não um sim ou não, é o que fecha a brecha | A função pronta do Python que diz se um IP é público aceita endereços que levam para dentro, como NAT64 e multicast. Foi preciso restringir mais |

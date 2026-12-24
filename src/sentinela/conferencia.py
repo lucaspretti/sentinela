@@ -5,7 +5,7 @@ tratado como o texto de um desconhecido: formato fechado, tamanho limitado, sem 
 dado pessoal, e citação que precisa existir no texto guardado.
 
 O que esta conferência não faz: dizer se o trecho sustenta a frase. Isso é medido na #24. Ela só vê se cada número do
-motivo aparece no que foi citado (#59) e se a fonte não é de bem antes do que a alegação conta (#61).
+motivo aparece no que foi citado (#59) e se a fonte é de bem antes do que a alegação conta (#61).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from unicodedata import name
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
-from .tempo import diz_quando, fontes_de_antes, marco_de
+from .tempo import diz_quando, velha_antes_de
 from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 
@@ -244,27 +244,33 @@ def sem_o_quando(alegacoes: Sequence[Alegacao], mensagem: str) -> tuple[str, ...
             donas.setdefault(dona, []).append(_plana(alegacao.texto))
     faltam = []
     for dona, partes in sorted(donas.items()):
-        ditas = {quando for parte in partes for quando in diz_quando(parte, 0, len(parte))}
+        ditas = {quando for parte in partes for quando in diz_quando(parte)}
         faltam += [mensagem[slice(*onde)].strip() for quando, onde in diz_quando(plana, *frases[dona]).items() if quando not in ditas]
     return tuple(faltam)
 
 
 def so_acrescenta(novas: Sequence[Alegacao], velhas: Sequence[Alegacao], mensagem: str) -> bool:
-    """As mesmas alegações, na mesma ordem, e cada uma ganhou no máximo um pedaço, copiado da mensagem."""
-    da_mensagem = normalizar(mensagem).split()
+    """As mesmas alegações, na mesma ordem. Cada uma ganhou no máximo um pedaço, copiado da mensagem, que diz quando foi."""
+    plana = _plana(mensagem)
     return len(novas) == len(velhas) and all(
-        _ganhou_um_pedaco(normalizar(n.texto).split(), normalizar(v.texto).split(), da_mensagem)
-        for n, v in zip(novas, velhas, strict=True)
+        _ganhou_o_quando(normalizar(n.texto).split(), normalizar(v.texto).split(), plana) for n, v in zip(novas, velhas, strict=True)
     )
 
 
-def _ganhou_um_pedaco(nova: list[str], velha: list[str], mensagem: list[str]) -> bool:
+def _ganhou_o_quando(nova: list[str], velha: list[str], mensagem: str) -> bool:
     a_mais = len(nova) - len(velha)
     if a_mais <= 0:
         return nova == velha
-    pedacos = [nova[i : i + a_mais] for i in range(len(velha) + 1) if nova[:i] + nova[i + a_mais :] == velha]
-    onde = [i for i in range(len(mensagem) - a_mais + 1) if mensagem[i : i + a_mais] in pedacos]
-    return any(i == 0 or mensagem[i - 1] not in ("nao", "nunca", "nem") for i in onde)  # "não foi depois": o "não" vem junto
+    for i in range(len(velha) + 1):
+        pedaco = nova[i : i + a_mais]
+        if nova[:i] + nova[i + a_mais :] != velha or not diz_quando(" ".join(pedaco)):
+            continue
+        for achado in re.finditer(rf"\b{r'\W+'.join(map(re.escape, pedaco))}\b", mensagem):
+            # "Não foi depois da eleição que A" não pode virar "depois da eleição, A".
+            antes = re.split(r"[,;:.!?\n]", mensagem[: achado.start()])[-1]
+            if not {"nao", "nunca", "nem"} & set(normalizar(antes).split()) - set(nova):
+                return True
+    return False
 
 
 def conferir_texto(valor: object, maximo: int) -> str:
@@ -330,18 +336,7 @@ def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Par
     return parecer
 
 
-def conferir_datas(
-    parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date, anterior: RespostaRecusada | None = None
-) -> Parecer:
-    """Não confirma com fonte velha o que a alegação diz que aconteceu depois. Sem certeza, só avisa: se o modelo já foi
-    avisado e mantém a resposta, ela vale."""
-    if parecer.conclusao != Conclusao.CONFIRMADO or not (marco := marco_de(alegacao, referencia)):
-        return parecer
-    velhas, todas = fontes_de_antes(marco, [t.publicada_em for t in citados], referencia)
-    aviso = not (marco.certo and todas)
-    if not velhas or (aviso and anterior and anterior.velhas):
-        return parecer
-    recusada = RespostaRecusada(
-        parecer.conclusao, parecer.motivo, parecer.trechos, velhas=tuple(velhas), marco=marco.dia if marco.certo else None, aviso=aviso
-    )
-    raise Reprovada("fonte_de_antes", sem_sustento=True, recusada=recusada)
+def fontes_velhas(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date) -> tuple[date, ...]:
+    """As datas das fontes citadas que são de antes do que a alegação diz que aconteceu depois. Só importa se ela sai confirmada."""
+    limite = velha_antes_de(alegacao, referencia) if parecer.conclusao == Conclusao.CONFIRMADO else None
+    return tuple(sorted({t.publicada_em for t in citados if limite and t.publicada_em and t.publicada_em < limite}))

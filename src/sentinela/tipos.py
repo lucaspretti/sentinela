@@ -113,8 +113,6 @@ class RespostaRecusada:
     trechos: tuple[int, ...]
     numeros: tuple[str, ...] = ()  # do motivo, que nenhum trecho citado traz: só algarismos e pontuação
     velhas: tuple[date, ...] = ()  # as datas das fontes citadas que são de antes do que a alegação conta
-    marco: date | None = None  # e quando foi o que veio antes, se o código tem certeza
-    aviso: bool = False  # o código não tem certeza: se o modelo mantiver a resposta, ela vale
 
 
 @dataclass(frozen=True)
@@ -124,7 +122,7 @@ class PedidoDeConclusao:
     referencia: date
     problema_anterior: str | None
     pode_pedir_busca: bool
-    recusada: RespostaRecusada | None = None  # se o `problema_anterior` foi um número ou uma data
+    recusada: RespostaRecusada | None = None  # se o `problema_anterior` foi um número ou a data das fontes
 
 
 @dataclass(frozen=True)

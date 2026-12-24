@@ -9,7 +9,7 @@ import relatar
 from pecas import BOA
 
 from sentinela.conferencia import sem_o_quando
-from sentinela.tempo import marco_de
+from sentinela.tempo import velha_antes_de
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo, SemQuando
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -46,10 +46,10 @@ def test_cada_defeito_mexe_so_na_primeira_resposta(defeito):
 
 def test_as_mensagens_escritas_a_mao_dizem_o_que_deviam():
     for id_, perdida in ordem.PERDIDAS.items():
-        assert marco_de(perdida, DIA) is None and marco_de(CORPUS[id_]["alegacao"], DIA)
+        assert velha_antes_de(perdida, DIA) is None and velha_antes_de(CORPUS[id_]["alegacao"], DIA)
         assert ordem.quandos(CORPUS[id_]["alegacao"]) and not ordem.quandos(perdida)
     for id_, mensagens in ordem.JEITOS.items():
-        assert id_ in ordem.VELHAS + ordem.CONTROLES and all(marco_de(m, DIA) for m in mensagens)
+        assert id_ in ordem.VELHAS + ordem.CONTROLES and all(velha_antes_de(m, DIA) for m in mensagens)
     assert all("confirmado" not in CORPUS[v]["conclusoes_aceitas"] for v in ordem.VELHAS)
     assert all(CORPUS[c]["conclusao_esperada"] == "confirmado" for c in ordem.CONTROLES)
 

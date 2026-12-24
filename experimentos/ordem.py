@@ -186,7 +186,7 @@ def fim(linha: dict, caso: dict) -> str:
 
 
 def quandos(texto: str) -> set[str]:
-    return set(diz_quando(_plana(texto), 0, len(texto)))
+    return set(diz_quando(_plana(texto)))
 
 
 def com_quando(linha: dict) -> bool:
@@ -219,7 +219,7 @@ def _quadro(linhas: list[dict]) -> str:
     grupos = [
         ("Velha: perdeu o \"quando\", sem o conserto", VELHAS, SEM_CONSERTO),
         ("**Velha: perdeu o \"quando\"**", VELHAS, PERDEU),
-        ("**Velha: o modelo confirmou, data que o código sabe**", com_data, CONFIRMOU),
+        ("**Velha: o modelo confirmou, data que o código sabe calcular**", com_data, CONFIRMOU),
         ("**Velha: o modelo confirmou, data que o código não sabe**", SEM_DATA, CONFIRMOU),
         ("Velha: ninguém mexeu, jeito do WhatsApp", VELHAS, NADA),
         ("Verdadeira: perdeu o \"quando\"", CONTROLES, PERDEU),
@@ -229,7 +229,7 @@ def _quadro(linhas: list[dict]) -> str:
     for nome, ids, defeito in grupos:
         delas = [li for li in linhas if li["caso"] in ids and li["defeito"] == defeito]
         fins = [fim(li, corpus[li["caso"]]) for li in delas]
-        avisos = (sum(e in li["eventos"] for li in delas) for e in ("entender:sem_o_quando", "conferir:fonte_de_antes"))
+        avisos = (sum(e in li["eventos"] for li in delas) for e in ("entender:sem_o_quando", "avisar:fonte_de_antes"))
         contas = (fins.count(f) for f in ("certa", "sem conclusão", "confirmou a notícia velha", "outra conclusão errada", "falhou"))
         com = [li for li in delas if quandos(li["mensagem"])]
         quadro.append((nome, f"{len(delas)}, de {len({li['caso'] for li in delas})}", *contas, *avisos, f"{sum(map(com_quando, com))} de {len(com)}"))
