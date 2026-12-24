@@ -309,6 +309,8 @@ a leitura do Claude, 39.
 - **Quem relê sabe que houve um alarme,** e é da mesma família de quem aprovou. A tendência é defender a primeira leitura. Exigir as palavras
   é o freio.
 - **A regra não pega o erro que os dois deixam passar.** Nada aqui mede quantos são.
+- **Na dúvida, ela recusa.** Se o Qwen4 reclamar de um "nada indica que", não há palavra a copiar, e a resposta fica de fora mesmo que
+  esteja certa.
 
 ### Os números da prova
 
