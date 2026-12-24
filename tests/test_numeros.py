@@ -112,6 +112,14 @@ def test_data_e_idade_da_fonte_estao_no_cabecalho_e_valem(mundo):
     assert len(mundo.modelo.pedidos) == 1
 
 
+def test_numero_da_alegacao_e_data_de_referencia_nao_precisam_de_trecho(mundo):
+    alegacao = "O voto só deixa de ser obrigatório aos 85 anos."
+    mundo.modelo.entendimentos = [mundo.entendeu(alegacao)]
+    mundo.modelo.conclusoes = [{**BOA, "conclusao": "contradito", "motivo": "Em 23/12/2026, vale aos 70 anos, não aos 85."}]
+    mundo.perguntar(alegacao)
+    assert len(mundo.modelo.pedidos) == 1
+
+
 @pytest.mark.parametrize("problema", [{"trechos": [99]}, {"motivo": "Veja em golpe.com.br agora"}, {"conclusao": "talvez"}])
 def test_refazer_por_outro_defeito_continua_igual(problema, mundo):
     mundo.modelo.conclusoes = [{**BOA, **problema}, BOA]

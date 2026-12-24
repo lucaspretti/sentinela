@@ -40,14 +40,16 @@ def faltam(motivo: str, citados: Iterable[Trecho], pedido: PedidoDeConclusao) ->
 
 
 def tirar_a_prova(resposta: dict, pedido: PedidoDeConclusao) -> list[int] | None:
-    """Os trechos citados sem os que trazem algum número do motivo. Nada, se não há número ou não sobra o que citar."""
-    mostrados = {t.numero: t for t in pedido.trechos}
-    citados = [mostrados[n] for n in resposta["trechos"] if n in mostrados]
-    sobram = [t for t in citados if faltam(resposta["motivo"], [t], pedido)]
-    parecidos = [t for t in pedido.trechos if citados and t.url == citados[0].url and t not in citados]
-    for tentativa in (sobram, *([t] for t in parecidos)):
-        if tentativa and faltam(resposta["motivo"], tentativa, pedido):
-            return [t.numero for t in tentativa]
+    """Os trechos citados sem os que trazem um dos números do motivo. Se não sobra nenhum, outro da mesma página, sem ele.
+
+    Nada, se o motivo não tem número que dependa dos trechos.
+    """
+    citados = [t for t in pedido.trechos if t.numero in resposta["trechos"]]
+    outros = [t for t in pedido.trechos if citados and t.url == citados[0].url and t not in citados]
+    for numero in faltam(resposta["motivo"], [], pedido):
+        sem_ele = [[t for t in lista if numero in faltam(resposta["motivo"], [t], pedido)] for lista in (citados, outros)]
+        if ficam := sem_ele[0] or sem_ele[1][:1]:
+            return [t.numero for t in ficam]
     return None
 
 
