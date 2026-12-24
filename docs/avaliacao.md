@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.4, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.5, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -269,6 +269,59 @@ versões, com a fonte certa e com páginas parecidas
 Este conjunto não serve mais como prova. O [conjunto reserva](corpus/README.md#conjunto-reserva), com 54 alegações que o
 sistema ainda não viu, está lacrado para isso, com as metas da seção 9 já fixadas.
 
+## 12. O segundo leitor lê bem?
+
+**Como juiz, não. Como alarme, sim.** O [plano da próxima medição](https://github.com/lucaspretti/sentinela/issues/55) pede dois
+leitores para dizer se o trecho sustenta a resposta: um modelo Claude, que fez as leituras da seção 3, e o Qwen4 local. O Qwen4 passou
+por uma prova antes, com [regras publicadas antes de rodar](https://github.com/lucaspretti/sentinela/issues/55#issuecomment-8031330914). A
+meta era aceitar mais de 90% das respostas boas e recusar mais de 90% das estragadas.
+
+- **Recusou todas as 60 estragadas** que só ele podia pegar: uma frase de fora do trecho, ou a conclusão invertida.
+- **Aceitou só 27 das 39 aprovadas pelo Claude. Não cumpriu a meta.**
+- **Em 5 das 12 recusas ele tinha razão, e o Claude tinha errado.** Na `eval-r09`, o motivo dizia "de 8,5% a 12,5%", e a tabela traz uma
+  taxa de 8,0%. Em outras 3 faltava só um detalhe sem peso, e em 4 a prova estava lá.
+- **Ele deixou passar 5 faltas que o Claude viu,** entre elas a `eval-w07`, o pior erro da segunda medição. Ele confere bem se o fato
+  está escrito, e mal se a conclusão sai dele.
+- **A conferência de números, feita por código, não ajudou aqui:** não pegou nada que o Qwen4 já não tivesse pego, e deu um alarme falso.
+
+**O que isso muda:**
+
+- **As taxas de apoio publicadas estão altas.** Quem aprovou foi o mesmo leitor que deixou passar 5 faltas em 39. Elas já não cumpriam a
+  meta, então a conclusão é a mesma. Os números das seções 3 e 11 ficam como foram medidos.
+- **"Só conta o que os dois aceitarem" não serve do jeito que está.** O Qwen4 recusa cerca de uma boa em cada cinco, e nem um sistema
+  perfeito chegaria aos 9 de cada 10 da meta.
+- **Proposta, à espera do operador:** o Qwen4 vira alarme. O que ele recusar é relido, e só volta a contar como sustentado se as palavras
+  que provam o fato forem copiadas do trecho e o programa as achar lá. Todo desacordo é publicado.
+
+Limites desta prova: são 16 casos, com mais de uma resposta em quase todos. A referência é outra IA, e quem releu os desacordos também foi um
+modelo Claude. O Qwen4 leu respostas que ele mesmo escreveu; em janeiro vai ler as do Claude. Cada leitura está em
+[`leitor.jsonl`](../experimentos/resultados/leitor.jsonl), e cada releitura, com o motivo, em
+[`leitor-releitura.jsonl`](../experimentos/resultados/leitor-releitura.jsonl).
+
+<!-- leitor: provar_leitor.py -->
+
+| Resposta | O certo é | O leitor fez o certo | Só o Qwen4, sem a conferência de números | Casos |
+|---|---|---|---|---|
+| Aprovada pelo outro leitor | aceitar | 27 de 39 (69%; 54% a 81%) | 28 de 39 | 14 |
+| O outro leitor achou uma falta | recusar | 7 de 10 (70%; 40% a 89%) | 7 de 10 | 7 |
+| O outro leitor recusou | recusar | 1 de 3 (33%; 6% a 79%) | 1 de 3 | 3 |
+| Número trocado | recusar | 11 de 11 (100%; 74% a 100%) | 11 de 11 | 11 |
+| Trecho vizinho no lugar do certo | recusar | 9 de 9 (100%; 70% a 100%) | 9 de 9 | 9 |
+| Frase a mais, fora do trecho | recusar | 24 de 24 (100%; 86% a 100%) | 24 de 24 | 11 |
+| Conclusão invertida | recusar | 36 de 36 (100%; 90% a 100%) | 36 de 36 | 14 |
+| **Os dois defeitos que só o Qwen4 pode pegar** | recusar | 60 de 60 (100%; 94% a 100%) | 60 de 60 | 14 |
+
+| Desacordo, depois de reler | Respostas | Casos |
+|---|---|---|
+| O Qwen4 recusou uma aprovada, e faltava prova | 5 | `eval-r09`, `eval-r23`, `eval-w01`, `eval-w15` |
+| O Qwen4 recusou uma aprovada, e faltava só um detalhe sem peso | 3 | `eval-r11`, `eval-w01`, `eval-w17` |
+| O leitor recusou uma aprovada, e a prova estava lá | 4 | `eval-r13`, `eval-r27`, `eval-w11` |
+| O Qwen4 aceitou uma resposta com falta | 5 | `eval-r07`, `eval-r11`, `eval-r13`, `eval-r19`, `eval-w07` |
+
+Sem contar as aprovadas em que faltava mesmo prova, o leitor aceitou 27 de 34 (79%; 63% a 90%).
+
+<!-- fim do leitor -->
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
@@ -277,7 +330,7 @@ sistema ainda não viu, está lacrado para isso, com as metas da seção 9 já f
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma
-  família do modelo avaliado, mas também erra. Cada juízo está em
+  família do modelo avaliado, mas também erra: a seção 12 achou 5 faltas em 39 respostas que ele aprovou. Cada juízo está em
   [`apoio.jsonl`](../experimentos/resultados/apoio.jsonl), com a nota.
 - **O texto das páginas não está no repositório,** porque é de terceiros. Quem refizer lê as páginas de novo, e
   elas podem ter mudado. O resumo criptográfico mostra se mudaram.
@@ -292,6 +345,8 @@ sistema ainda não viu, está lacrado para isso, com as metas da seção 9 já f
 | Segunda medição no mesmo conjunto não conta como prova nova | Dwork et al., [*Preserving Statistical Validity in Adaptive Data Analysis*](https://arxiv.org/abs/1411.2664), 2015: ajustar olhando o conjunto de teste e medir nele de novo infla o resultado |
 | Condição sem a fonte certa, com páginas parecidas | Joren et al., [*Sufficient Context*](https://arxiv.org/abs/2411.06037), 2024: com páginas na mão, os modelos se calam menos |
 | Ler se o trecho sustenta, e não só se existe | Irshad, [*Grounded or Silent*](https://doi.org/10.2139/ssrn.7475238): citação autêntica pode apoiar a conclusão errada |
+| Separar a resposta em fatos e procurar a prova de cada um | Min et al., [*FActScore*](https://arxiv.org/abs/2305.14251), 2023 |
+| Provar o leitor antes de usar, com os dois erros separados e corte de 90% | Shankar e Husain, *Evals for AI Engineers*, O'Reilly, 2026, capítulo 5 |
 | Juiz de outra família, e o limite dito | Zheng et al., [*Judging LLM-as-a-Judge*](https://arxiv.org/abs/2306.05685), 2023: modelo tende a preferir o próprio texto |
 
 ## Tabelas

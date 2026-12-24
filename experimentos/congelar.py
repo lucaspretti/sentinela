@@ -46,8 +46,15 @@ def arquivo_de(url: str) -> Path:
 def carregar(url: str) -> Pagina | None:
     """A página congelada, ou nada se ela não abriu."""
     arquivo = arquivo_de(url)
-    if not arquivo.exists():
-        return None
+    return _pagina(arquivo) if arquivo.exists() else None
+
+
+def carregar_todas() -> list[Pagina]:
+    """Com o endereço em que cada uma abriu, que é o citado. Pode não ser o do corpus, se o site redireciona."""
+    return [_pagina(arquivo) for arquivo in sorted(CACHE.glob("*.json"))]
+
+
+def _pagina(arquivo: Path) -> Pagina:
     dados = json.loads(arquivo.read_text("utf-8"))
     for campo in ("publicada_em", "consultada_em", "criado_em"):
         dados[campo] = date.fromisoformat(dados[campo]) if dados[campo] else None

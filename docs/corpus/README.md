@@ -110,6 +110,7 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
 |---|---|---|---|
 | 1 | 23/12/2026 | Qwen4 local, raciocínio baixo, instruções v5, fontes na mão ([protocolo](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8009197802)) | [`avaliacao.md`](../avaliacao.md) |
 | 2 | 23/12/2026 | O mesmo modelo e as mesmas fontes, instruções v6, depois dos consertos da #21 ([aviso](https://github.com/lucaspretti/sentinela/issues/24#issuecomment-8011342411)). **Não é independente** | [`avaliacao.md`](../avaliacao.md), seção 11 |
+| 3 | 24/12/2026 | Nenhuma resposta nova. As respostas dos usos 1 e 2 foram lidas pelo Qwen4, para provar o segundo leitor: casos pares para ajustar a instrução dele, ímpares para a prova ([regras](https://github.com/lucaspretti/sentinela/issues/55#issuecomment-8031330914)) | [`avaliacao.md`](../avaliacao.md), seção 12 |
 
 As respostas foram lidas uma a uma, e o núcleo foi ajustado depois disso. Nenhum número novo neste conjunto será
 independente, e isso precisa ser dito ao lado dele. Para estimar o acerto de novo são precisos casos novos.

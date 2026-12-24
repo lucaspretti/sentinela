@@ -37,12 +37,12 @@ class ModeloPi:
         return self.fornecedor
 
     def entender(self, texto: str, paginas: Sequence[str], referencia: date) -> SaidaDoModelo:
-        return self._pedir(instrucoes.ENTENDER, instrucoes.pedir_entendimento(texto, paginas, referencia))
+        return self.pedir(instrucoes.ENTENDER, instrucoes.pedir_entendimento(texto, paginas, referencia))
 
     def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:
-        return self._pedir(instrucoes.CONCLUIR, instrucoes.pedir_conclusao(pedido))
+        return self.pedir(instrucoes.CONCLUIR, instrucoes.pedir_conclusao(pedido))
 
-    def _pedir(self, sistema: str, pedido: str) -> SaidaDoModelo:
+    def pedir(self, sistema: str, pedido: str) -> SaidaDoModelo:
         with tempfile.TemporaryDirectory(prefix="vazia-") as vazia:
             processo = subprocess.run(
                 ["pi", "--print", "--mode", "json", *SEM_NADA_MAIS]
