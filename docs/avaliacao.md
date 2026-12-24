@@ -353,20 +353,31 @@ resposta que deu e o número que falta, e refaz uma vez. Se faltar de novo, sai 
 **Quanto pega.** Só com código, nas 396 respostas firmes já guardadas: 21 marcadas. Em 18 o número não estava mesmo no que foi citado, e em
 3 era conta certa do modelo, como "3 anos e 5 meses". O alarme falso fica em 0,8% das boas (0,3% a 2,3%), no limite de 1% de Shankar e
 Husain, *Evals for AI Engineers*, 2026, capítulo 9. Das 24 faltas de prova conhecidas nas respostas lidas, pega 5: as outras são de sentido,
-não de número.
+não de número. Parte da regra foi acertada olhando essas mesmas respostas, então a conta tende a ser otimista.
 
 **O modelo conserta?** Teste com o Qwen4 local, só com os casos de desenvolvimento, e critério
 [publicado antes](https://github.com/lucaspretti/sentinela/issues/59): 8 em cada 10 recusadas voltam com a mesma conclusão, e nenhuma troca por
 outra errada. O teste tira da primeira resposta os trechos que trazem um dos números; o resto é o núcleo e o modelo de verdade.
 
-- **A primeira versão não cumpriu:** 41 de 52 (79%). Nenhuma voltou errada, mas 9 trocaram de conclusão e 2 saíram sem nenhuma.
-- **A causa estava no pedido.** O modelo recebia o defeito, e não a resposta que tinha dado, então escrevia outra do zero.
-- **A segunda versão mostra a resposta recusada, e cumpriu:** 52 de 52.
-- **Sem ninguém provocar,** a conferência marcou 6 de 171 conclusões firmes nas duas versões, e as 6 voltaram com a mesma conclusão.
+| Versão | Voltaram com a mesma conclusão | Trocaram por outra errada | |
+|---|---|---|---|
+| Primeira: o modelo recebe só o defeito | 41 de 52 (79%) | 0 | Não cumpriu |
+| Segunda: ele vê a resposta recusada | 52 de 52 | 0 | Cumpriu, com furos na conferência |
+| **Final: furos fechados** | **59 de 61 (97%)** | **0** | **Cumpriu. É a que está no núcleo** |
 
-Limites: são os mesmos casos nas duas versões, e eles servem para ajustar, então o 52 de 52 tende a ser otimista. O defeito foi provocado por nós
-em quase todos. Manter a conclusão também mantém a que já estava errada: em 4 das 52, o modelo tinha errado antes e continuou errado. E o
-conjunto de avaliação não foi rodado de novo: se a taxa da seção 3 melhora, só a próxima medição vai dizer.
+- **Sem ver a resposta que deu, o modelo escrevia outra do zero.** Por isso trocava de conclusão na primeira versão.
+- **A segunda tinha furos,** achados por uma [revisão independente](https://github.com/lucaspretti/sentinela/issues/59#issuecomment-8034142706), de outro agente de IA. O endereço da página valia
+  como prova, e em uma das 52 o modelo escapou trocando "16" por "dezesseis".
+- **Na final, uma saiu sem conclusão e uma falhou** por formato quebrado.
+- **Sem ninguém provocar,** a versão final marcou 5 de 86 conclusões firmes, e as 5 voltaram com a mesma conclusão.
+
+Limites: são os mesmos casos nas três versões, e eles servem para ajustar. O defeito foi provocado por nós em quase todos. Manter a conclusão
+também mantém a que já estava errada: 6 das 59. O conjunto de avaliação não foi rodado de novo: se a taxa da seção 3 melhora, só
+a próxima medição vai dizer.
+
+**Achado à parte: notícia velha confirmada como nova.** Em 72 respostas aos quatro casos desse tipo, somando as três rodadas, 3 saíram como
+"Confirmado", todas na `dev-20`: o aviso é de 2024, e a frase diz que veio depois da eleição de 2026. É o erro da `eval-w07`, que os testes da seção
+11 não tinham reproduzido. A conferência de números não o pega, porque a data está no trecho.
 
 <!-- refazer: refazer.py -->
 
@@ -380,6 +391,7 @@ Instruções v8, código `884488386e54`:
 | trocou, e está errada | 0 de 50 (0%; 0% a 7%) | 0 de 2 (0%; 0% a 66%) |
 | sem conclusão | 2 de 50 (4%; 1% a 13%) | 0 de 2 (0%; 0% a 66%) |
 | falhou | 0 de 50 (0%; 0% a 7%) | 0 de 2 (0%; 0% a 66%) |
+| não foi recusada | 0 de 50 (0%; 0% a 7%) | 0 de 2 (0%; 0% a 66%) |
 
 Respostas com conclusão firme na primeira tentativa: 87, em 102 mensagens.
 
@@ -387,14 +399,29 @@ Instruções v9, código `60170a7fee54`:
 
 | Depois de refazer | Defeito provocado, 48 | Defeito natural, 4 |
 |---|---|---|
-| **voltou igual, somando os dois** | 52 de 52 (100%; 93% a 100%) |  |
-| voltou igual | 48 de 48 (100%; 93% a 100%) | 4 de 4 (100%; 51% a 100%) |
+| **voltou igual, somando os dois** | 51 de 52 (98%; 90% a 100%) |  |
+| voltou igual | 47 de 48 (98%; 89% a 100%) | 4 de 4 (100%; 51% a 100%) |
 | trocou, e está certa | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
 | trocou, e está errada | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
 | sem conclusão | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
 | falhou | 0 de 48 (0%; 0% a 7%) | 0 de 4 (0%; 0% a 49%) |
+| não foi recusada | 1 de 48 (2%; 0% a 11%) | 0 de 4 (0%; 0% a 49%) |
 
 Respostas com conclusão firme na primeira tentativa: 84, em 102 mensagens.
+
+Instruções v9, código `288923309a67`:
+
+| Depois de refazer | Defeito provocado, 56 | Defeito natural, 5 |
+|---|---|---|
+| **voltou igual, somando os dois** | 59 de 61 (97%; 89% a 99%) |  |
+| voltou igual | 54 de 56 (96%; 88% a 99%) | 5 de 5 (100%; 57% a 100%) |
+| trocou, e está certa | 0 de 56 (0%; 0% a 6%) | 0 de 5 (0%; 0% a 43%) |
+| trocou, e está errada | 0 de 56 (0%; 0% a 6%) | 0 de 5 (0%; 0% a 43%) |
+| sem conclusão | 1 de 56 (2%; 0% a 9%) | 0 de 5 (0%; 0% a 43%) |
+| falhou | 1 de 56 (2%; 0% a 9%) | 0 de 5 (0%; 0% a 43%) |
+| não foi recusada | 0 de 56 (0%; 0% a 6%) | 0 de 5 (0%; 0% a 43%) |
+
+Respostas com conclusão firme na primeira tentativa: 86, em 102 mensagens.
 
 <!-- fim de refazer -->
 

@@ -37,7 +37,7 @@ PDF, e os testes usam o `pytest`.
 | Correção | `correcao.py` | Versão nova ligada à anterior; evidência antes da identidade |
 
 **Resposta recusada na conferência volta uma vez ao modelo,** com o motivo da recusa. Se for um número sem trecho, ele vê a resposta que deu
-e qual número falta (52 de 52 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)).
+e qual número falta (59 de 61 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)).
 Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a resposta à fonte, ou falha técnica nos outros casos.
 
 `tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`
@@ -96,8 +96,8 @@ não existe banco em uso.
 
 - **O filtro não reconhece nome de pessoa nem número escrito por extenso.**
 - **A conferência de números só compara.** Aceita o número se ele estiver em qualquer lugar do trecho citado, mesmo falando de outra coisa.
-  O número do artigo de uma lei não é conferido, porque o trecho pode começar no meio do artigo. E uma conta certa do
-  modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
+  Não confere o número do artigo de uma lei, porque o trecho pode começar no meio do artigo, nem número por extenso até dez. E uma
+  conta certa do modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
 - **O STF recusa programas** (resposta 403). Não contornamos o bloqueio. Falta decidir como citar
   decisões dele, por cópia arquivada ou pelo texto que o serviço de busca devolver.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
