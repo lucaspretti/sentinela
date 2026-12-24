@@ -466,7 +466,7 @@ def test_sem_fonte_certa_nao_ha_ruido_a_medir(acervo):
 
 
 def test_modelo_fora_do_ar_para_a_medicao_em_vez_de_virar_erro():
-    fora, bom = {"eventos": ["entender:fornecedor_falhou"]}, {"eventos": ["entender:formato_invalido"]}
+    fora, bom = ({"estado": "falhou", "causa": "", "eventos": [e]} for e in ("entender:fornecedor_falhou", "entender:formato_invalido"))
     tentativas = iter([fora, bom])
     assert medir.insistir(lambda: next(tentativas)) == bom | {"refeito": 1}
     with pytest.raises(SystemExit):
@@ -548,7 +548,7 @@ def test_ler_json(texto, lido):
 class ModeloEnsaiado:
     """Devolve o que o teste mandar, sem ler nada."""
 
-    nome, custo_maximo = "f", 0
+    nome, custo_maximo, verba = "f", 0, 0
 
     def __init__(self, entendimento, conclusao=None):
         self._saidas = {"entender": entendimento, "concluir": conclusao}

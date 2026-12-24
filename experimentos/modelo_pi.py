@@ -30,7 +30,7 @@ class ModeloPi:
     raciocinio: str = "off"
     prazo: int = 300
 
-    custo_maximo = 0  # roda num computador nosso
+    custo_maximo = verba = 0  # roda num computador nosso
 
     @property
     def nome(self) -> str:

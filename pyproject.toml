@@ -12,6 +12,8 @@ sentinela = "sentinela.operacao:principal"
 
 [dependency-groups]
 dev = ["pytest>=9.0.2,<10"]
+# Só para medir um modelo pago (#55). Não entra no núcleo nem na instalação normal.
+medicao = ["anthropic>=2.25,<3"]
 
 [build-system]
 requires = ["uv_build>=0.10.3,<0.11"]

@@ -76,7 +76,8 @@ simulados (#21, `docs/nucleo.md`), com painel interno e trilha de cada caso (#22
 As conclusões foram medidas duas vezes com um modelo local e as fontes já na mão, sem busca (#24,
 `docs/avaliacao.md`): os consertos trouxeram estabilidade, não mais acerto. O operador aprovou seis
 metas para avançar, e hoje o sistema cumpre duas. Um conjunto novo de 54 alegações reais está
-guardado para a próxima medição (#51, `docs/corpus/README.md`). Nenhuma checagem foi enviada a alguém.
+guardado para a próxima medição (#51, `docs/corpus/README.md`). Ela será com um modelo pago, a partir
+de 16/01/2027, por decisão do operador, com o plano já publicado (#55). Nenhuma checagem foi enviada a alguém.
 
 ## Eficácia: hipótese, não promessa
 
@@ -198,7 +199,7 @@ Uma sessão pode fazer avançar uma issue sem obrigatoriamente concluí-la.
   O acesso de provedores de IA no Brasil depende de caso aberto no Cade. Grupos e
   comentários dependem de interfaces e termos; #23 e #27 não autorizam contornar
   limitações.
-- Custo: orçamento e modelos dependem de comparação medida (#19), adiada sem data por falta
+- Custo: orçamento e modelos dependem de comparação medida (#19), adiada para 16/01/2027 por falta
   de crédito. O fluxo de `docs/arquitetura.md` está aprovado; modelos e gasto, não. Benefício
   Microsoft não está confirmado (#28).
 - Fontes: o STF recusa programas (#21). PDF escaneado não é lido, e tabela de PDF perde as

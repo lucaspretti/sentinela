@@ -3,8 +3,8 @@
 Projeto de verificação automatizada de alegações, para reduzir a disseminação de
 desinformação. O repositório tem a documentação e o **núcleo em Python**, que ainda não
 fala com modelo contratado, busca nem WhatsApp: essas peças são simuladas nos testes. A medição
-usa um modelo local (#24). Modelos e gasto não estão escolhidos nem autorizados (#19), e a
-eficácia do produto não está validada.
+usa um modelo local (#24). **Nenhuma chamada paga antes de 16/01/2027** (decisão do operador, #55), nem depois
+sem autorização e teto. Modelo ainda não escolhido (#19). A eficácia do produto não está validada.
 
 Repositório público: `github.com/lucaspretti/sentinela`.
 Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
@@ -33,7 +33,7 @@ uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo 
 
 - `src/sentinela/` é o núcleo e `tests/`, os testes. Python 3.13 ou mais novo. A única
   dependência é a `pypdf`, que só roda no processo isolado de `pdf_isolado.py`; `pytest` entra
-  apenas nos testes. Dependência nova precisa de motivo na issue.
+  apenas nos testes, e a `anthropic`, só na medição de modelo pago (grupo `medicao`). Dependência nova precisa de motivo na issue.
 - Rode `uv run pytest` antes de abrir o PR. O GitHub roda os mesmos testes em cada PR.
 - Os testes não saem para a internet e não gastam nada. Mantenha assim: serviço de fora entra
   por uma porta de `tipos.py` e é simulado.

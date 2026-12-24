@@ -142,6 +142,11 @@ Dentro da cota grátis da Tavily, 1.000 créditos cobrem 250 checagens por mês.
 
 ## 7. Como medir
 
+**O plano em vigor está na [#55](https://github.com/lucaspretti/sentinela/issues/55),** publicado em 24/12/2026: Haiku 5.5 primeiro,
+Sonnet 5.6 só se ele não cumprir as [seis metas](avaliacao.md#9-critérios-para-avançar), no
+[conjunto reserva](corpus/README.md#conjunto-reserva). O que segue é a proposta original, de 23/12/2026, com cinco modelos e
+busca de verdade, para quando houver orçamento para isso.
+
 1. Ajustar o fluxo só com os casos de desenvolvimento.
 2. Buscar **uma vez** para cada caso da avaliação e congelar as páginas. Todos os modelos
    recebem a mesma evidência, e o erro da busca fica separado do erro da conclusão.
@@ -190,17 +195,18 @@ na cota grátis da Tavily.
 
 **Componentes propostos:** Python, com os clientes oficiais dos fornecedores; SQLite para
 evidências e registros, num arquivo local; nenhum framework de agentes. A justificativa é
-ter poucas peças para operar e trocar. A primeira dependência é a `pypdf`, só para ler PDF. Os clientes dos fornecedores ainda não entraram. O
-código da medição ficaria em `experimentos/`.
+ter poucas peças para operar e trocar. A primeira dependência é a `pypdf`, só para ler PDF. O cliente da
+Anthropic entrou em 24/12/2026 só para a medição, num grupo à parte (`medicao`), e ainda não fez nenhuma chamada paga. O
+código da medição fica em `experimentos/`.
 
 ### Decisões do operador
 
 | # | Decisão | Recomendação | Estado |
 |---|---|---|---|
 | 1 | Aprovar o fluxo fixo com busca própria | Sim | **Aprovado em 23/12/2026** |
-| 2 | Autorizar a comparação, com teto | USD 30, uma vez | Adiado, sem data |
+| 2 | Autorizar a comparação, com teto | USD 2 para o Haiku e, se preciso, USD 20 para o Sonnet ([#55](https://github.com/lucaspretti/sentinela/issues/55)) | **Só a partir de 16/01/2027** (operador, 24/12/2026). O teto ainda precisa de autorização |
 | 3 | Teto mensal do protótipo | USD 20 | Adiado. No código, o teto é zero |
-| 4 | Conta que paga e chaves próprias | Contas pré-pagas, criadas pelo operador | Adiado |
+| 4 | Conta que paga e chaves próprias | Contas pré-pagas, criadas pelo operador | Adiado para a mesma data |
 | 5 | Código neste repositório | Sim | **Aprovado em 23/12/2026** |
 | 6 | Modelo principal e reserva | Só depois da medição | Adiado |
 
