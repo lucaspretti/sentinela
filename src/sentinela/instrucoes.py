@@ -13,11 +13,11 @@ import secrets
 from collections.abc import Sequence
 from datetime import date
 
-from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
-from .tempo import eleicoes
+from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO, sem_acento
+from .tempo import diz_quando, eleicoes
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v11"
+VERSAO = "v12"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -93,9 +93,10 @@ _CONSERTO_DO_QUANDO = (
     "pessoa viu ou mandou a notícia, ou se a mensagem nega essa ordem, devolva as alegações iguais. Não mude mais nada."
 )
 _CONSERTO_DA_DATA = (
-    "Fonte de antes não prova o que veio depois, e a data de atualização da página não conta. "
-    'Se ela mostra que o mesmo já tinha acontecido antes, a conclusão é "enganoso_por_contexto". '
-    'Se outro trecho da lista, publicado depois, confirma, cite-o. Se nenhum resolve, é "inconclusivo".'
+    "Ache, nos trechos ou no calendário, a data do que ela diz que veio antes, e compare com a data do fato. "
+    'Se nem os trechos nem o calendário dão essa data, a conclusão não pode ser "confirmado". '
+    'Se o fato é de antes, ela é "enganoso_por_contexto". A data de atualização da página não conta. '
+    'Se um trecho da lista mostra que aconteceu mesmo depois, cite-o e mantenha "confirmado". Diga as duas datas no motivo.'
 )
 _CONSERTO_DO_NUMERO = (
     'Conserte só isso. Se um trecho da lista traz o número, cite-o também em "trechos". Se nenhum traz, reescreva o motivo '
@@ -151,13 +152,13 @@ def cabecalho(trecho: Trecho, referencia: date) -> str:
     return f"{trecho.nome} ({oficial}, {quando})"
 
 
-def _por_que_nao_vale(anterior: RespostaRecusada) -> str:
+def _por_que_nao_vale(anterior: RespostaRecusada, alegacao: str) -> str:
     if anterior.numeros:
         return f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}"
+    quando = _dados([alegacao[slice(*onde)] for onde in diz_quando(sem_acento(alegacao)).values()])
     return (
-        "Confira a ordem dos fatos antes de confirmar: a alegação diz que algo aconteceu depois de outro fato, ou há pouco tempo, e você "
-        f"citou fonte de {', '.join(f'{d:%d/%m/%Y}' for d in anterior.velhas)}. Se um trecho citado mostra que aconteceu mesmo depois, "
-        f"mantenha a resposta. {_CONSERTO_DA_DATA}"
+        f"Confira a ordem dos fatos antes de confirmar. A alegação diz quando aconteceu:\n{quando}\n"
+        f"E você citou fonte de {', '.join(f'{d:%d/%m/%Y}' for d in anterior.velhas)}. {_CONSERTO_DA_DATA}"
     )
 
 
@@ -186,7 +187,7 @@ def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     if anterior := pedido.recusada:
         resposta = f"conclusao: {anterior.conclusao}\ntrechos: {list(anterior.trechos)}\nmotivo: {anterior.motivo}"
         linhas.append(f"Sua resposta anterior:\n{_dados([resposta])}")
-        linhas.append(_por_que_nao_vale(anterior))
+        linhas.append(_por_que_nao_vale(anterior, pedido.alegacao))
     elif pedido.problema_anterior:
         problema = _PROBLEMAS.get(pedido.problema_anterior, "não seguiu o formato pedido")
         linhas.append(f"Sua resposta anterior foi recusada porque {problema}. Corrija.")

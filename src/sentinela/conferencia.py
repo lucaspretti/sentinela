@@ -166,7 +166,7 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
     return alegacoes or Recusa.SEM_ALEGACAO
 
 
-def _plana(texto: str) -> str:
+def sem_acento(texto: str) -> str:
     """Sem acento nem maiúscula, com o mesmo tamanho: a posição aqui é a posição no original."""
     return "".join(unicodedata.normalize("NFKD", c)[0].lower()[0] for c in texto)
 
@@ -191,7 +191,7 @@ def _frase_inteira(mensagem: str, plana: str, inicio: int, fim: int, partes: Seq
     """A frase que as partes deviam ser, ou nada quando ela não foi cortada numa ligação."""
     ligacoes = _LIGACAO.finditer(plana, inicio, fim)
     ligacao = next((m for m in ligacoes if termos(plana[inicio : m.start()]) and termos(plana[m.end() : fim])), None)
-    if not ligacao or any(_LIGACAO.search(_plana(a.texto)) for a in partes):
+    if not ligacao or any(_LIGACAO.search(sem_acento(a.texto)) for a in partes):
         return None
     # Tira o que vem antes ("Gente, dizem que"), se o modelo copiou a primeira metade.
     inicio = min((p for a in partes if (p := mensagem.find(a.texto, inicio, ligacao.start())) >= 0), default=inicio)
@@ -214,7 +214,7 @@ def inteirar(alegacoes: Sequence[Alegacao], mensagem: str) -> list[Alegacao]:
 
     Só reconhece as ligações da lista, e só na mensagem, não na página de um link.
     """
-    plana, frases = _plana(mensagem), _frases(mensagem)
+    plana, frases = sem_acento(mensagem), _frases(mensagem)
     palavras = [termos(mensagem[i:f]) for i, f in frases]
     donas: dict[int, list[int]] = {}
     for n, alegacao in enumerate(alegacoes):
@@ -236,12 +236,12 @@ def sem_o_quando(alegacoes: Sequence[Alegacao], mensagem: str) -> tuple[str, ...
 
     Sem o "depois da eleição de 2026", a notícia velha confirma a alegação, e ninguém mais adiante vê o erro (#61).
     """
-    plana, frases = _plana(mensagem), _frases(mensagem)
+    plana, frases = sem_acento(mensagem), _frases(mensagem)
     palavras = [termos(mensagem[i:f]) for i, f in frases]
     donas: dict[int, list[str]] = {}
     for alegacao in alegacoes:
         if (dona := _dona(alegacao.texto, palavras)) is not None:
-            donas.setdefault(dona, []).append(_plana(alegacao.texto))
+            donas.setdefault(dona, []).append(sem_acento(alegacao.texto))
     faltam = []
     for dona, partes in sorted(donas.items()):
         ditas = {quando for parte in partes for quando in diz_quando(parte)}
@@ -251,7 +251,7 @@ def sem_o_quando(alegacoes: Sequence[Alegacao], mensagem: str) -> tuple[str, ...
 
 def so_acrescenta(novas: Sequence[Alegacao], velhas: Sequence[Alegacao], mensagem: str) -> bool:
     """As mesmas alegações, na mesma ordem. Cada uma ganhou no máximo um pedaço, copiado da mensagem, que diz quando foi."""
-    plana = _plana(mensagem)
+    plana = sem_acento(mensagem)
     return len(novas) == len(velhas) and all(
         _ganhou_o_quando(normalizar(n.texto).split(), normalizar(v.texto).split(), plana) for n, v in zip(novas, velhas, strict=True)
     )

@@ -34,7 +34,7 @@ from relatar import FIRMES, preencher, tabela
 
 from sentinela import instrucoes
 from sentinela.config import Limites
-from sentinela.conferencia import _plana
+from sentinela.conferencia import sem_acento
 from sentinela.tempo import diz_quando
 from sentinela.texto import normalizar
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo
@@ -186,7 +186,7 @@ def fim(linha: dict, caso: dict) -> str:
 
 
 def quandos(texto: str) -> set[str]:
-    return set(diz_quando(_plana(texto)))
+    return set(diz_quando(sem_acento(texto)))
 
 
 def com_quando(linha: dict) -> bool:

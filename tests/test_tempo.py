@@ -305,12 +305,13 @@ def test_sem_verba_nao_separa_de_novo(velho):
 # Os pedidos e os limites
 
 
-def test_o_pedido_diz_as_datas_e_nao_diz_que_recusou():
+def test_o_pedido_mostra_as_palavras_e_as_datas_e_nao_diz_que_recusou():
     recusada = RespostaRecusada(Conclusao.CONFIRMADO, "motivo do modelo", (1,), velhas=(date(2023, 1, 12), date(2024, 2, 5)))
-    pedido = PedidoDeConclusao("a", [fonte(None)], DIA, "fonte_de_antes", False, recusada)
-    texto = instrucoes.pedir_conclusao(pedido)
-    assert re.search(r"Sua resposta anterior:\n<(dados-\w+)>\nconclusao: confirmado\ntrechos: \[1\]\nmotivo: motivo do modelo\n</\1>", texto)
-    assert "Confira a ordem dos fatos" in texto and "você citou fonte de 12/01/2023, 05/02/2024." in texto and "mantenha a resposta" in texto
+    pedido = PedidoDeConclusao(REELEITO, [fonte(None)], DIA, "fonte_de_antes", False, recusada)
+    texto = re.sub(r"dados-\w+", "dados", instrucoes.pedir_conclusao(pedido))
+    assert "Sua resposta anterior:\n<dados>\nconclusao: confirmado\ntrechos: [1]\nmotivo: motivo do modelo\n</dados>" in texto
+    assert "Confira a ordem dos fatos" in texto and "A alegação diz quando aconteceu:\n<dados>\nDepois de reeleito\n</dados>" in texto
+    assert "você citou fonte de 12/01/2023, 05/02/2024." in texto and 'mantenha "confirmado"' in texto
     assert '"enganoso_por_contexto"' in texto and "recusada" not in texto
     assert "motivo do modelo" not in repr(pedido) and "motivo do modelo" in _textos([pedido])
 
