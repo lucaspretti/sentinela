@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.6, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.7, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -432,15 +432,40 @@ mensagem. O que foi checado era "o Ministério da Saúde avisou que a ivermectin
 confirma mesmo. Nos quatro casos de notícia velha do desenvolvimento, quando essas palavras ficaram, o modelo nunca confirmou (0 em 121
 respostas). Quando sumiram, confirmou sempre (3 em 3).
 
-**O conserto,** da [#61](https://github.com/lucaspretti/sentinela/issues/61), são dois avisos ([como funciona](nucleo.md#o-caminho-de-uma-mensagem)).
-Se a alegação perdeu as palavras que dizem quando foi, o modelo as vê e separa de novo. Se vai confirmar com fonte de bem antes, vê as datas e
-olha de novo. O código não escreve a alegação nem barra a resposta.
+**O conserto,** da [#61](https://github.com/lucaspretti/sentinela/issues/61), são três coisas ([como funciona](nucleo.md#o-caminho-de-uma-mensagem)).
+Se a alegação perdeu as palavras que dizem quando foi, o modelo as vê e separa de novo. Se ela fala de eleição, o pedido diz as datas dos
+turnos. E se ele vai confirmar com fonte de bem antes, vê as datas e olha de novo. O código não escreve a alegação nem barra a resposta.
 
 **Quanto pega.** Só com código, nas respostas já guardadas: das 119 confirmações, aponta as 4 erradas desse tipo (as 3 da `dev-20` e a da
 `eval-w07`) e nenhuma das 114 certas. A quinta errada, `eval-r13`, é de outro tipo. Em 895 mensagens, pediria uma segunda separação em 3, as
 mesmas 3. As mensagens do corpus são frases limpas: no WhatsApp de verdade, o código deve perguntar mais.
 
-RESULTADO
+**O teste,** com o Qwen4 local e só casos de desenvolvimento, em 161 mensagens por rodada. O erro é raro, então foi provocado: a alegação
+perde o "quando", ou a primeira conclusão vira "confirmado". Há também mensagens no jeito do WhatsApp em que ninguém mexe, frases
+verdadeiras de controle e armadilhas. O critério foi [publicado antes](https://github.com/lucaspretti/sentinela/issues/61).
+
+| Critério | Sem as datas da eleição (v10) | Com elas (v13) | **A que está no núcleo (v14)** |
+|---|---|---|---|
+| 8 em 10 terminam certas: perdeu o "quando" | 19 de 24 | 22 de 24 | **22 de 24** |
+| 8 em 10 terminam certas: "confirmado" posto por nós | 22 de 30 | 26 de 30 | **26 de 30** |
+| Com data que o código sabe calcular, nenhuma confirmada | 0 de 36 | 0 de 36 | **0 de 36** |
+| Nenhuma verdadeira vira conclusão firme errada por causa da regra | 1 de 24 | 1 de 24 | **1 de 24: não cumpriu** |
+| Nas respostas guardadas, aponta as erradas e nenhuma das certas | cumpriu | cumpriu | **cumpriu** |
+
+Sem o conserto, a notícia velha saiu confirmada em 8 de 8, nas três rodadas.
+
+- **O modelo não sabia quando foi a eleição.** Na primeira rodada, 11 das 13 respostas sem conclusão diziam alguma forma de "nenhum trecho
+  informa a data do primeiro turno de 2026".
+- **O item que falhou é sempre a mesma frase,** a `dev-24`: "Depois do primeiro turno de 2026, o valor mínimo do Bolsa Família passou para
+  R$ 691". O decreto é de antes do turno, e o valor passou a valer depois. O modelo às vezes diz "enganoso", e explica isso. O rótulo foi escrito antes e não mudou.
+- **O erro já existia antes do conserto.** As mesmas 36 mensagens verdadeiras, com páginas parecidas, no código de antes (commit `8ec9c4e`):
+  27 certas, 7 sem conclusão e 2 erradas, as 2 na `dev-24`. Agora: 34 certas, 1 errada e 1 falha técnica. Uma prova anterior, só com a
+  `dev-24` e sem gravar as respostas, deu 8 erradas em 12 no código de antes: nessa frase o modelo varia muito.
+- **"Depois de reeleito" é o caso fraco.** O código não sabe quem foi reeleito nem quando, e o modelo às vezes toma a posse pela reeleição.
+  As 3 notícias velhas confirmadas da última rodada são dele.
+- **Três rodadas nos mesmos casos,** que servem para ajustar, e outras seis interrompidas no começo, quando a revisão ou a leitura das
+  respostas mostrou um defeito. A conta tende a ser otimista. São 10 casos, repetidos, e por isso a tabela não traz margem de erro.
+- **Não foi provado:** o aviso sobre um "confirmado" natural, mensagens de verdade e a taxa geral. O conjunto de avaliação não foi rodado de novo.
 
 <!-- ordem: ordem.py -->
 
@@ -471,6 +496,20 @@ Modelo `strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v13, código `a3998
 | Verdadeira: ninguém mexeu | 30, de 5 | 27 | 0 | 0 | 3 | 0 | 0 | 0 | 24 de 24 |
 
 Armadilhas: 15. A alegação ganhou a data errada em 2, e 0 não terminaram. Mensagens ao todo: 161. Em que não deu para provocar o defeito: 0.
+
+Modelo `strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v14, código `77c736d0d29a`:
+
+| Mensagem | Quantas, de quantos casos | Terminou certa | Sem conclusão | Confirmou a velha | Outra errada | Falhou | Código apontou o "quando" | Código apontou a fonte | Checou com o "quando" |
+|---|---|---|---|---|---|---|---|---|---|
+| Velha: perdeu o "quando", sem o conserto | 8, de 4 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 0 de 8 |
+| **Velha: perdeu o "quando"** | 24, de 4 | 22 | 1 | 1 | 0 | 0 | 24 | 2 | 24 de 24 |
+| **Velha: o modelo confirmou, data que o código sabe calcular** | 18, de 3 | 18 | 0 | 0 | 0 | 0 | 0 | 18 | 18 de 18 |
+| **Velha: o modelo confirmou, data que o código não sabe** | 12, de 2 | 8 | 2 | 2 | 0 | 0 | 0 | 12 | 12 de 12 |
+| Velha: ninguém mexeu, jeito do WhatsApp | 30, de 5 | 28 | 2 | 0 | 0 | 0 | 1 | 1 | 30 de 30 |
+| Verdadeira: perdeu o "quando" | 24, de 4 | 23 | 0 | 0 | 1 | 0 | 24 | 0 | 24 de 24 |
+| Verdadeira: ninguém mexeu | 30, de 5 | 29 | 0 | 0 | 0 | 1 | 0 | 0 | 23 de 24 |
+
+Armadilhas: 15. A alegação ganhou a data errada em 1, e 0 não terminaram. Mensagens ao todo: 161. Em que não deu para provocar o defeito: 0.
 
 <!-- fim de ordem -->
 
