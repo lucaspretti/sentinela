@@ -35,6 +35,7 @@ def test_o_mesmo_numero_escrito_de_outro_jeito():
         ("Pelo art. 198, 45% dos inscritos recebem.", ["45"]),
         ("Pelos arts. 7º, 9 e 45% dos inscritos.", ["45"]),
         ("Pelo art. 1.022 e pelo art. 5º-A, §§ 1º a 3º, vale o piso.", []),
+        ("O artigo 14, parágrafo 1º, inciso II, e os parágrafos 2º e 3º da Constituição.", []),  # dev-01, alarme falso do teste
         ("A arte 45 e o quarto 46.", ["45", "46"]),
         ("O piso subiu.", []),
     ],

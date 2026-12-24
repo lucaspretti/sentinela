@@ -4,7 +4,7 @@ Verificar número, data e valor contra o texto de origem é o que propõem Zhao,
 Hallucinations in Abstractive Summarization*, 2020 (arXiv:2009.13312). Aqui é só comparação, sem modelo.
 
 Não diz se o número está certo, nem se fala da mesma coisa: "19 milhões" tem prova se houver 19 em qualquer lugar do trecho.
-O número do artigo de uma lei fica de fora, porque o trecho citado pode começar no meio do artigo.
+O número do artigo ou do parágrafo de uma lei fica de fora, porque o trecho citado pode começar no meio do artigo.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ _POR_EXTENSO = re.compile(rf"\b(?:{'|'.join(_EXTENSO)})(?: e (?:{'|'.join(_EXTEN
 _NUMERO = re.compile(r"\d+(?:[.,/]\d+)*")
 _N = r"\d+(?:\.\d{3})*[ºo°]?(?:-[A-Z]\b)?"
 # "art. 198, 45% dos inscritos": depois da vírgula, só é outro artigo se a palavra estiver no plural.
-_ARTIGO = re.compile(rf"(?:\barts\b\.?|\bartigos\b|§§) ?{_N}(?:(?:, | e | a ){_N}(?! ?[%\d]))*|(?:\bart\b\.?|\bartigo\b|§) ?{_N}", re.I)
+_PLURAL, _SINGULAR = r"(?:\barts\b\.?|\b(?:artigo|par[áa]grafo)s\b|§§)", r"(?:\bart\b\.?|\b(?:artigo|par[áa]grafo)\b|§)"
+_ARTIGO = re.compile(rf"{_PLURAL} ?{_N}(?:(?:, | e | a ){_N}(?! ?[%\d]))*|{_SINGULAR} ?{_N}", re.I)
 
 
 def _partes(numero: str) -> list[str]:
