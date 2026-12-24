@@ -46,6 +46,12 @@ NOMES = {
     "conclusao": "Conclusão invertida",
     "so_o_modelo": "**Os dois defeitos que só o Qwen4 pode pegar**",
 }
+RELEITURAS = {
+    "falta": "O Qwen4 recusou uma aprovada, e faltava prova",
+    "detalhe": "O Qwen4 recusou uma aprovada, e faltava só um detalhe sem peso",
+    "alarme_falso": "O leitor recusou uma aprovada, e a prova estava lá",
+    "escapou": "O Qwen4 aceitou uma resposta com falta",
+}
 PARTES = ("ajuste", "prova")
 MARCAS = ("<!-- leitor: provar_leitor.py -->", "<!-- fim do leitor -->")
 _NUMERO = re.compile(r"\d+(?:[.,/]\d+)*")
@@ -131,13 +137,34 @@ def relatorio(juizos: Iterable[dict]) -> str:
     return tabela(["Resposta", "O certo é", "O leitor fez o certo", "Só o Qwen4, sem a conferência de números", "Casos"], linhas)
 
 
+def desacordos(juizos: Iterable[dict], releituras: Iterable[dict]) -> str:
+    """Quem tinha razão quando os dois leitores discordaram, relido com o trecho ao lado. Desacordo sem releitura é erro."""
+    relidas = {r["impressao"]: r["releitura"] for r in releituras}
+    reais = [j for j in juizos if j["origem"] == "real"]
+    aprovadas = [j for j in reais if j["outro_leitor"] == "sustenta"]
+    achados = {nome: [] for nome in RELEITURAS}
+    for j in reais:
+        recusou, devia_recusar = j["apoio"] != "sustenta", j["outro_leitor"] != "sustenta"
+        if recusou != devia_recusar:
+            releitura = relidas.get(j["impressao"])
+            if releitura not in RELEITURAS or devia_recusar != (releitura == "escapou"):
+                raise ValueError(f"desacordo sem releitura válida: {j['impressao']}")
+            achados[releitura].append(j["caso"])
+    aceitas = sum(j["apoio"] == "sustenta" for j in aprovadas)
+    boas = len(aprovadas) - len(achados["falta"])
+    linhas = [(nome, len(achados[r]), ", ".join(f"`{c}`" for c in sorted(set(achados[r])))) for r, nome in RELEITURAS.items()]
+    quadro = tabela(["Desacordo, depois de reler", "Respostas", "Casos"], linhas)
+    return f"{quadro}\n\nSem contar as aprovadas em que faltava mesmo prova, o leitor aceitou {taxa(aceitas, boas)}."
+
+
 def principal() -> int:
     leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     leitor.add_argument("resultados", type=Path, nargs="*", help="sem nenhum, só refaz a tabela")
     leitor.add_argument("--apoio", type=Path, help="as leituras do outro leitor")
     leitor.add_argument("--parte", choices=PARTES, default="prova")
     leitor.add_argument("--saida", type=Path, required=True)
-    leitor.add_argument("--documento", type=Path, help="atualiza a tabela deste documento")
+    leitor.add_argument("--releitura", type=Path, help="quem tinha razão em cada desacordo")
+    leitor.add_argument("--documento", type=Path, help="atualiza as tabelas deste documento")
     pedir_leitor(leitor)
     op = leitor.parse_args()
     faltaram = 0
@@ -146,6 +173,8 @@ def principal() -> int:
         respostas = itens(li for arquivo in op.resultados for li in ler_linhas(arquivo))
         faltaram = gravar(montar([r for r in respostas if parte(r.caso) == op.parte], outro), abrir_leitor(op), op.saida)
     pronta = relatorio(ler_linhas(op.saida))
+    if op.releitura:
+        pronta += f"\n\n{desacordos(ler_linhas(op.saida), ler_linhas(op.releitura))}"
     if op.documento:
         op.documento.write_text(preencher(op.documento.read_text("utf-8"), pronta, MARCAS), "utf-8")
     else:

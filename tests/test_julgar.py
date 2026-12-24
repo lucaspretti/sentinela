@@ -277,9 +277,28 @@ def test_a_tabela_separa_os_dois_erros():
     assert "| Número trocado | recusar | 1 de 2 (50%; 9% a 91%) | 0 de 2 | 2 |" in saida
 
 
-def test_a_tabela_publicada_sai_das_leituras_guardadas():
-    """Se falhar: uv run python experimentos/provar_leitor.py --saida experimentos/resultados/leitor.jsonl --documento docs/avaliacao.md"""
+def test_depois_de_reler_a_conta_separa_falta_de_alarme_falso():
+    def juizo(impressao, outro, apoio):
+        return {"impressao": impressao, "origem": "real", "outro_leitor": outro, "apoio": apoio, "caso": impressao}
+
+    juizos = [juizo("a", "sustenta", "sustenta"), juizo("b", "sustenta", "em_parte"), juizo("c", "sustenta", "em_parte")]
+    juizos += [juizo("d", "em_parte", "sustenta"), juizo("e", "em_parte", "nao_sustenta"), {"origem": "numero", "apoio": "sustenta"}]
+    releituras = [{"impressao": i, "releitura": r} for i, r in (("b", "falta"), ("c", "alarme_falso"), ("d", "escapou"))]
+    saida = provar_leitor.desacordos(juizos, releituras)
+    assert "faltava prova | 1 | `b` |" in saida and "a prova estava lá | 1 | `c` |" in saida and "com falta | 1 | `d` |" in saida
+    assert "o leitor aceitou 1 de 2 (50%;" in saida  # a `b` não era boa
+    with pytest.raises(ValueError, match="sem releitura válida: c"):
+        provar_leitor.desacordos(juizos, [r for r in releituras if r["impressao"] != "c"])
+    with pytest.raises(ValueError, match="sem releitura válida: d"):
+        provar_leitor.desacordos(juizos, [r | {"releitura": "alarme_falso"} for r in releituras])
+
+
+def test_as_tabelas_publicadas_saem_das_leituras_guardadas():
+    """Se falhar, rode provar_leitor.py com --saida, --releitura e --documento, como em experimentos/README.md."""
+    resultados = RAIZ / "experimentos/resultados"
     documento = (RAIZ / "docs/avaliacao.md").read_text("utf-8")
-    leituras = relatar.ler_linhas(RAIZ / "experimentos/resultados/leitor.jsonl")
+    leituras, releituras = (relatar.ler_linhas(resultados / nome) for nome in ("leitor.jsonl", "leitor-releitura.jsonl"))
     assert {j["instrucao"] for j in leituras} == {julgar.VERSAO}
-    assert relatar.preencher(documento, provar_leitor.relatorio(leituras), provar_leitor.MARCAS) == documento
+    assert {provar_leitor.parte(j["caso"]) for j in leituras} == {"prova"}
+    tabelas = f"{provar_leitor.relatorio(leituras)}\n\n{provar_leitor.desacordos(leituras, releituras)}"
+    assert relatar.preencher(documento, tabelas, provar_leitor.MARCAS) == documento
