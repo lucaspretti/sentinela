@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import congelar
+import juntar
 import julgar
 import provar_leitor
 import pytest
@@ -175,11 +176,11 @@ def test_insiste_quando_cai_ou_vem_torto_e_desiste_na_terceira(guardada):
     juizo = julgar.ler(item, Leitor(TimeoutError(), "torto", BOA))
     assert (juizo["apoio"], juizo["leitor"], juizo["instrucao"]) == ("sustenta", "local@m:low", julgar.VERSAO)
     com_dado = julgar.ler(item, Leitor(BOA | {"faltas": ["ligue para ana.silva@exemplo.com.br"]}))
-    assert com_dado["apoio"] == "em_parte" and "ana.silva" not in com_dado["nota"]
+    assert com_dado["apoio"] == "em_parte" and "ana.silva" not in com_dado["faltas"][0]
     (torta,) = julgar.itens([linha(motivo="O piso passou para R$ 692.")])
     juizo = julgar.ler(torta, Leitor(BOA))
     assert (juizo["apoio"], juizo["so_o_modelo"]) == ("em_parte", "sustenta")
-    assert juizo["nota"].startswith("número fora do trecho: 692.")
+    assert juizo["faltas"] == ["número fora do trecho: 692"]
     assert julgar.ler(torta, Leitor(BOA | {"conclusao_combina": False}))["apoio"] == "nao_sustenta"
     torto = Leitor("torto")
     assert julgar.ler(item, torto) is None
@@ -207,16 +208,95 @@ def test_mostrar_da_ao_outro_leitor_o_mesmo_texto_sem_chamar_ninguem(guardada, t
     assert CITADO in pedido["pedido"] and pedido["impressao"] == relatar.impressao(linha()["checagens"][0])
 
 
-# Dois leitores
+# Dois leitores: o Claude julga, o Qwen4 dá o alarme
 
 
-def test_so_vale_o_que_os_dois_aceitam_e_o_que_um_nao_leu_fica_sem_juizo():
-    um = [{"impressao": i, "apoio": a} for i, a in (("a", "sustenta"), ("b", "sustenta"), ("c", "nao_sustenta"), ("d", "sustenta"))]
-    dois = [{"impressao": i, "apoio": a} for i, a in (("a", "sustenta"), ("b", "em_parte"), ("c", "sustenta"))]
-    juntos = {j["impressao"]: j["apoio"] for j in relatar.so_o_que_todos_aceitam([um, dois])}
-    assert juntos == {"a": "sustenta", "b": "em_parte", "c": "nao_sustenta"}
-    assert len(relatar.so_o_que_todos_aceitam([um])) == 4
-    assert relatar.so_o_que_todos_aceitam([]) == []
+FALTA = "o valor de R$ 691"
+
+
+def leituras_de(_guardada, *casos):
+    """Uma resposta por caso, com o juízo de cada leitor. `None` é quem não leu."""
+    respostas = julgar.itens([linha(motivo=f"{MOTIVO} Caso {n}.") for n in range(len(casos))])
+    claude = [{"impressao": i.impressao, "apoio": c, "nota": "n"} for i, (c, _) in zip(respostas, casos, strict=True) if c]
+    qwen4 = [
+        {"impressao": i.impressao, "apoio": q, "faltas": [] if q == "sustenta" else [FALTA]}
+        for i, (_, q) in zip(respostas, casos, strict=True)
+        if q
+    ]
+    return respostas, claude, qwen4
+
+
+def reler(item, *provas):
+    return {"impressao": item.impressao, "caso": item.caso, "provas": list(provas), "nota": "relida"}
+
+
+def test_so_vai_para_a_fila_o_que_so_o_alarme_recusou(guardada):
+    casos = [("sustenta", "sustenta"), ("sustenta", "em_parte"), ("sustenta", "nao_sustenta"), ("em_parte", "sustenta")]
+    casos += [("nao_sustenta", "em_parte"), ("sustenta", None), (None, "em_parte")]
+    respostas, claude, qwen4 = leituras_de(guardada, *casos)
+    prontos, fila = juntar.juntar(respostas, claude, qwen4, [])
+    assert [f["impressao"] for f in fila] == [respostas[1].impressao, respostas[2].impressao]
+    assert fila[0]["faltas"] == [FALTA] and CITADO in fila[0]["pedido"] and "Caso" in fila[0]["pedido"]
+    finais = {j["impressao"]: (j["apoio"], j["decidiu"]) for j in prontos}
+    assert finais == {
+        respostas[0].impressao: ("sustenta", "os dois"),
+        respostas[3].impressao: ("em_parte", "claude"),
+        respostas[4].impressao: ("nao_sustenta", "claude"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("provas", "problema", "apoio"),
+    [
+        (["passou de R$ 600 para R$ 691"], None, "sustenta"),
+        (["PASSOU de R$ 600\npara r$ 691,"], None, "sustenta"),  # maiúscula, pontuação e quebra de linha não contam
+        (["Piso (site oficial, publicada em 17/09/2026) [...] pelo Decreto 13.120"], None, "sustenta"),
+        ([], None, "em_parte"),  # quem releu confirmou a falta
+        (["passou de R$ 600 para R$ 692"], "não achei no trecho", None),
+        (["passou de R$ 600 para R$ 69"], "não achei no trecho", None),  # número pela metade
+        (["passou de R$ 600 para R$ 691 [...] em novembro de 2026"], "não achei no trecho", None),
+        (["o programa atendeu 19 milhões de lares"], "não achei no trecho", None),  # está na página, não no trecho citado
+        (["R$ 691"], "não achei no trecho", None),
+        ([""], "não achei no trecho", None),
+        (["passou de R$ 600 para R$ 691", "pelo Decreto 13.120"], "são 1 faltas e 2 provas", None),
+    ],
+)
+def test_a_recusada_so_volta_com_as_palavras_que_estao_no_trecho(provas, problema, apoio, guardada):
+    respostas, claude, qwen4 = leituras_de(guardada, ("sustenta", "em_parte"))
+    prontos, fila = juntar.juntar(respostas, claude, qwen4, [reler(respostas[0], *provas)])
+    if problema:
+        assert prontos == [] and problema in fila[0]["problema"]
+    else:
+        assert fila == []
+        assert [(j["apoio"], j["decidiu"], j["provas"]) for j in prontos] == [(apoio, "releitura", provas)]
+
+
+def test_releitura_nao_salva_o_que_o_claude_recusou(guardada):
+    respostas, claude, qwen4 = leituras_de(guardada, ("em_parte", "em_parte"))
+    prontos, fila = juntar.juntar(respostas, claude, qwen4, [reler(respostas[0], "passou de R$ 600 para R$ 691")])
+    assert fila == [] and [(j["apoio"], j["decidiu"]) for j in prontos] == [("em_parte", "claude")]
+
+
+def test_com_fila_nada_e_gravado_e_sem_fila_o_relatorio_aceita_o_arquivo(guardada, tmp_path, monkeypatch, capsys):
+    respostas, claude, qwen4 = leituras_de(guardada, ("sustenta", "sustenta"), ("sustenta", "em_parte"))
+    linhas = [linha(motivo=f"{MOTIVO} Caso {n}.") for n in range(2)]
+    arquivos = {"r": linhas, "c": claude, "q": qwen4, "vazia": [], "boa": [reler(i, "passou de R$ 600 para R$ 691") for i in respostas]}
+    for nome, conteudo in arquivos.items():
+        (tmp_path / nome).write_text("".join(json.dumps(li, ensure_ascii=False) + "\n" for li in conteudo), "utf-8")
+    saida = tmp_path / "final"
+
+    def rodar(releitura):
+        base = ["juntar.py", str(tmp_path / "r"), "--claude", str(tmp_path / "c"), "--qwen4", str(tmp_path / "q")]
+        monkeypatch.setattr("sys.argv", [*base, "--releitura", str(tmp_path / releitura), "--saida", str(saida)])
+        return juntar.principal()
+
+    assert rodar("vazia") == 1 and not saida.exists()
+    escrito = capsys.readouterr()
+    assert [json.loads(li)["problema"] for li in escrito.out.splitlines()] == ["falta reler"]
+    assert "Para reler: 1." in escrito.err
+    assert rodar("boa") == 0
+    contas, faltam = relatar.apoio(linhas, relatar.ler_linhas(saida))
+    assert (contas["sustenta"], faltam) == (2, 0)
 
 
 # Os defeitos plantados
@@ -300,5 +380,9 @@ def test_as_tabelas_publicadas_saem_das_leituras_guardadas():
     leituras, releituras = (relatar.ler_linhas(resultados / nome) for nome in ("leitor.jsonl", "leitor-releitura.jsonl"))
     assert {j["instrucao"] for j in leituras} == {julgar.VERSAO}
     assert {provar_leitor.parte(j["caso"]) for j in leituras} == {"prova"}
+    # Só o alarme falso traz as palavras copiadas do trecho: 4 das 12 recusadas voltam a contar.
+    recusadas = [r for r in releituras if r["releitura"] != "escapou"]
+    assert all(bool(r["provas"]) == (r["releitura"] == "alarme_falso") for r in recusadas)
+    assert (len(recusadas), sum(bool(r["provas"]) for r in recusadas)) == (12, 4)
     tabelas = f"{provar_leitor.relatorio(leituras)}\n\n{provar_leitor.desacordos(leituras, releituras)}"
     assert relatar.preencher(documento, tabelas, provar_leitor.MARCAS) == documento
