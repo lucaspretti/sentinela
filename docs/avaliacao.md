@@ -269,6 +269,12 @@ versões, com a fonte certa e com páginas parecidas
 Este conjunto não serve mais como prova. O [conjunto reserva](corpus/README.md#conjunto-reserva), com 54 alegações que o
 sistema ainda não viu, está lacrado para isso, com as metas da seção 9 já fixadas.
 
+## 12. O segundo leitor lê bem?
+
+<!-- leitor: provar_leitor.py -->
+
+<!-- fim do leitor -->
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só

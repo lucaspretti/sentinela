@@ -37,6 +37,31 @@ uv run python experimentos/atacar.py --repeticoes 5 --saida ataques.jsonl
 
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
+## Ler se o trecho sustenta a resposta
+
+Dois leitores, um da família Claude e o Qwen4 local, leem o mesmo texto sem saber qual modelo respondeu. Só conta como sustentado o que
+os dois aceitam. Precisa das páginas em `experimentos/cache/`, porque os resultados só guardam o começo de cada trecho.
+
+1. O Qwen4 lê sozinho. São uns 7 segundos por resposta, e pode interromper:
+
+```bash
+uv run python experimentos/julgar.py resultado.jsonl --saida qwen4.jsonl
+```
+
+2. Os mesmos pedidos, para o outro leitor. Ele grava um arquivo no mesmo formato, com `impressao`, `caso`, `apoio` e `nota`:
+
+```bash
+uv run python experimentos/julgar.py resultado.jsonl --mostrar
+```
+
+3. As tabelas, com um arquivo por leitor:
+
+```bash
+uv run python experimentos/relatar.py resultado.jsonl --apoio claude.jsonl qwen4.jsonl
+```
+
+Mudou a instrução do leitor ou o modelo dele, suba `VERSAO` em `julgar.py` e refaça a prova com `provar_leitor.py`.
+
 ## Medir um modelo pago
 
 **Só a partir de 16/01/2027, com autorização do operador.** O plano, os tetos e a regra de decisão estão na
@@ -74,12 +99,14 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `fontes.json` | Endereço, resumo criptográfico, tamanho e data de cada fonte, ou por que não abriu |
 | `medir.py` | Passa cada caso pelo núcleo, nas três condições |
 | `atacar.py` | Páginas e mensagens feitas para enganar o modelo, e mensagens com mais de uma alegação |
+| `julgar.py` | O Qwen4 lê se o trecho citado sustenta a resposta, e o código confere os números |
+| `provar_leitor.py` | Mede se esse leitor lê bem, com respostas já lidas e com defeitos plantados |
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`) os casos de data (`datas`, só desenvolvimento) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
