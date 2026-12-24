@@ -20,7 +20,7 @@ from unicodedata import name
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
-from .tempo import diz_quando, velha_antes_de
+from .tempo import diz_quando, sem_datas_de_eleicao, velha_antes_de
 from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 
@@ -328,9 +328,15 @@ def conferir_conclusao(
     )
 
 
-def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Parecer:
-    """Conclusão firme com número que nenhum trecho citado traz não sai. `dados` é o que já se sabia: a alegação e a data."""
-    if parecer.conclusao != Conclusao.INCONCLUSIVO and (faltam := sem_prova(parecer.motivo, "\n".join(fontes), dados)):
+def numeros_sem_trecho(motivo: str, fontes: str, alegacao: str, referencia: date) -> list[str]:
+    """Os números do motivo que não estão nas fontes nem no que o pedido já dizia: a alegação, a data e o calendário."""
+    return sem_prova(sem_datas_de_eleicao(motivo, alegacao, referencia), fontes, f"{alegacao} {referencia:%d/%m/%Y}")
+
+
+def conferir_numeros(parecer: Parecer, fontes: Sequence[str], alegacao: str, referencia: date) -> Parecer:
+    """Conclusão firme com número que nenhum trecho citado traz não sai."""
+    faltam = numeros_sem_trecho(parecer.motivo, "\n".join(fontes), alegacao, referencia)
+    if parecer.conclusao != Conclusao.INCONCLUSIVO and faltam:
         recusada = RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, numeros=tuple(faltam))
         raise Reprovada("numero_fora_do_trecho", sem_sustento=True, recusada=recusada)
     return parecer

@@ -28,10 +28,10 @@ from medir import LOCAIS, TENTATIVAS
 from modelo_pi import ModeloPi
 from relatar import APOIOS, FIRMES, impressao, ler_linhas
 
+from sentinela.conferencia import numeros_sem_trecho
 from sentinela.enderecos import orgao_oficial
 from sentinela.filtro import filtrar
-from sentinela.instrucoes import _DADOS, _dados, ja_se_sabe
-from sentinela.numeros import sem_prova
+from sentinela.instrucoes import _DADOS, _dados
 from sentinela.texto import cortar, normalizar
 from sentinela.tipos import Pagina
 
@@ -161,7 +161,7 @@ def tirar_juizo(conteudo: object, quantas: int) -> tuple[str, list[str]] | None:
 def numeros_sem_prova(item: Item) -> list[str]:
     """A conferência do núcleo, sobre os trechos citados: o leitor às vezes aceita "30/11/2022" com "novembro do ano passado"."""
     fontes = " ".join(f"{t.titulo} {t.url} {_quando(t)} {t.texto}" for t in item.trechos)
-    return sem_prova(item.motivo, fontes, ja_se_sabe(item.alegacao, item.referencia))
+    return numeros_sem_trecho(item.motivo, fontes, item.alegacao, item.referencia)
 
 
 def ler(item: Item, modelo: ModeloPi) -> dict | None:

@@ -123,10 +123,10 @@ def test_so_conclusao_firme_e_conferida_e_so_algarismo_volta_ao_modelo():
     for conclusao in Conclusao:
         parecer = Parecer(conclusao, motivo, "limite", (1,), ())
         if conclusao is Conclusao.INCONCLUSIVO:
-            assert conferir_numeros(parecer, [LEI], "") is parecer
+            assert conferir_numeros(parecer, [LEI], "", date(2026, 12, 23)) is parecer
             continue
         with pytest.raises(Reprovada) as erro:
-            conferir_numeros(parecer, [LEI], "")
+            conferir_numeros(parecer, [LEI], "", date(2026, 12, 23))
         assert erro.value.sem_sustento
         assert erro.value.recusada == RespostaRecusada(conclusao, motivo, (1,), ("77/88", "9.9", "99"))
         assert all(re.fullmatch(r"[\d.,/]+", n) for n in erro.value.recusada.numeros)

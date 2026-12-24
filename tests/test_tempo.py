@@ -8,7 +8,7 @@ import pytest
 from pecas import BOA, URL, pagina
 
 from sentinela import instrucoes
-from sentinela.conferencia import Alegacao, Parecer, fonte_velha, sem_o_quando, so_acrescenta
+from sentinela.conferencia import Alegacao, Parecer, fonte_velha, numeros_sem_trecho, sem_o_quando, so_acrescenta
 from sentinela.config import Limites
 from sentinela.nucleo import _textos
 from sentinela.tempo import FOLGA, turnos, velha_antes_de
@@ -235,7 +235,6 @@ NUMERO = {**CONFIRMA, "motivo": "O aviso é de 77/88."}
         (ENGANOSO, "Enganoso"),
         ({**ENGANOSO, "motivo": "O aviso é de 05/02/2024, antes da eleição de 04/10/2026."}, "Enganoso"),  # a data está no calendário do pedido
         # Mudou de ideia, mas a resposta tem defeito: o "confirmado" que ele abandonou não volta.
-        ({**ENGANOSO, "motivo": "O aviso é de 77/88."}, "Sem conclusão"),
         ({**ENGANOSO, "trechos": [99]}, "Sem conclusão"),
         # Ninguém mudou de ideia: um aviso não barra.
         (NUMERO, "Confirmado"),
@@ -251,6 +250,20 @@ def test_o_que_sai_depois_do_aviso(depois_do_aviso, rotulo, velho):
     assert rotulo in velho.canal.textos[0] and "77" not in velho.canal.textos[0]
 
 
+@pytest.mark.parametrize(
+    ("conserto", "rotulo"),
+    [(ENGANOSO, "Enganoso"), ({**ENGANOSO, "motivo": "O aviso é de 77/88."}, "Sem conclusão"), (NUMERO, "Sem conclusão"), (RuntimeError(), "Sem conclusão")],
+)
+def test_quem_mudou_de_ideia_pode_consertar_um_numero(conserto, rotulo, velho):
+    """O caso da `dev-16`: "ocorreu em 12/01/2023, há quase 4 anos", e o 4 não está em trecho nenhum."""
+    velho.modelo.conclusoes = [CONFIRMA, {**ENGANOSO, "motivo": "O aviso é de 77/88."}, conserto]
+    velho.reserva.conclusoes = [conserto]
+    velho.perguntar(DEPOIS)
+    assert [p.problema_anterior for p in velho.modelo.pedidos] == [None, "fonte_de_antes", "numero_fora_do_trecho"]
+    assert velho.modelo.pedidos[2].recusada.conclusao == Conclusao.ENGANOSO
+    assert rotulo in velho.canal.textos[0] and "Confirmado" not in velho.canal.textos[0]
+
+
 def test_o_aviso_nao_gasta_a_chance_de_consertar_um_defeito(velho):
     velho.modelo.conclusoes = [NUMERO, CONFIRMA, ENGANOSO]
     velho.perguntar(DEPOIS)
@@ -259,8 +272,9 @@ def test_o_aviso_nao_gasta_a_chance_de_consertar_um_defeito(velho):
     assert "Enganoso" in velho.canal.textos[0]
 
 
-def test_sem_verba_para_outra_leitura_nao_avisa(velho):
-    velho.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=900)
+@pytest.mark.parametrize("limite", [900, 1_999])  # cada leitura gasta 500, e o aviso leva também a resposta anterior
+def test_sem_verba_para_outra_leitura_nao_avisa(limite, velho):
+    velho.limites = Limites(teto_diario=1_000_000, tokens_por_alegacao=limite)
     r = velho.perguntar(DEPOIS)
     assert len(velho.modelo.pedidos) == 1 and "Confirmado" in velho.canal.textos[0]
     assert "fonte_de_antes" not in velho.registro.codigos(r.run_id)
@@ -353,6 +367,25 @@ def test_sem_eleicao_o_pedido_nao_muda(alegacao):
     assert instrucoes.calendario(alegacao, DIA) == ""
     pedido = instrucoes.pedir_conclusao(PedidoDeConclusao(alegacao, [fonte(None)], DIA, None, False))
     assert "A alegação vale para essa data.\n\nAlegação a checar" in pedido
+
+
+@pytest.mark.parametrize(
+    ("motivo", "faltam"),
+    [
+        ("É de antes do primeiro turno, em 04/10/2026, e do segundo, em 25/10/2026.", []),
+        ("É de antes de 4 de outubro de 2026 e da eleição municipal de 2024, em 06.10.2024.", []),
+        ("O turno é em 25 de outubro.", []),
+        # O calendário não prova quantia nem outra data.
+        ("Depois da eleição, o reajuste foi de 6% e de 4 pontos.", ["6", "4"]),
+        ("São R$ 25 bilhões e 27 cidades.", ["25", "27"]),
+        ("Foi em 05/10/2026.", ["05/10/2026"]),
+        ("Foi em 04/10/2025.", ["04/10/2025"]),
+        ("São 104/10/2026.", ["104/10/2026"]),
+        ("Em 2024 foi igual.", ["2024"]),
+    ],
+)
+def test_o_calendario_so_libera_a_data_inteira(motivo, faltam):
+    assert numeros_sem_trecho(motivo, "texto", DEPOIS, DIA) == faltam
 
 
 def test_a_data_do_calendario_pode_ir_para_o_motivo_sem_trecho(velho):

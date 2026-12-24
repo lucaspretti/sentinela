@@ -64,6 +64,18 @@ def eleicoes(alegacao: str, referencia: date) -> list[tuple[date, date]]:
     return [turnos(a) for a in sorted({*ja_houve[-2:], *citadas})]
 
 
+def sem_datas_de_eleicao(motivo: str, alegacao: str, referencia: date) -> str:
+    """O motivo sem as datas do calendário, que não precisam de trecho. Só a data inteira ou o ano: "6%" continua a precisar."""
+    for dia in (d for turno in eleicoes(alegacao, referencia) for d in turno):
+        mes = _MESES[dia.month - 1]
+        motivo = re.sub(
+            rf"(?<![\d/.,])(?:0?{dia.day}(?P<sinal>[/.]){dia.month}(?P=sinal){dia.year}|0?{dia.day}º? de {mes}(?: de {dia.year})?"
+            rf"|(?:{mes}|(?:eleiç(?:ão|ões)|turno)(?: [^\W\d]+){{0,3}}) de {dia.year})(?![\d/%])",
+            " ", motivo, flags=re.I,
+        )  # fmt: skip
+    return motivo
+
+
 def _dia_do_marco(simples: str) -> date | None:
     """O começo do período: na dúvida, a data mais antiga, para não avisar a mais."""
     if achada := _DEPOIS_DA_DATA.search(simples):

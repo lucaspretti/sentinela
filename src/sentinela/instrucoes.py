@@ -17,7 +17,7 @@ from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO, sem_acento
 from .tempo import diz_quando, eleicoes
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v12"
+VERSAO = "v13"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -93,10 +93,12 @@ _CONSERTO_DO_QUANDO = (
     "pessoa viu ou mandou a notícia, ou se a mensagem nega essa ordem, devolva as alegações iguais. Não mude mais nada."
 )
 _CONSERTO_DA_DATA = (
-    "Ache, nos trechos ou no calendário, a data do que ela diz que veio antes, e compare com a data do fato. "
-    'Se nem os trechos nem o calendário dão essa data, a conclusão não pode ser "confirmado". '
+    "Ache, nos trechos ou no calendário, a data do que ela diz que veio antes, e compare com a data do fato. Se ela diz que foi há "
+    "pouco, compare a data do fato com a data de referência. "
+    'Se nem os trechos nem o calendário dão uma data de que você precisa, a conclusão não pode ser "confirmado". '
     'Se o fato é de antes, ela é "enganoso_por_contexto". A data de atualização da página não conta. '
-    'Se um trecho da lista mostra que aconteceu mesmo depois, cite-o e mantenha "confirmado". Diga as duas datas no motivo.'
+    'Se um trecho da lista mostra que a ordem é mesmo essa, cite-o e mantenha "confirmado". '
+    "Diga no motivo as datas que comparou, sem calcular quanto tempo passou."
 )
 _CONSERTO_DO_NUMERO = (
     'Conserte só isso. Se um trecho da lista traz o número, cite-o também em "trechos". Se nenhum traz, reescreva o motivo '
@@ -169,11 +171,6 @@ def calendario(alegacao: str, referencia: date) -> str:
         for um, dois in eleicoes(alegacao, referencia)
     ]
     return f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}." if datas else ""
-
-
-def ja_se_sabe(alegacao: str, referencia: date) -> str:
-    """O que o motivo pode dizer sem trecho: o pedido já trazia."""
-    return f"{alegacao} {referencia:%d/%m/%Y} {calendario(alegacao, referencia)}"
 
 
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:

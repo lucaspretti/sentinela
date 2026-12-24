@@ -41,7 +41,8 @@ e qual número falta (59 de 61 consertadas no teste da [seção 13](avaliacao.md
 Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a resposta à fonte, ou falha técnica nos outros casos.
 
 **Se a alegação fala de eleição, o pedido de conclusão traz as datas dos turnos:** da última eleição geral, da última municipal e das que ela
-cita. O modelo foi treinado antes e não sabe quando foi, e a página quase nunca diz. É conta de calendário (`tempo.py`).
+cita. O modelo foi treinado antes e não sabe quando foi, e a página quase nunca diz. É conta de calendário (`tempo.py`). O motivo pode repetir
+essas datas sem trecho, mas só a data inteira: o calendário não serve de prova para outro número.
 
 **A ordem dos fatos é conferida em dois pontos** (`tempo.py`, medido na [seção 14](avaliacao.md#14-notícia-velha-não-confirma-o-que-veio-depois)).
 Nos dois o código só aponta, e o modelo decide:
@@ -50,8 +51,8 @@ Nos dois o código só aponta, e o modelo decide:
    palavras que faltam e separa de novo, uma vez. A segunda separação só vale se cada alegação ganhou no máximo um pedaço, copiado da
    mensagem, que diz quando foi.
 2. Ao concluir. Se a resposta é "confirmado" e cita fonte publicada mais de 90 dias antes do que a alegação diz que veio antes, o modelo vê as
-   datas e olha de novo, uma vez. Se ele mantém, ou se não vem resposta que dê para ler, o "confirmado" vale. Se ele muda de ideia, vale a nova, e
-   se a nova tem defeito, sai "sem conclusão". O aviso não conta como resposta reprovada.
+   datas e olha de novo, uma vez. Se ele mantém, ou se não vem resposta que dê para ler, o "confirmado" vale. Se ele muda de ideia, vale a nova:
+   com um número sem trecho, ele ainda pode consertar uma vez, e com outro defeito sai "sem conclusão". O aviso não conta como reprovada.
 
 `tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`
 e `Canal`). `config.py` reúne os limites. **O teto diário de gasto começa em zero:** enquanto

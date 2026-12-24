@@ -32,7 +32,7 @@ from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
 from .evidencia import escolher
 from .filtro import filtrar, tem_dado_pessoal
-from .instrucoes import cabecalho, ja_se_sabe
+from .instrucoes import cabecalho
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
@@ -55,6 +55,7 @@ from .tipos import (
 )
 
 ENVIO_FALHOU = "envio_falhou"
+TOKENS_DO_AVISO = 1_000  # o aviso leva a resposta anterior: passar do limite no meio jogaria fora uma resposta boa
 PALAVRAS_DE_UMA_FONTE = 3  # diferentes, com três letras ou mais, fora as de baixo
 _DE_TABELA = set(
     "data mes ano dia valor valores total media numero unidade periodo janeiro fevereiro marco abril maio junho julho "
@@ -428,26 +429,32 @@ class Nucleo:
         )
         citados = self._registro.trechos(ex.run_id, parecer.trechos)
         fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-        return conferir_numeros(parecer, fontes, ja_se_sabe(pedido.alegacao, ex.referencia))
+        return conferir_numeros(parecer, fontes, pedido.alegacao, ex.referencia)
 
     def _conferir_a_ordem(self, ex: _Execucao, medidor: _Medidor, pedido: PedidoDeConclusao, parecer: Parecer) -> Parecer:
         """Vai confirmar com fonte de bem antes do que a alegação conta: o modelo olha de novo, uma vez. É aviso, não trava."""
         velha = fonte_velha(parecer, self._registro.trechos(ex.run_id, parecer.trechos), pedido.alegacao, ex.referencia)
-        if not velha or not self._cabe_outra(medidor):
+        if not velha or not self._cabe_outra(medidor, TOKENS_DO_AVISO):
             return parecer
         self._registro.evento(ex.run_id, "avisar", "fonte_de_antes")
-        try:
-            saida = self._chamar(
-                ex, medidor, "concluir", self._concluem, replace(pedido, problema_anterior="fonte_de_antes", recusada=velha)
-            )
-        except FalhaTecnica:
-            return parecer  # ninguém olhou de novo
-        try:
-            return self._ler_conclusao(ex, saida, pedido)
-        except Reprovada as reprovada:
-            self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
-            mudou = isinstance(saida.conteudo, dict) and saida.conteudo.get("conclusao") != Conclusao.CONFIRMADO
-            return _sem_ligacao(pedido.trechos) if mudou else parecer
+        pedido = replace(pedido, problema_anterior="fonte_de_antes", recusada=velha)
+        vale = parecer
+        for _ in range(2):
+            try:
+                saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
+            except FalhaTecnica:
+                break  # ninguém olhou de novo
+            try:
+                return self._ler_conclusao(ex, saida, pedido)
+            except Reprovada as reprovada:
+                self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+                if not isinstance(saida.conteudo, dict) or saida.conteudo.get("conclusao") == Conclusao.CONFIRMADO:
+                    break
+                vale = _sem_ligacao(pedido.trechos)  # o "confirmado" que ele abandonou não volta
+                if not reprovada.recusada or not self._cabe_outra(medidor, TOKENS_DO_AVISO):
+                    break
+                pedido = replace(pedido, problema_anterior=reprovada.codigo, recusada=reprovada.recusada)
+        return vale
 
     # Modelos, gasto e parada
 
@@ -476,9 +483,9 @@ class Nucleo:
             return saida
         raise FalhaTecnica("fornecedores_fora")
 
-    def _cabe_outra(self, medidor: _Medidor) -> bool:
+    def _cabe_outra(self, medidor: _Medidor, a_mais: int = 0) -> bool:
         """Outra leitura do tamanho da última passaria do limite? Então não se paga por ela."""
-        return medidor.tokens + medidor.ultima_leitura <= self._limites.tokens_por_alegacao
+        return medidor.tokens + medidor.ultima_leitura + a_mais <= self._limites.tokens_por_alegacao
 
     def _antes_de_pagar(self, ex: _Execucao, custo_maximo: int, *textos: str) -> date:
         """Confere a parada, as chaves e o teto antes de cada chamada que sai do sistema."""
