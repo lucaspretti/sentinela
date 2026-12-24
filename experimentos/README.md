@@ -17,7 +17,7 @@ uv run python experimentos/relatar.py experimentos/resultados/avaliacao.jsonl ex
 
 ## Refazer tudo
 
-1. Ler as fontes do corpus uma vez. O texto fica em `experimentos/cache/`, fora do Git:
+1. Ler as fontes do corpus uma vez. O texto fica em `experimentos/cache/`, fora do Git. O que já foi lido não é pedido de novo:
 
 ```bash
 uv run python experimentos/congelar.py
@@ -49,11 +49,13 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
-| `resultados/` | Primeira medição, segunda (`-2`) e os casos de data (`datas`, só desenvolvimento). Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`) os casos de data (`datas`, só desenvolvimento) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
 - **O conjunto de avaliação é para medir, não para ajustar.** Cada uso é anotado em
   [`docs/corpus/README.md`](../docs/corpus/README.md). Instrução e limites mudam só com o de desenvolvimento.
+- **O conjunto reserva está lacrado.** `medir.py` só aceita `--conjunto reserva` com `--protocolo` e o endereço do
+  protocolo publicado numa issue. As páginas dele só fazem ruído nele mesmo, para as medições antigas não mudarem.
 - Mudou o texto de `src/sentinela/instrucoes.py`, suba `VERSAO`.
 - Site que recusa programas fica de fora. Não contornar.

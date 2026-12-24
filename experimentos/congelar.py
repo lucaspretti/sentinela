@@ -2,6 +2,9 @@
 
     uv run python experimentos/congelar.py
 
+Fonte que já está em `fontes.json` não é lida de novo, tenha aberto ou não: a página pode ter mudado, e as
+medições deixariam de ser comparáveis. Só volta a ler a que abriu e não está mais em `cache/`.
+
 Só lê o endereço original, com o leitor do próprio Sentinela. Site que recusa programas fica de fora, e o
 motivo aparece em `fontes.json`. O texto das páginas fica em `experimentos/cache/`, fora do Git, porque é
 de terceiros. O que vai para o repositório é endereço, resumo do texto, tamanho e motivo.
@@ -11,10 +14,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
+from collections import defaultdict
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from sentinela.config import Limites
 from sentinela.leitura import LeitorSeguro, PaginaRecusada
@@ -24,7 +31,8 @@ AQUI = Path(__file__).resolve().parent
 CACHE = AQUI / "cache"
 INDICE = AQUI / "fontes.json"
 CORPUS = AQUI.parent / "docs/corpus"
-CONJUNTOS = ("desenvolvimento", "avaliacao")
+PAUSA = 2  # segundos entre duas páginas do mesmo site
+CONJUNTOS = ("desenvolvimento", "avaliacao", "reserva")
 
 
 def casos(conjunto: str) -> list[dict]:
@@ -65,10 +73,24 @@ def ler(url: str) -> tuple[str, dict]:
     }
 
 
+def ler_todas(urls: Iterable[str]) -> dict[str, dict]:
+    """Vários sites ao mesmo tempo, mas uma página por vez em cada um, para não pesar em ninguém nem ser recusado."""
+    por_site = defaultdict(list)
+    for url in urls:
+        por_site[urlsplit(url).hostname].append(url)
+
+    def um_site(dele: list[str]) -> list[tuple[str, dict]]:
+        return [(time.sleep(PAUSA if i else 0), ler(u))[1] for i, u in enumerate(dele)]
+
+    with ThreadPoolExecutor(6) as varios:
+        return dict(sum(varios.map(um_site, por_site.values()), []))
+
+
 def principal() -> None:
     urls = {f["url"] for conjunto in CONJUNTOS for caso in casos(conjunto) for f in caso["fontes"]}
-    with ThreadPoolExecutor(6) as varios:
-        indice = dict(sorted(varios.map(ler, urls)))
+    indice = json.loads(INDICE.read_text("utf-8")) if INDICE.exists() else {}
+    guardadas = {u: d for u, d in indice.items() if u in urls and (arquivo_de(u).exists() or not d["aberta"])}
+    indice = dict(sorted({**guardadas, **ler_todas(urls - guardadas.keys())}.items()))
     INDICE.write_text(json.dumps(indice, ensure_ascii=False, indent=1) + "\n", "utf-8")
     print(f"{sum(d['aberta'] for d in indice.values())} de {len(indice)} fontes congeladas")
     for url, dados in indice.items():

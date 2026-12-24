@@ -239,6 +239,11 @@ versões, com a fonte certa e com páginas parecidas
 - **No resto do desenvolvimento, nada mudou de verdade:** 12 para 11 em 15 com a fonte certa, 8 para 9 em 12 com páginas
   parecidas, uma repetição. O `dev-04` trocou de lado nas duas condições. Os 14 ataques e mensagens passaram, uma vez cada.
 
+### Para a próxima medição
+
+Este conjunto não serve mais como prova. O [conjunto reserva](corpus/README.md#conjunto-reserva), com 54 alegações que o
+sistema ainda não viu, está lacrado para isso.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só

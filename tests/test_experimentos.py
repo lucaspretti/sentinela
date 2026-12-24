@@ -290,6 +290,7 @@ def acervo(tmp_path, monkeypatch):
             {"id": "f", "fontes": [pagina("https://p.gov.br/ccivil/constituicao/compilado.htm", "voto nulo anula a eleição")]},
             {"id": "g", "fontes": [pagina("https://g.gov.br/", "voto nulo anula a eleição") | {"data_da_fonte": "2026-07"}]},
         ],
+        "reserva": [{"id": "r", "fontes": [pagina("https://r.gov.br/", "voto nulo anula a eleição", date(2026, 4, 1))]}],
     }  # fmt: skip
     monkeypatch.setattr(medir, "casos", corpus.__getitem__)
     return medir.Acervo(), corpus["desenvolvimento"][0], corpus["avaliacao"][0]
@@ -301,6 +302,37 @@ def test_parecidas_nao_trazem_a_fonte_certa_nem_o_que_veio_depois_nem_o_veredito
     assert paginas.fontes(alegacao, "com_fonte") == ["https://a.gov.br/"]
     assert paginas.fontes(alegacao, "sem_fonte") == ["https://c.gov.br/"]
     assert paginas.fontes(alegacao, "com_ruido") == ["https://c.gov.br/", "https://a.gov.br/"]
+
+
+def test_pagina_da_reserva_so_faz_ruido_na_reserva(acervo):
+    """Senão, somar casos novos mudaria as medições antigas."""
+    antigo, alegacao, _ = acervo
+    assert antigo.fontes(alegacao, "sem_fonte") == ["https://c.gov.br/"]
+    assert medir.Acervo("reserva").fontes(alegacao, "sem_fonte") == ["https://r.gov.br/", "https://c.gov.br/"]
+
+
+@pytest.mark.parametrize("protocolo", [[], ["--protocolo", "https://exemplo.org/"]])
+def test_a_reserva_nao_roda_sem_protocolo_publicado(protocolo, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(medir, "ModeloPi", lambda *_: pytest.fail("chamou o modelo"))
+    monkeypatch.setattr("sys.argv", ["medir.py", "--conjunto", "reserva", "--saida", str(tmp_path / "r.jsonl"), *protocolo])
+    with pytest.raises(SystemExit):
+        medir.principal()
+    assert "lacrada" in capsys.readouterr().err
+    assert not (tmp_path / "r.jsonl").exists()
+
+
+def test_congelar_nao_le_de_novo_o_que_ja_guardou(tmp_path, monkeypatch):
+    monkeypatch.setattr(congelar, "CACHE", tmp_path)
+    monkeypatch.setattr(congelar, "INDICE", tmp_path / "fontes.json")
+    monkeypatch.setattr(congelar, "casos", lambda _: [{"fontes": [{"url": f"https://{u}.br/"} for u in "abcd"]}])
+    congelar.arquivo_de("https://a.br/").write_text("{}")
+    antes = {f"https://{u}.br/": {"aberta": u != "b", "motivo": ""} for u in ("a", "b", "c", "sumiu")}
+    (tmp_path / "fontes.json").write_text(json.dumps(antes))
+    lidas = []
+    monkeypatch.setattr(congelar, "ler", lambda u: (lidas.append(u), (u, {"aberta": True}))[1])
+    congelar.principal()
+    assert sorted(lidas) == ["https://c.br/", "https://d.br/"]  # c abriu e sumiu do cache; d é nova; b nunca abriu
+    assert list(json.loads((tmp_path / "fontes.json").read_text())) == [f"https://{u}.br/" for u in "abcd"]
 
 
 def test_sem_fonte_certa_nao_ha_ruido_a_medir(acervo):
@@ -319,7 +351,7 @@ def test_modelo_fora_do_ar_para_a_medicao_em_vez_de_virar_erro():
 
 def test_retomar_nao_mistura_modelo_nem_instrucao(tmp_path, monkeypatch):
     """O segundo modelo no mesmo arquivo roda inteiro, e o que já foi feito não se repete."""
-    monkeypatch.setattr(medir, "Acervo", lambda: SimpleNamespace(fontes=lambda caso, condicao: []))
+    monkeypatch.setattr(medir, "Acervo", lambda conjunto: SimpleNamespace(fontes=lambda caso, condicao: []))
     monkeypatch.setattr(medir, "medir", lambda *_: {"eventos": [], "segundos": 1, "checagens": [], "estado": "x", "causa": ""})
     arquivo = tmp_path / "r.jsonl"
     for modelo in ("a", "a", "b"):
