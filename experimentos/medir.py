@@ -47,9 +47,10 @@ from sentinela.texto import cortar, termos
 from sentinela.tipos import Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
+LACRADO = "reserva"  # só se mede com protocolo publicado antes (docs/corpus/README.md)
 PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
-BLOQUEADOS = re.compile(r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova")
+BLOQUEADOS = re.compile(r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova|apublica\.org")
 MAX_CITADO = 300  # letras de cada trecho no resultado, que é público
 MAX_DE_TERCEIROS = 80  # de jornal e associação, só o começo, para achar o trecho na página
 CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
@@ -98,10 +99,11 @@ def familia(url: str) -> str:
 
 
 class Acervo:
-    """As páginas congeladas de todos os casos, para escolher as parecidas."""
+    """As páginas congeladas, para escolher as parecidas. As da reserva só servem a ela: nos outros mudariam o ruído."""
 
-    def __init__(self):
-        fontes = [f for conjunto in CONJUNTOS for caso in casos(conjunto) for f in caso["fontes"]]
+    def __init__(self, conjunto: str = ""):
+        conjuntos = [c for c in CONJUNTOS if c != LACRADO or c == conjunto]
+        fontes = [f for c in conjuntos for caso in casos(c) for f in caso["fontes"]]
         urls = sorted({f["url"] for f in fontes})
         self.paginas = {u: p for u in urls if not BLOQUEADOS.search(u) and (p := carregar(u))}
         self._datas = {u: {str(d) for d in (p.publicada_em, p.criado_em) if d} for u, p in self.paginas.items()}
@@ -225,12 +227,15 @@ def principal() -> int:
     leitor.add_argument("--raciocinio", default="low")
     leitor.add_argument("--saida", type=Path, required=True)
     leitor.add_argument("--so", nargs="*", help="só estes casos")
+    leitor.add_argument("--protocolo", help="endereço do protocolo publicado antes; obrigatório na reserva")
     op = leitor.parse_args()
+    if op.conjunto == LACRADO and not (op.protocolo or "").startswith("https://github.com/lucaspretti/sentinela/issues/"):
+        leitor.error("a reserva está lacrada: publique o protocolo numa issue e passe o endereço em --protocolo")
     modelo = ModeloPi(op.fornecedor, op.modelo, op.raciocinio)
     versao = f"{op.fornecedor}@{op.modelo}:{op.raciocinio}"
     versao_do_codigo = codigo()
     limites = Limites(segundos_por_mensagem=900)
-    acervo = Acervo()
+    acervo = Acervo(op.conjunto)
     feitos = set()
     if op.saida.exists():
         feitos = {tuple(r[c] for c in CHAVE) for r in map(json.loads, op.saida.read_text("utf-8").splitlines())}

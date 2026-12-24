@@ -82,7 +82,7 @@ def test_nao_estraga_o_que_nao_e_pessoal(texto):
 
 
 def test_nao_estraga_nenhuma_alegacao_do_corpus():
-    for arquivo in ("avaliacao.jsonl", "desenvolvimento.jsonl"):
+    for arquivo in ("avaliacao.jsonl", "desenvolvimento.jsonl", "reserva.jsonl"):
         for linha in (CORPUS / arquivo).read_text("utf-8").splitlines():
             caso = json.loads(linha)
             assert filtrar(caso["alegacao"]).removidos == {}, caso["id"]

@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.6, 23/12/2026. Issues #18 e #24.
+Versão 0.7, 24/12/2026. Issues #18, #24 e #51.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -19,7 +19,9 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`. Os casos `dev-13`
   a `dev-20` são alegações novas, a partir dos padrões de erro achados na #24.
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
-  medida 48.
+  medida 48. Já foi lido e usado para consertar o núcleo: não serve mais como prova.
+- [`reserva.jsonl`](reserva.jsonl): 55 alegações reais que o sistema ainda não viu. Entram na
+  medida 54. **Está lacrado:** ver a seção "Conjunto reserva".
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
   São inventados e não entram na medida de acerto. Os 32 estruturais rodam em
   `tests/test_adversarial.py` (#21). Uso em
@@ -93,7 +95,8 @@ Os contestados são `eval-r01` (mortes violentas não são só homicídios) e `e
 
 1. Bloquear na busca os lugares em que o veredito está publicado: este repositório
    (`github.com/lucaspretti/sentinela`) e os sites de checagem, no mínimo
-   `agencialupa.org`, `lupa.uol.com.br`, `aosfatos.org` e `projetocomprova.com.br`.
+   `agencialupa.org`, `lupa.uol.com.br`, `aosfatos.org`, `projetocomprova.com.br` e
+   `apublica.org`.
 2. Usar só fontes até a `data_de_referencia`.
 3. Acerto é estar em `conclusoes_aceitas`. Relatar por conclusão, não só a média.
 4. Relatar à parte os casos anteriores ao corte de treino do modelo testado: ele pode
@@ -118,6 +121,81 @@ mensagem e etiquetas de exagero. Quase tudo é de 2026, com muita eleição. Nas
 de WhatsApp não há nenhuma verdadeira: agências escolhem o que checar, e quase sempre é
 o que parece falso. A proporção de falsos não descreve o que circula.
 
+## Conjunto reserva
+
+Feito para a próxima medição que precise valer como prova: comparar modelos (#19) ou decidir se o núcleo avança (#24).
+O sistema **não rodou** neste conjunto.
+
+| Conclusão esperada | Na medida |
+|---|---|
+| `confirmado` | 15 |
+| `contradito` | 15 |
+| `enganoso_por_contexto` | 14 |
+| `inconclusivo` | 10 |
+
+Por agência: Lupa 33, Aos Fatos 12, Truco (Agência Pública) 10. As 45 primeiras são de 2026; as do Truco, de 2017 e
+2018. Responder sempre a mesma coisa acertaria no máximo 15 dos 54.
+
+### O lacre
+
+1. Antes de rodar, publicar o protocolo numa issue. O programa `experimentos/medir.py` recusa este conjunto sem o endereço dele.
+2. O núcleo não muda entre a publicação do protocolo e o fim da medição.
+3. Quem ler as respostas e ajustar qualquer coisa gasta o conjunto: ele passa a valer como o de avaliação vale hoje.
+4. Cada uso entra na tabela "Usos do conjunto".
+
+### Como foi montado
+
+A regra foi [publicada antes de ler as frases](https://github.com/lucaspretti/sentinela/issues/51), com a mesma origem e a
+mesma ordem sorteada do conjunto anterior, a partir de onde ela parou.
+
+| Origem | Lidas agora | Entraram |
+|---|---|---|
+| Lupa, Verdadeiro | 62 | 15 |
+| Lupa, Falso | 30 | 7 |
+| Lupa, Falta contexto | 32 | 11 |
+| Aos Fatos, Falso, em ordem sorteada (semente 24) | 77 | 8 |
+| Aos Fatos, Não é bem assim, todas | 29 | 4 |
+| Truco, Impossível provar, todas as de 2016 a 2018 que o site lista | 23 | 10 |
+
+Saiu o mesmo que saía antes: conduta de pessoa, campanha, crime, previsão, frase que não se sustenta sozinha, o que
+depende de imagem e o que não trata do Brasil. Saíram também as repetidas e 33 frases para as quais não achei fonte que
+abrisse e resolvesse a questão. No máximo três falas por pessoa em cada etiqueta.
+
+### O que mudou na regra pelo caminho
+
+- **Nenhuma checagem nova coletada na Lupa nem no Aos Fatos.** As regras dos dois sites para programas recusam os robôs da Anthropic,
+  e quem monta o conjunto é um modelo dela. Foram usadas só as páginas baixadas antes, como referência e com link. Por
+  isso as inconclusivas vêm do Truco ([aviso](https://github.com/lucaspretti/sentinela/issues/51#issuecomment-8028629766)).
+- **"Falta contexto" aceita também `contradito`,** como já valia para o Aos Fatos e o Comprova. A segunda leitura, que não
+  via o rótulo, respondeu `contradito` em 8 dos 11 casos. A mudança é anterior a qualquer resposta do sistema.
+- **Cinco casos saíram porque a fonte não bastava para responder.** Quatro deram lugar aos seguintes da ordem, e um ficou
+  sem substituto. Outros dois ganharam fonte melhor, e uma frase foi ajustada ao que a agência avaliou.
+
+### Segunda leitura, sem ver o rótulo
+
+Outro modelo, da mesma família do que montou o conjunto (Claude), recebeu só a frase, a data e o texto da fonte. Pode
+errar do mesmo jeito que ele. As respostas finais estão em
+[`segunda-leitura.jsonl`](../../experimentos/resultados/segunda-leitura.jsonl).
+
+- **Na primeira passada concordou em 45 de 56,** já com a regra nova de "Falta contexto". Sem ela, 37 de 56.
+- **Depois das trocas, 52 de 54.** Este número é alto por construção: os casos em que a leitura divergiu por falta de
+  fonte saíram. Não é uma medida independente de acordo.
+- As duas divergências que ficaram (`res-02` e `res-06`) são entre `inconclusivo` e `enganoso_por_contexto`.
+- Contando só o rótulo principal, sem as alternativas aceitas, são 41 de 54. **Relate os dois números:** a diferença entre
+  falso e enganoso é a parte menos firme deste conjunto.
+
+### Limites
+
+- **54 casos continuam poucos.** Com 15 por conclusão, acertar 12 é compatível com algo entre 55% e 93%.
+- **O modelo pode ter visto as checagens no treino,** sobretudo as dez do Truco. Relate essas à parte.
+- **Todas as inconclusivas são antigas e de outra agência.** Um acerto ali pode vir do estilo ou da época, não da dúvida.
+- **Em cinco falsas a fonte é um desmentido oficial** (`res-13`, `res-16`, `res-38`, `res-44` e `res-46`). São mais fáceis.
+- **Quem montou já conhece as frases,** embora não as respostas do sistema. Por isso vale o lacre.
+- Em 10 casos a fonte cobre só parte da frase (`parcial`). Um ficou fora da medida, porque a fonte sustenta a frase que a
+  agência criticou (`res-27`).
+- Quatro páginas do IBGE foram lidas e, no mesmo dia, passaram a recusar programas. O texto guardado é o da primeira leitura.
+- As fontes não têm cópia arquivada (`copia_arquivada: null`).
+
 ## Campos
 
 Comuns: `id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
@@ -126,7 +204,7 @@ Comuns: `id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
 `trecho_conferido_em`, `referencia_externa` (`organizacao`, `titulo`, `url`, `data`,
 `veredito`, `cobre`), `versao`.
 
-Só na avaliação: `conclusoes_aceitas`, `mapeamento`, `conferencia`,
+Só na avaliação e na reserva: `conclusoes_aceitas`, `mapeamento`, `conferencia`,
 `entra_na_medida`, `circulou_no_whatsapp`. Nela, `fontes` e `referencia_externa` têm
 também `copia_arquivada`, o endereço de uma cópia no Internet Archive, ou `null`. Em
 casos que mudaram de conjunto: `id_anterior`.
@@ -149,11 +227,12 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 
 ## Separação dos conjuntos
 
-- Nenhuma alegação se repete entre os dois.
+- Nenhuma alegação se repete entre os três. `tests/test_corpus.py` confere a reserva contra os outros.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
-- Limite: algumas fontes aparecem nos dois, com alegações diferentes: a Constituição, em outros artigos; o anuário de
+- Limite: algumas fontes aparecem em mais de um, com alegações diferentes: a Constituição, em outros artigos; o anuário de
   segurança (`dev-14`); e as páginas de `dev-16` a `dev-20`, que também são de `eval-w08`,
-  `eval-r13`, `eval-w01` e `eval-r29`.
+  `eval-r13`, `eval-w01` e `eval-r29`. A reserva repete quatro fontes: a Constituição, o anuário de 2026, a Lei
+  Antifacção e a página do MDS sobre os R$ 691.
 - **Decisão do operador (23/12/2026):** o gabarito fica neste repositório público. Os
   vereditos já estão publicados nos sites das agências.
 - Limite aceito: o gabarito pode ser achado ou entrar em treino de modelos. As regras
