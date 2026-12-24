@@ -461,6 +461,7 @@ Sem o conserto, a notícia velha saiu confirmada em 8 de 8, nas três rodadas.
 - **O erro já existia antes do conserto.** As mesmas 36 mensagens verdadeiras, com páginas parecidas, no código de antes (commit `8ec9c4e`):
   27 certas, 7 sem conclusão e 2 erradas, as 2 na `dev-24`. Agora: 34 certas, 1 errada e 1 falha técnica. Uma prova anterior, só com a
   `dev-24` e sem gravar as respostas, deu 8 erradas em 12 no código de antes: nessa frase o modelo varia muito.
+- **Entrou por decisão do operador,** em 24/12/2026, com o item que falhou e esta comparação à vista.
 - **"Depois de reeleito" é o caso fraco.** O código não sabe quem foi reeleito nem quando, e o modelo às vezes toma a posse pela reeleição.
   As 3 notícias velhas confirmadas da última rodada são dele.
 - **Três rodadas nos mesmos casos,** que servem para ajustar, e outras seis interrompidas no começo, quando a revisão ou a leitura das
