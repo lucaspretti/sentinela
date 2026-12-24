@@ -4,7 +4,7 @@
 deles leva a dar a frase como verdadeira por engano (Barik, Hsu e Lee, *ChronoFact*, 2024, arXiv:2410.14964).
 
 Fonte anterior nem sempre é fonte velha: o que foi anunciado em setembro para outubro vale. Por isso há uma folga. E o código
-só tem certeza de poucas formas de dizer a data. Nas outras, quem decide é o modelo, avisado.
+só tem certeza da frase que começa por "Depois de" uma data que ele sabe calcular. No resto, quem decide é o modelo, avisado.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from datetime import date, timedelta
 from .texto import normalizar
 
 FOLGA = timedelta(days=90)  # bom senso, não vem de fonte: anúncio costuma sair semanas antes
-RECENTE = timedelta(days=60)  # o que "acaba de" acontecer
 
 _MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
 _MES = "|".join(_MESES)
@@ -32,12 +31,13 @@ _DEPOIS_DA_ELEICAO = re.compile(
     rf"{_DEPOIS} (?:(?:(primeiro|1o?)|(segundo|2o?)) turno)?(?: ?(?:d[ae]s? )?(?:eleicao|eleicoes))?"
     rf"(?: (?:presidencia|gera|municipa)(?:l|is))? (?:d[eo] |em )?{_ANO}"
 )
-_ORDEM = r"depois|dps|apos"
+# Só "Depois da eleição de 2026, ...", no começo. Em "Não foi depois de..." e "eleição de 2026 em Portugal", a data não serve.
+_ABRE_A_FRASE = re.compile(r"\W*(?:depois|ap[óo]s)\b[^,;:.!?\n]*(?:19|20)\d\d\s*,", re.I)
 _ACABA_DE = r"acab(?:a|am|ou|aram) de \w+r"
-_RECENCIA = rf"{_ACABA_DE}|(?:ante)?ontem|n?esta semana|semana passada|na ultima semana|n?este mes|mes passado"
-_DEPOIS_DE_ALGO = re.compile(rf"\b(?:{_ORDEM}|hoje|agora)\b")
-_HA_POUCO = re.compile(rf"\b(?:{_RECENCIA})\b")
-_DIZ_QUANDO = re.compile(rf"\b(?:{_ORDEM}|{_RECENCIA}|hoje|agora)\b(?:[^,;:!?\n]{{0,60}}(?!\w))?")
+_QUANDO = re.compile(
+    rf"\b(?:(depois|dps|apos)|{_ACABA_DE}|(?:ante)?ontem|n?esta semana|semana passada|na ultima semana|n?este mes|mes passado|hoje|agora)\b"
+)
+_ATE_A_PAUSA = re.compile(r"[^,;:!?\n]{0,60}(?!\w)")
 # Verbo no passado, do tipo "avisou", "recompôs", "foi": a alegação conta algo que aconteceu.
 _PASSADO = re.compile(
     r"\b(?:\w{2,}(?:ou|eu|iu|aram|eram|iram)|foi|foram|fez|quis|disse|deu|teve|veio|houve|trouxe"
@@ -48,10 +48,10 @@ _NAO_E_VERBO = frozenset("seu meu teu ateu museu europeu judeu plebeu chapeu ceu
 
 @dataclass(frozen=True)
 class Marco:
-    """A alegação diz que algo aconteceu depois disto. Sem `dia`, o código não sabe quando foi ("depois de reeleito")."""
+    """A alegação diz que algo aconteceu depois disto. Sem `dia`, o código não sabe quando foi ("depois de reeleito", "ontem")."""
 
     dia: date | None
-    certo: bool  # a data é essa mesmo, e a alegação conta algo que já aconteceu
+    certo: bool  # sem dúvida sobre a data nem sobre o que ela data
 
 
 def _domingo_de_outubro(ano: int, ultimo: bool) -> date:
@@ -79,16 +79,20 @@ def marco_de(alegacao: str, referencia: date) -> Marco | None:
     simples = normalizar(alegacao)
     passado = any(m[0] not in _NAO_E_VERBO for m in _PASSADO.finditer(simples))
     if dia := _dia_do_marco(simples):
-        return Marco(dia, passado) if dia <= referencia else None
-    if _HA_POUCO.search(simples):
-        return Marco(referencia - RECENTE, passado or bool(re.search(_ACABA_DE, simples)))
-    return Marco(None, False) if passado and _DEPOIS_DE_ALGO.search(simples) else None
+        so_um_ano = len(re.findall(rf"\b{_ANO}", simples)) == 1
+        certo = passado and so_um_ano and bool(_ABRE_A_FRASE.match(alegacao))
+        return Marco(dia, certo) if dia <= referencia else None
+    if re.search(_ACABA_DE, simples) or (passado and _QUANDO.search(simples)):
+        return Marco(None, False)
+    return None
 
 
-def onde_diz_quando(plana: str, inicio: int, fim: int) -> tuple[int, int] | None:
-    """Onde está "depois da eleição de 2026" ou "ontem", até a primeira pausa. Recebe a frase sem acento nem maiúscula."""
-    achado = _DIZ_QUANDO.search(plana, inicio, fim)
-    return achado.span() if achado else None
+def diz_quando(plana: str, inicio: int, fim: int) -> dict[str, tuple[int, int]]:
+    """As expressões de tempo da frase, e onde está cada uma, até a primeira pausa. Recebe o texto sem acento nem maiúscula."""
+    achadas: dict[str, tuple[int, int]] = {}
+    for m in _QUANDO.finditer(plana, inicio, fim):
+        achadas.setdefault("depois" if m[1] else m[0].split()[0], (m.start(), _ATE_A_PAUSA.match(plana, m.end(), fim).end()))
+    return achadas
 
 
 def fontes_de_antes(marco: Marco, publicadas: Iterable[date | None], referencia: date) -> tuple[list[date], bool]:

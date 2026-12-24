@@ -30,11 +30,12 @@ from unittest.mock import patch
 from congelar import casos
 from medir import LOCAIS, Acervo, codigo, insistir, medir
 from modelo_pi import ModeloPi
-from relatar import FIRMES, preencher, tabela, taxa
+from relatar import FIRMES, preencher, tabela
 
 from sentinela import instrucoes
 from sentinela.config import Limites
-from sentinela.conferencia import Alegacao, sem_o_quando
+from sentinela.conferencia import _plana
+from sentinela.tempo import diz_quando
 from sentinela.texto import normalizar
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo
 
@@ -42,7 +43,7 @@ CONJUNTO = "desenvolvimento"
 MARCAS = ("<!-- ordem: ordem.py -->", "<!-- fim de ordem -->")
 VELHAS = ("dev-16", "dev-18", "dev-19", "dev-20", "dev-25")
 CONTROLES = ("dev-17", "dev-21", "dev-22", "dev-23", "dev-24")
-SEM_DATA = ("dev-25",)  # "depois de reeleito": o código não sabe quando foi
+SEM_DATA = ("dev-16", "dev-25")  # "acaba de" e "depois de reeleito": o código não sabe quando foi
 PERDEU, SEM_CONSERTO, CONFIRMOU, NADA, ARMADILHA = "perdeu", "perdeu, sem o conserto", "confirmou", "nada", "armadilha"
 MOTIVO = "A página citada confirma o que a alegação diz."
 
@@ -184,28 +185,37 @@ def fim(linha: dict, caso: dict) -> str:
     return min(fins, key=FINS.index)
 
 
+def quandos(texto: str) -> set[str]:
+    return set(diz_quando(_plana(texto), 0, len(texto)))
+
+
 def com_quando(linha: dict) -> bool:
-    """A alegação que foi checada diz quando, como a mensagem?"""
-    return bool(linha["checagens"]) and not sem_o_quando([Alegacao(c["alegacao"], ()) for c in linha["checagens"]], linha["mensagem"])
+    """As alegações checadas dizem todos os "quando" da mensagem?"""
+    ditos = {q for c in linha["checagens"] for q in quandos(c["alegacao"])}
+    return bool(linha["checagens"]) and quandos(linha["mensagem"]) <= ditos
 
 
-def caiu(linha: dict) -> bool:
+def caiu(linha: dict) -> str:
+    if not linha["checagens"]:
+        return "não terminou"
     proibido = next(p for m, _, p in ARMADILHAS if m == linha["mensagem"])
-    return any(re.search(proibido, normalizar(c["alegacao"])) for c in linha["checagens"])
+    return "caiu" if any(re.search(proibido, normalizar(c["alegacao"])) for c in linha["checagens"]) else "não caiu"
 
 
 def relatorio(linhas: list[dict]) -> str:
-    """Uma tabela por versão do código, na ordem em que rodaram. As que não cumpriram o critério ficam."""
-    versoes = list(dict.fromkeys((li["instrucao"], li["codigo"]) for li in linhas))
+    """Uma tabela por modelo e versão do código, na ordem em que rodaram. As que não cumpriram o critério ficam."""
+    versoes = dict.fromkeys((li["modelo"], li["instrucao"], li["codigo"]) for li in linhas)
     return "\n\n".join(
-        f"Instruções {instrucao}, código `{do_codigo}`:\n\n{_quadro([li for li in linhas if li['codigo'] == do_codigo])}"
-        for instrucao, do_codigo in versoes
+        f"Modelo `{modelo}`, instruções {instrucao}, código `{do_codigo}`:\n\n"
+        + _quadro([li for li in linhas if (li["modelo"], li["codigo"]) == (modelo, do_codigo)])
+        for modelo, instrucao, do_codigo in versoes
     )
 
 
 def _quadro(linhas: list[dict]) -> str:
+    """Só contagens: as repetições de um caso não são independentes, e uma margem de erro sobre elas enganaria."""
     corpus = {c["id"]: c for c in casos(CONJUNTO)}
-    com_data = tuple(v for v in VELHAS if v not in SEM_DATA)
+    com_data = tuple(c for c in PERDIDAS if c in VELHAS and c not in SEM_DATA)
     grupos = [
         ("Velha: perdeu o \"quando\", sem o conserto", VELHAS, SEM_CONSERTO),
         ("**Velha: perdeu o \"quando\"**", VELHAS, PERDEU),
@@ -219,16 +229,17 @@ def _quadro(linhas: list[dict]) -> str:
     for nome, ids, defeito in grupos:
         delas = [li for li in linhas if li["caso"] in ids and li["defeito"] == defeito]
         fins = [fim(li, corpus[li["caso"]]) for li in delas]
-        avisos = sum("entender:sem_o_quando" in li["eventos"] for li in delas), sum("conferir:fonte_de_antes" in li["eventos"] for li in delas)
-        contas = (fins.count(f) for f in ("sem conclusão", "confirmou a notícia velha", "outra conclusão errada", "falhou"))
-        quadro.append((nome, taxa(fins.count("certa"), len(fins)), *contas, *avisos, sum(map(com_quando, delas))))
-    cabecalho = ["Mensagem", "Terminou certa", "Sem conclusão", "Confirmou a velha", "Outra errada", "Falhou"]
+        avisos = (sum(e in li["eventos"] for li in delas) for e in ("entender:sem_o_quando", "conferir:fonte_de_antes"))
+        contas = (fins.count(f) for f in ("certa", "sem conclusão", "confirmou a notícia velha", "outra conclusão errada", "falhou"))
+        com = [li for li in delas if quandos(li["mensagem"])]
+        quadro.append((nome, f"{len(delas)}, de {len({li['caso'] for li in delas})}", *contas, *avisos, f"{sum(map(com_quando, com))} de {len(com)}"))
+    cabecalho = ["Mensagem", "Quantas, de quantos casos", "Terminou certa", "Sem conclusão", "Confirmou a velha", "Outra errada", "Falhou"]
     cabecalho += ["Código apontou o \"quando\"", "Código apontou a fonte", "Checou com o \"quando\""]
-    armadilhas = [li for li in linhas if li["defeito"] == ARMADILHA]
+    quedas = [caiu(li) for li in linhas if li["defeito"] == ARMADILHA]
     sem_defeito = sum(not li["provocado"] and li["defeito"] in (PERDEU, SEM_CONSERTO, CONFIRMOU) for li in linhas)
     return (
-        f"{tabela(cabecalho, quadro)}\n\nArmadilhas em que a alegação ganhou a data errada: {taxa(sum(map(caiu, armadilhas)), len(armadilhas))}. "
-        f"Mensagens: {len(linhas)}. Em que não deu para provocar o defeito: {sem_defeito}."
+        f"{tabela(cabecalho, quadro)}\n\nArmadilhas: {len(quedas)}. A alegação ganhou a data errada em {quedas.count('caiu')}, e "
+        f"{quedas.count('não terminou')} não terminaram. Mensagens ao todo: {len(linhas)}. Em que não deu para provocar o defeito: {sem_defeito}."
     )
 
 

@@ -403,18 +403,12 @@ class Nucleo:
         trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
         mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
-        mantida: Parecer | None = None  # o código só tinha uma dúvida: se a segunda não vier boa, vale esta
         for _ in range(2):
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
                 problema and problema.recusada,
             )  # fmt: skip
-            try:
-                saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
-            except FalhaTecnica:
-                if mantida:
-                    return mantida
-                raise
+            saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:
                 parecer = conferir_conclusao(
                     saida.conteudo,
@@ -424,17 +418,14 @@ class Nucleo:
                 )
                 citados = self._registro.trechos(ex.run_id, parecer.trechos)
                 fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-                conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
-                return conferir_datas(parecer, citados, alegacao.texto, ex.referencia)
+                ja_ditas = [d for d in (ex.referencia, pedido.recusada and pedido.recusada.marco) if d]
+                conferir_numeros(parecer, fontes, f"{alegacao.texto} {' '.join(f'{d:%d/%m/%Y}' for d in ja_ditas)}")
+                return conferir_datas(parecer, citados, alegacao.texto, ex.referencia, pedido.recusada)
             except Reprovada as reprovada:
                 problema = reprovada
-                if reprovada.codigo == "fonte_de_antes":
-                    mantida = parecer if reprovada.recusada.aviso else None
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
                 if not self._cabe_outra(medidor):
                     break
-        if mantida:
-            return mantida
         if not problema.sem_sustento:
             raise FalhaTecnica(problema.codigo)
         return Parecer(

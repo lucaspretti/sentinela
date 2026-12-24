@@ -377,7 +377,7 @@ a próxima medição vai dizer.
 
 **Achado à parte: notícia velha confirmada como nova.** Em 72 respostas aos quatro casos desse tipo, somando as três rodadas, 3 saíram como
 "Confirmado", todas na `dev-20`: o aviso é de 2024, e a frase diz que veio depois da eleição de 2026. É o erro da `eval-w07`, que os testes da seção
-11 não tinham reproduzido. A conferência de números não o pega, porque a data está no trecho.
+11 não tinham reproduzido. A conferência de números não o pega, porque a data está no trecho. A causa e o conserto estão na seção 14.
 
 <!-- refazer: refazer.py -->
 
@@ -424,6 +424,26 @@ Instruções v9, código `288923309a67`:
 Respostas com conclusão firme na primeira tentativa: 86, em 102 mensagens.
 
 <!-- fim de refazer -->
+
+## 14. Notícia velha não confirma o que veio depois
+
+**A causa.** Nas 3 confirmações erradas da `dev-20`, o modelo já tinha tirado o "Depois da eleição de 2026" ao separar a alegação da
+mensagem. O que foi checado era "o Ministério da Saúde avisou que a ivermectina não funciona contra a dengue", e isso a nota de 2024
+confirma mesmo. Nos quatro casos de notícia velha do desenvolvimento, quando essas palavras ficaram, o modelo nunca confirmou (0 em 121
+respostas). Quando sumiram, confirmou sempre (3 em 3).
+
+**O conserto,** da [#61](https://github.com/lucaspretti/sentinela/issues/61), tem duas partes ([como funciona](nucleo.md#o-caminho-de-uma-mensagem)):
+o código aponta as palavras que sumiram, e o modelo separa de novo; e "confirmado" com fonte de bem antes volta ao modelo, com as datas.
+
+**Quanto pega.** Só com código, nas respostas já guardadas: das 119 confirmações, aponta as 4 erradas desse tipo (as 3 da `dev-20` e a da
+`eval-w07`) e nenhuma das 114 certas. A quinta errada, `eval-r13`, é de outro tipo. Em 895 mensagens, pediria uma segunda separação em 3, as
+mesmas 3. As mensagens do corpus são frases limpas: no WhatsApp de verdade, o código deve perguntar mais.
+
+RESULTADO
+
+<!-- ordem: ordem.py -->
+
+<!-- fim de ordem -->
 
 ## Limites
 

@@ -20,7 +20,7 @@ from unicodedata import name
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
-from .tempo import fontes_de_antes, marco_de, onde_diz_quando
+from .tempo import diz_quando, fontes_de_antes, marco_de
 from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 
@@ -244,22 +244,27 @@ def sem_o_quando(alegacoes: Sequence[Alegacao], mensagem: str) -> tuple[str, ...
             donas.setdefault(dona, []).append(_plana(alegacao.texto))
     faltam = []
     for dona, partes in sorted(donas.items()):
-        quando = onde_diz_quando(plana, *frases[dona])
-        if quando and not any(onde_diz_quando(parte, 0, len(parte)) for parte in partes):
-            faltam.append(mensagem[slice(*quando)].strip())
+        ditas = {quando for parte in partes for quando in diz_quando(parte, 0, len(parte))}
+        faltam += [mensagem[slice(*onde)].strip() for quando, onde in diz_quando(plana, *frases[dona]).items() if quando not in ditas]
     return tuple(faltam)
 
 
 def so_acrescenta(novas: Sequence[Alegacao], velhas: Sequence[Alegacao], mensagem: str) -> bool:
-    """As mesmas alegações, na mesma ordem, sem perder palavra, e o que entrou está na mensagem."""
-
-    def palavras(texto: str) -> set[str]:
-        return set(normalizar(texto).split())
-
-    da_mensagem = palavras(mensagem)
+    """As mesmas alegações, na mesma ordem, e cada uma ganhou no máximo um pedaço, copiado da mensagem."""
+    da_mensagem = normalizar(mensagem).split()
     return len(novas) == len(velhas) and all(
-        palavras(v.texto) <= palavras(n.texto) <= palavras(v.texto) | da_mensagem for n, v in zip(novas, velhas, strict=True)
+        _ganhou_um_pedaco(normalizar(n.texto).split(), normalizar(v.texto).split(), da_mensagem)
+        for n, v in zip(novas, velhas, strict=True)
     )
+
+
+def _ganhou_um_pedaco(nova: list[str], velha: list[str], mensagem: list[str]) -> bool:
+    a_mais = len(nova) - len(velha)
+    if a_mais <= 0:
+        return nova == velha
+    pedacos = [nova[i : i + a_mais] for i in range(len(velha) + 1) if nova[:i] + nova[i + a_mais :] == velha]
+    onde = [i for i in range(len(mensagem) - a_mais + 1) if mensagem[i : i + a_mais] in pedacos]
+    return any(i == 0 or mensagem[i - 1] not in ("nao", "nunca", "nem") for i in onde)  # "não foi depois": o "não" vem junto
 
 
 def conferir_texto(valor: object, maximo: int) -> str:
@@ -325,14 +330,18 @@ def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Par
     return parecer
 
 
-def conferir_datas(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date) -> Parecer:
-    """Não confirma com fonte velha o que a alegação diz que aconteceu depois. Sem certeza, só avisa: ver `Reprovada.aviso`."""
+def conferir_datas(
+    parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date, anterior: RespostaRecusada | None = None
+) -> Parecer:
+    """Não confirma com fonte velha o que a alegação diz que aconteceu depois. Sem certeza, só avisa: se o modelo já foi
+    avisado e mantém a resposta, ela vale."""
     if parecer.conclusao != Conclusao.CONFIRMADO or not (marco := marco_de(alegacao, referencia)):
         return parecer
     velhas, todas = fontes_de_antes(marco, [t.publicada_em for t in citados], referencia)
-    if not velhas:
+    aviso = not (marco.certo and todas)
+    if not velhas or (aviso and anterior and anterior.velhas):
         return parecer
     recusada = RespostaRecusada(
-        parecer.conclusao, parecer.motivo, parecer.trechos, velhas=tuple(velhas), marco=marco.dia, aviso=not (marco.certo and todas)
+        parecer.conclusao, parecer.motivo, parecer.trechos, velhas=tuple(velhas), marco=marco.dia if marco.certo else None, aviso=aviso
     )
     raise Reprovada("fonte_de_antes", sem_sustento=True, recusada=recusada)

@@ -154,7 +154,7 @@ def _por_que_nao_vale(anterior: RespostaRecusada) -> str:
     if anterior.numeros:
         return f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}"
     datas = ", ".join(f"{d:%d/%m/%Y}" for d in anterior.velhas)
-    depois = f"depois de {anterior.marco:%d/%m/%Y}" if anterior.marco else "depois de outro fato"
+    depois = f"depois de {anterior.marco:%d/%m/%Y}" if anterior.marco else "depois de outro fato, ou há pouco tempo"
     if not anterior.aviso:
         return f"Ela foi recusada porque a alegação conta algo de {depois}, e o que você citou é de {datas}. {_CONSERTO_DA_DATA}"
     return (

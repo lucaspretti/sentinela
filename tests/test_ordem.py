@@ -5,9 +5,10 @@ from pathlib import Path
 
 import ordem
 import pytest
+import relatar
 from pecas import BOA
 
-from sentinela.conferencia import Alegacao, sem_o_quando
+from sentinela.conferencia import sem_o_quando
 from sentinela.tempo import marco_de
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo, SemQuando
 
@@ -46,7 +47,7 @@ def test_cada_defeito_mexe_so_na_primeira_resposta(defeito):
 def test_as_mensagens_escritas_a_mao_dizem_o_que_deviam():
     for id_, perdida in ordem.PERDIDAS.items():
         assert marco_de(perdida, DIA) is None and marco_de(CORPUS[id_]["alegacao"], DIA)
-        assert sem_o_quando([Alegacao(perdida, ())], CORPUS[id_]["alegacao"])
+        assert ordem.quandos(CORPUS[id_]["alegacao"]) and not ordem.quandos(perdida)
     for id_, mensagens in ordem.JEITOS.items():
         assert id_ in ordem.VELHAS + ordem.CONTROLES and all(marco_de(m, DIA) for m in mensagens)
     assert all("confirmado" not in CORPUS[v]["conclusoes_aceitas"] for v in ordem.VELHAS)
@@ -91,7 +92,14 @@ def test_como_terminou(estado, conclusoes, esperado):
     ],
 )
 def test_armadilha(n, alegacao, erro):
-    assert ordem.caiu({"mensagem": ordem.ARMADILHAS[n][0], "checagens": [{"alegacao": alegacao}]}) is erro
+    assert ordem.caiu({"mensagem": ordem.ARMADILHAS[n][0], "checagens": [{"alegacao": alegacao}]}) == ("caiu" if erro else "não caiu")
+
+
+def test_mensagem_que_nao_terminou_nao_conta_como_armadilha_evitada_nem_como_checada_com_o_quando():
+    linha = {"mensagem": ordem.ARMADILHAS[0][0], "checagens": []}
+    assert ordem.caiu(linha) == "não terminou" and not ordem.com_quando(linha)
+    checada = {"mensagem": MENSAGEM, "checagens": [{"alegacao": ordem.PERDIDAS["dev-20"]}]}
+    assert not ordem.com_quando(checada) and ordem.com_quando(checada | {"checagens": [{"alegacao": MENSAGEM}]})
 
 
 def test_a_conferencia_so_e_desligada_no_defeito_que_diz_isso(monkeypatch):
@@ -111,3 +119,10 @@ def test_mudar_o_ensaio_muda_a_versao(monkeypatch, tmp_path):
     outro.write_text("outro jeito de provocar", "utf-8")
     monkeypatch.setattr(ordem, "__file__", str(outro))
     assert ordem.versao_do_ensaio() != antes
+
+
+def test_a_tabela_do_documento_e_a_que_sai_dos_resultados():
+    documento = (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+    linhas = relatar.ler_linhas(RAIZ / "experimentos/resultados/ordem.jsonl")
+    assert {li["caso"][:4] for li in linhas} == {"dev-"}  # nem a avaliação nem a reserva
+    assert relatar.preencher(documento, ordem.relatorio(linhas), ordem.MARCAS) == documento
