@@ -11,7 +11,7 @@ from sentinela import instrucoes
 from sentinela.conferencia import Alegacao, Parecer, fonte_velha, sem_o_quando, so_acrescenta
 from sentinela.config import Limites
 from sentinela.nucleo import _textos
-from sentinela.tempo import FOLGA, ordem_de
+from sentinela.tempo import FOLGA, turnos, velha_antes_de
 from sentinela.tipos import Conclusao, PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
 DIA = date(2026, 12, 23)
@@ -54,7 +54,7 @@ PRIMEIRO_TURNO = date(2026, 10, 4)
     ],
 )
 def test_fonte_velha_e_a_de_noventa_dias_antes_do_marco(alegacao, marco):
-    assert ordem_de(alegacao, DIA) == (None if marco == DIA else marco, marco - FOLGA)
+    assert velha_antes_de(alegacao, DIA) == marco - FOLGA
 
 
 @pytest.mark.parametrize(
@@ -70,7 +70,7 @@ def test_fonte_velha_e_a_de_noventa_dias_antes_do_marco(alegacao, marco):
     ],
 )
 def test_sem_ordem_de_fatos_nao_ha_o_que_conferir(alegacao):
-    assert ordem_de(alegacao, DIA) is None
+    assert velha_antes_de(alegacao, DIA) is None
 
 
 # O "quando" que a alegação perdeu
@@ -181,7 +181,7 @@ def test_fonte_velha(publicadas, velhas):
     citados = [fonte(d) for d in publicadas]
     for conclusao in Conclusao:
         parecer = Parecer(conclusao, "motivo", "limite", (1,), ())
-        aviso = RespostaRecusada(conclusao, "motivo", (1,), (), velhas, PRIMEIRO_TURNO)
+        aviso = RespostaRecusada(conclusao, "motivo", (1,), (), velhas)
         assert fonte_velha(parecer, citados, DEPOIS, DIA) == (aviso if velhas and conclusao is Conclusao.CONFIRMADO else None)
         assert fonte_velha(parecer, citados, SEM, DIA) is None
 
@@ -210,7 +210,7 @@ def test_o_modelo_sabe_de_quando_e_a_fonte_e_olha_de_novo(velho):
     primeiro, segundo = velho.modelo.pedidos
     assert primeiro.recusada is None
     assert segundo.problema_anterior == "fonte_de_antes"
-    assert segundo.recusada == RespostaRecusada(Conclusao.CONFIRMADO, CONFIRMA["motivo"], (1,), (), (date(2024, 2, 5),), PRIMEIRO_TURNO)
+    assert segundo.recusada == RespostaRecusada(Conclusao.CONFIRMADO, CONFIRMA["motivo"], (1,), (), (date(2024, 2, 5),))
     assert velho.registro.codigos(r.run_id).count("fonte_de_antes") == 1
     assert "sem_o_quando" not in velho.registro.codigos(r.run_id)
     assert "Enganoso" in velho.canal.textos[0] and "Confirmado" not in velho.canal.textos[0]
@@ -233,7 +233,7 @@ NUMERO = {**CONFIRMA, "motivo": "O aviso é de 77/88."}
     ("depois_do_aviso", "rotulo"),
     [
         (ENGANOSO, "Enganoso"),
-        ({**ENGANOSO, "motivo": "O aviso é de 05/02/2024, antes da eleição de 04/10/2026."}, "Enganoso"),  # a data que o aviso disse
+        ({**ENGANOSO, "motivo": "O aviso é de 05/02/2024, antes da eleição de 04/10/2026."}, "Enganoso"),  # a data está no calendário do pedido
         # Mudou de ideia, mas a resposta tem defeito: o "confirmado" que ele abandonou não volta.
         ({**ENGANOSO, "motivo": "O aviso é de 77/88."}, "Sem conclusão"),
         ({**ENGANOSO, "trechos": [99]}, "Sem conclusão"),
@@ -305,18 +305,59 @@ def test_sem_verba_nao_separa_de_novo(velho):
 # Os pedidos e os limites
 
 
-@pytest.mark.parametrize(
-    ("marco", "outro"),
-    [(PRIMEIRO_TURNO, "outro fato, que no calendário do Brasil é de 04/10/2026,"), (None, "outro fato, ou há pouco tempo,")],
-)
-def test_o_pedido_diz_as_datas_e_nao_diz_que_recusou(marco, outro):
-    recusada = RespostaRecusada(Conclusao.CONFIRMADO, "motivo do modelo", (1,), velhas=(date(2023, 1, 12), date(2024, 2, 5)), marco=marco)
+def test_o_pedido_diz_as_datas_e_nao_diz_que_recusou():
+    recusada = RespostaRecusada(Conclusao.CONFIRMADO, "motivo do modelo", (1,), velhas=(date(2023, 1, 12), date(2024, 2, 5)))
     pedido = PedidoDeConclusao("a", [fonte(None)], DIA, "fonte_de_antes", False, recusada)
     texto = instrucoes.pedir_conclusao(pedido)
     assert re.search(r"Sua resposta anterior:\n<(dados-\w+)>\nconclusao: confirmado\ntrechos: \[1\]\nmotivo: motivo do modelo\n</\1>", texto)
-    assert f"algo aconteceu depois de {outro} e você citou fonte de 12/01/2023, 05/02/2024." in texto and "mantenha a resposta" in texto
+    assert "Confira a ordem dos fatos" in texto and "você citou fonte de 12/01/2023, 05/02/2024." in texto and "mantenha a resposta" in texto
     assert '"enganoso_por_contexto"' in texto and "recusada" not in texto
     assert "motivo do modelo" not in repr(pedido) and "motivo do modelo" in _textos([pedido])
+
+
+# O calendário das eleições: o modelo não sabe quando foi, e a página quase nunca diz
+
+
+def test_datas_dos_turnos_que_ja_houve():
+    """De 1998 a 2024, escritas à mão, sem usar a conta. Em 2020 a pandemia adiou (Emenda Constitucional 107)."""
+    dias = "4/10 25/10, 1/10 29/10, 6/10 27/10, 3/10 31/10, 1/10 29/10, 5/10 26/10, 3/10 31/10, 7/10 28/10, 5/10 26/10, 2/10 30/10, 7/10 28/10, 15/11 29/11, 2/10 30/10, 6/10 27/10"
+    esperadas = [tuple(date(1998 + 2 * n, *map(int, reversed(d.split("/")))) for d in par.split()) for n, par in enumerate(dias.split(", "))]
+    assert [turnos(ano) for ano in range(1998, 2026, 2)] == esperadas
+
+
+GERAL = "geral de 2026, primeiro turno em 04/10/2026 e segundo em 25/10/2026"
+MUNICIPAL = "municipal de 2024, primeiro turno em 06/10/2024 e segundo em 27/10/2024"
+
+
+@pytest.mark.parametrize(
+    ("alegacao", "referencia", "datas"),
+    [
+        (DEPOIS, DIA, [MUNICIPAL, GERAL]),
+        ("Depois de reeleito, o governo cortou a verba.", DIA, [MUNICIPAL, GERAL]),
+        ("A eleição de 2020 foi adiada.", DIA, ["municipal de 2020, primeiro turno em 15/11/2020 e segundo em 29/11/2020", MUNICIPAL, GERAL]),
+        ("O eleitor vota no primeiro turno.", date(2026, 10, 3), ["geral de 2022, primeiro turno em 02/10/2022 e segundo em 30/10/2022", MUNICIPAL]),
+        ("A eleição de 2026 será em outubro.", date(2026, 3, 1), ["geral de 2022, primeiro turno em 02/10/2022 e segundo em 30/10/2022", MUNICIPAL, GERAL]),
+        ("A eleição de 1994 e a de 2030.", DIA, [MUNICIPAL, GERAL]),  # antes da regra, e longe demais
+    ],
+)
+def test_calendario_das_eleicoes(alegacao, referencia, datas):
+    linha = f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}."
+    assert instrucoes.calendario(alegacao, referencia) == linha
+    pedido = instrucoes.pedir_conclusao(PedidoDeConclusao(alegacao, [fonte(None)], referencia, None, False))
+    assert f"A alegação vale para essa data.\n\n{linha}\n\nAlegação a checar" in pedido
+
+
+@pytest.mark.parametrize("alegacao", ["Quem tem mais de 70 anos não é obrigado a votar.", "A escola em turno integral abriu em 2026.", ""])
+def test_sem_eleicao_o_pedido_nao_muda(alegacao):
+    assert instrucoes.calendario(alegacao, DIA) == ""
+    pedido = instrucoes.pedir_conclusao(PedidoDeConclusao(alegacao, [fonte(None)], DIA, None, False))
+    assert "A alegação vale para essa data.\n\nAlegação a checar" in pedido
+
+
+def test_a_data_do_calendario_pode_ir_para_o_motivo_sem_trecho(velho):
+    velho.modelo.conclusoes = [{**ENGANOSO, "motivo": "O aviso é de 05/02/2024, antes do primeiro turno, em 04/10/2026."}]
+    velho.perguntar(DEPOIS)
+    assert len(velho.modelo.pedidos) == 1 and "04/10/2026" in velho.canal.textos[0]
 
 
 def test_o_pedido_de_separar_de_novo_so_acrescenta_ao_primeiro():
@@ -334,6 +375,6 @@ def test_o_pedido_de_separar_de_novo_so_acrescenta_ao_primeiro():
 def test_texto_hostil_nao_trava_nem_quebra():
     inicio = time.perf_counter()
     for texto in ("depois de " * 30_000, "1/" * 60_000, "9" * 90_000, "depois de 1.1." + "1." * 40_000, "ontem " * 30_000, "٣/٣/٢٠٢٦ foi depois de ²²", "00/00/2026 depois de 99/99/2098 foi"):
-        ordem_de(texto, DIA)
+        velha_antes_de(texto, DIA)
         falta(texto, "o governo cortou a verba", texto[:300])
     assert time.perf_counter() - inicio < 5

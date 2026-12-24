@@ -14,9 +14,10 @@ from collections.abc import Sequence
 from datetime import date
 
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
+from .tempo import eleicoes
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v10"
+VERSAO = "v11"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -153,18 +154,32 @@ def cabecalho(trecho: Trecho, referencia: date) -> str:
 def _por_que_nao_vale(anterior: RespostaRecusada) -> str:
     if anterior.numeros:
         return f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}"
-    outro = f"outro fato, que no calendário do Brasil é de {anterior.marco:%d/%m/%Y}" if anterior.marco else "outro fato, ou há pouco tempo"
     return (
-        f"Confira a ordem dos fatos antes de confirmar: a alegação diz que algo aconteceu depois de {outro}, e você citou fonte de "
-        f"{', '.join(f'{d:%d/%m/%Y}' for d in anterior.velhas)}. Se um trecho citado mostra que aconteceu mesmo depois, mantenha a "
-        f"resposta. {_CONSERTO_DA_DATA}"
+        "Confira a ordem dos fatos antes de confirmar: a alegação diz que algo aconteceu depois de outro fato, ou há pouco tempo, e você "
+        f"citou fonte de {', '.join(f'{d:%d/%m/%Y}' for d in anterior.velhas)}. Se um trecho citado mostra que aconteceu mesmo depois, "
+        f"mantenha a resposta. {_CONSERTO_DA_DATA}"
     )
+
+
+def calendario(alegacao: str, referencia: date) -> str:
+    """As datas das eleições, se a alegação fala de uma. É conta do código, e não vem de página nenhuma."""
+    datas = [
+        f"{'municipal' if um.year % 4 == 0 else 'geral'} de {um.year}, primeiro turno em {um:%d/%m/%Y} e segundo em {dois:%d/%m/%Y}"
+        for um, dois in eleicoes(alegacao, referencia)
+    ]
+    return f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}." if datas else ""
+
+
+def ja_se_sabe(alegacao: str, referencia: date) -> str:
+    """O que o motivo pode dizer sem trecho: o pedido já trazia."""
+    return f"{alegacao} {referencia:%d/%m/%Y} {calendario(alegacao, referencia)}"
 
 
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     """A alegação vai depois das fontes: fica perto da resposta, longe do texto comprido."""
     linhas = [_dados([f"[{t.numero}] {cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
     linhas.append(f"Data de referência: {pedido.referencia:%d/%m/%Y}. A alegação vale para essa data.")
+    linhas += filter(None, [calendario(pedido.alegacao, pedido.referencia)])
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:
         linhas.append(_MAIS_BUSCA)

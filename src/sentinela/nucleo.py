@@ -32,7 +32,7 @@ from .config import Config
 from .enderecos import EnderecoRecusado, host_de, separar_links
 from .evidencia import escolher
 from .filtro import filtrar, tem_dado_pessoal
-from .instrucoes import cabecalho
+from .instrucoes import cabecalho, ja_se_sabe
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
@@ -419,7 +419,7 @@ class Nucleo:
             raise FalhaTecnica(problema.codigo)
         return _sem_ligacao(trechos)
 
-    def _ler_conclusao(self, ex: _Execucao, saida: SaidaDoModelo, pedido: PedidoDeConclusao, marco: date | None = None) -> Parecer:
+    def _ler_conclusao(self, ex: _Execucao, saida: SaidaDoModelo, pedido: PedidoDeConclusao) -> Parecer:
         parecer = conferir_conclusao(
             saida.conteudo,
             ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
@@ -428,8 +428,7 @@ class Nucleo:
         )
         citados = self._registro.trechos(ex.run_id, parecer.trechos)
         fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-        ja_se_sabe = [pedido.alegacao, *(f"{d:%d/%m/%Y}" for d in (ex.referencia, marco) if d)]
-        return conferir_numeros(parecer, fontes, " ".join(ja_se_sabe))
+        return conferir_numeros(parecer, fontes, ja_se_sabe(pedido.alegacao, ex.referencia))
 
     def _conferir_a_ordem(self, ex: _Execucao, medidor: _Medidor, pedido: PedidoDeConclusao, parecer: Parecer) -> Parecer:
         """Vai confirmar com fonte de bem antes do que a alegação conta: o modelo olha de novo, uma vez. É aviso, não trava."""
@@ -444,7 +443,7 @@ class Nucleo:
         except FalhaTecnica:
             return parecer  # ninguém olhou de novo
         try:
-            return self._ler_conclusao(ex, saida, pedido, velha.marco)
+            return self._ler_conclusao(ex, saida, pedido)
         except Reprovada as reprovada:
             self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
             mudou = isinstance(saida.conteudo, dict) and saida.conteudo.get("conclusao") != Conclusao.CONFIRMADO

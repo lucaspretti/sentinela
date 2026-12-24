@@ -113,7 +113,6 @@ class RespostaRecusada:
     trechos: tuple[int, ...]
     numeros: tuple[str, ...] = ()  # do motivo, que nenhum trecho citado traz: só algarismos e pontuação
     velhas: tuple[date, ...] = ()  # as datas das fontes citadas que são de antes do que a alegação conta
-    marco: date | None = None  # e quando foi o que veio antes, se o código sabe calcular
 
 
 @dataclass(frozen=True)

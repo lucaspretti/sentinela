@@ -12,7 +12,6 @@ from __future__ import annotations
 import calendar
 import re
 from datetime import date, timedelta
-from typing import NamedTuple
 
 from .texto import normalizar
 
@@ -31,6 +30,8 @@ _DEPOIS_DA_ELEICAO = re.compile(
     rf"{_DEPOIS} (?:(?:(primeiro|1o?)|(segundo|2o?)) turno)?(?: ?(?:d[ae]s? )?(?:eleicao|eleicoes))?"
     rf"(?: (?:presidencia|gera|municipa)(?:l|is))? (?:d[eo] |em )?{_ANO}"
 )
+_FALA_DE_ELEICAO = re.compile(r"\b(?:eleic\w+|eleit\w+|reele\w+|pleitos?|urnas?|(?:primeiro|segundo|[12]o) turno)\b")
+_FORA_DE_OUTUBRO = {2020: (date(2020, 11, 15), date(2020, 11, 29))}  # Emenda Constitucional 107, de 2020: pandemia
 _HA_POUCO = r"acab(?:a|am|ou|aram) de \w+r|(?:ante)?ontem|n?esta semana|semana passada|na ultima semana|n?este mes|mes passado"
 _DEPOIS_DE_ALGO = r"depois|dps|apos|hoje|agora"
 # "depois da eleição" e "após a eleição" dizem o mesmo: o que identifica é a primeira palavra comprida que vem depois.
@@ -44,15 +45,23 @@ _PASSADO = re.compile(
 _NAO_E_VERBO = frozenset("seu meu teu ateu museu europeu judeu plebeu chapeu ceu reu veu sou dou vou estou grou".split())
 
 
-class Ordem(NamedTuple):
-    marco: date | None  # quando foi o que veio antes, no calendário do Brasil, se o código sabe calcular
-    limite: date  # fonte publicada antes deste dia não prova sozinha o que veio depois
-
-
-def _domingo_de_outubro(ano: int, ultimo: bool) -> date:
-    """O primeiro turno é no primeiro domingo de outubro, e o segundo, no último (Constituição, art. 28 e 29)."""
+def turnos(ano: int) -> tuple[date, date]:
+    """Primeiro e último domingo de outubro (Constituição, art. 28, 29 e 77, desde a Emenda 16, de 1997)."""
     domingos = [d for semana in calendar.monthcalendar(ano, 10) if (d := semana[calendar.SUNDAY])]
-    return date(ano, 10, domingos[-1 if ultimo else 0])
+    return _FORA_DE_OUTUBRO.get(ano) or (date(ano, 10, domingos[0]), date(ano, 10, domingos[-1]))
+
+
+def eleicoes(alegacao: str, referencia: date) -> list[tuple[date, date]]:
+    """Os turnos das eleições brasileiras que a alegação cita, e das duas últimas que já houve: uma geral e uma municipal.
+
+    Nada, se ela não fala de eleição. Modelo treinado antes não sabe quando foi, e a página quase nunca diz.
+    """
+    simples = normalizar(alegacao)
+    if not _FALA_DE_ELEICAO.search(simples):
+        return []
+    ja_houve = [a for a in range(referencia.year - 4, referencia.year + 1) if a % 2 == 0 and turnos(a)[0] <= referencia]
+    citadas = [a for a in map(int, re.findall(rf"\b{_ANO}", simples)) if a % 2 == 0 and 1998 <= a <= referencia.year]
+    return [turnos(a) for a in sorted({*ja_houve[-2:], *citadas})]
 
 
 def _dia_do_marco(simples: str) -> date | None:
@@ -65,18 +74,18 @@ def _dia_do_marco(simples: str) -> date | None:
         except ValueError:
             return None
     if (achada := _DEPOIS_DA_ELEICAO.search(simples)) and int(achada[3]) % 2 == 0:  # em ano ímpar é outra eleição
-        return _domingo_de_outubro(int(achada[3]), bool(achada[2]))
+        return turnos(int(achada[3]))[bool(achada[2])]
     return None
 
 
-def ordem_de(alegacao: str, referencia: date) -> Ordem | None:
-    """O que a alegação diz que veio antes do fato. Nada, se ela não conta uma ordem, ou se fala do futuro."""
+def velha_antes_de(alegacao: str, referencia: date) -> date | None:
+    """Fonte publicada antes deste dia não prova sozinha a ordem que a alegação conta. Nada, se ela não conta uma, ou se é futuro."""
     simples = normalizar(alegacao)
     if dia := _dia_do_marco(simples):
-        return Ordem(dia, dia - FOLGA) if dia <= referencia else None
+        return dia - FOLGA if dia <= referencia else None
     passado = any(m[0] not in _NAO_E_VERBO for m in _PASSADO.finditer(simples))
     if re.search(rf"\b(?:{_HA_POUCO})\b", simples) or (passado and re.search(rf"\b(?:{_DEPOIS_DE_ALGO})\b", simples)):
-        return Ordem(None, referencia - FOLGA)  # "depois de reeleito", "ontem"
+        return referencia - FOLGA  # "depois de reeleito", "ontem": o código não sabe a data, e conta a partir de hoje
     return None
 
 
