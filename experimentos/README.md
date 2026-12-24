@@ -35,6 +35,12 @@ uv run python experimentos/medir.py --conjunto desenvolvimento --condicao com_fo
 uv run python experimentos/atacar.py --repeticoes 5 --saida ataques.jsonl
 ```
 
+4. Ver se o modelo conserta um número sem trecho quando o núcleo aponta (só casos de desenvolvimento):
+
+```bash
+uv run python experimentos/refazer.py --repeticoes 3 --saida refazer.jsonl
+```
+
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
 ## Ler se o trecho sustenta a resposta

@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.3, 23/12/2026. Issues #21 e #24. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.4, 24/12/2026. Issues #21, #24 e #59. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -29,12 +29,16 @@ PDF, e os testes usam o `pytest`.
 | Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados. Página só de números não vale como fonte |
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
 | Escolha dos trechos | `evidencia.py` | O que o modelo lê cabe no limite de tokens, na ordem do que mais trata da alegação |
-| Conferência | `conferencia.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira |
+| Conferência | `conferencia.py`, `numeros.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira. Em conclusão firme, todo número do motivo está em um trecho citado |
 | Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
 | Registro | `registro.py` | Guarda a checagem, não a pessoa |
 | Painel e trilha | `indicadores.py`, `painel.py`, `trilha.py` | Só leem, e sem acesso às tabelas de pessoas ([`painel.md`](painel.md)) |
 | Correção | `correcao.py` | Versão nova ligada à anterior; evidência antes da identidade |
+
+**Resposta recusada na conferência volta uma vez ao modelo,** com o motivo da recusa. Se for um número sem trecho, ele vê a resposta que deu
+e qual número falta (52 de 52 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)).
+Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a resposta à fonte, ou falha técnica nos outros casos.
 
 `tipos.py` define as peças trocáveis (`ModeloQueEntende`, `ModeloQueConclui`, `Busca`, `Leitor`
 e `Canal`). `config.py` reúne os limites. **O teto diário de gasto começa em zero:** enquanto
@@ -91,6 +95,9 @@ não existe banco em uso.
 ## Limites conhecidos
 
 - **O filtro não reconhece nome de pessoa nem número escrito por extenso.**
+- **A conferência de números só compara.** Aceita o número se ele estiver em qualquer lugar do trecho citado, mesmo falando de outra coisa.
+  O número do artigo de uma lei não é conferido, porque o trecho pode começar no meio do artigo. E uma conta certa do
+  modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
 - **O STF recusa programas** (resposta 403). Não contornamos o bloqueio. Falta decidir como citar
   decisões dele, por cópia arquivada ou pelo texto que o serviço de busca devolver.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
@@ -132,6 +139,7 @@ não existe banco em uso.
 
 | Decisão | Base | Contraponto ou limite |
 |---|---|---|
+| Quem acha o número sem trecho é o código, e o modelo refaz uma vez sabendo qual é | Huang et al., [*Large Language Models Cannot Self-Correct Reasoning Yet*](https://arxiv.org/abs/2310.01798), 2023: sozinho, o modelo troca certo por errado. Tyen et al., [*LLMs Cannot Find Reasoning Errors, but Can Correct Them Given the Error Location*](https://arxiv.org/abs/2311.08516), 2023. Gou et al., [*CRITIC*](https://arxiv.org/abs/2305.11738), 2023: o ganho vem quase todo em 2 ou 3 rodadas | Shankar e Husain, *Evals for AI Engineers*, 2026, cap. 9: trava que dispara demais é pior do que nenhuma; pede menos de 1% de alarme falso, e o nosso está no limite |
 | O núcleo depende só de interfaces próprias, e modelo, busca e canal entram por elas | Aniche, *Effective Software Testing*, 2022, cap. 7: se o domínio depende só de portas, dá para exercitar todo o comportamento simulando as portas. Cap. 6: simular a interface própria, não a peça de terceiros | O cap. 6 também diz que realismo vence isolamento. Por isso banco, arquivos e leitor de páginas são os de verdade nos testes |
 | Banco de verdade nos testes | Khorikov, *Unit Testing Principles, Practices, and Patterns*, 2020, cap. 8: simular um banco que é só seu tira a proteção do teste | Testes um pouco mais lentos: a suíte leva entre 5 e 20 segundos, conforme a máquina |
 | Resolver o nome uma vez, conferir o IP e conectar nesse IP; repetir a cada redirecionamento | Satheesh Kumar e Sekar, *Breaking the Model Context Protocol*, 2026, cap. 9: devolver o IP validado, e não um sim ou não, é o que fecha a brecha | A função pronta do Python que diz se um IP é público aceita endereços que levam para dentro, como NAT64 e multicast. Foi preciso restringir mais |
