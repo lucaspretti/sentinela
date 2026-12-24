@@ -393,7 +393,7 @@ class Nucleo:
                     referencia=ex.referencia,
                 )
                 citados = self._registro.trechos(ex.run_id, parecer.trechos)
-                fontes = [f"{cabecalho(t, ex.referencia)} {t.url} {t.texto}" for t in citados]
+                fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
                 return conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
             except Reprovada as reprovada:
                 problema = reprovada
@@ -569,6 +569,7 @@ def _textos(entrada: Sequence) -> list[str]:
             textos.append(parte)
         elif isinstance(parte, PedidoDeConclusao):
             textos += [parte.alegacao, *(f"{t.titulo} {t.url} {t.texto}" for t in parte.trechos)]
+            textos += [parte.numero_sem_trecho.motivo] if parte.numero_sem_trecho else []
         elif not isinstance(parte, date):
             textos += parte
     return textos

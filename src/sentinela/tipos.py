@@ -102,7 +102,7 @@ class NumeroSemTrecho:
 
     numeros: tuple[str, ...]  # só algarismos e pontuação
     conclusao: Conclusao
-    motivo: str
+    motivo: str = field(repr=False)
     trechos: tuple[int, ...]
 
 

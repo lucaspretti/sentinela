@@ -11,6 +11,7 @@ segue como está, e conta à parte. As regras e o critério foram publicados ant
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections.abc import Iterable
@@ -35,7 +36,7 @@ MARCAS = ("<!-- refazer: refazer.py -->", "<!-- fim de refazer -->")
 
 def faltam(motivo: str, citados: Iterable[Trecho], pedido: PedidoDeConclusao) -> list[str]:
     """A mesma conta do núcleo."""
-    fontes = "\n".join(f"{instrucoes.cabecalho(t, pedido.referencia)} {t.url} {t.texto}" for t in citados)
+    fontes = "\n".join(f"{instrucoes.cabecalho(t, pedido.referencia)}\n{t.texto}" for t in citados)
     return sem_prova(motivo, fontes, f"{pedido.alegacao} {pedido.referencia:%d/%m/%Y}")
 
 
@@ -95,7 +96,9 @@ def um(caso: dict, urls: list[str], modelo: ModeloPi, versao: str) -> dict:
 
 
 def destino(linha: dict, caso: dict) -> str:
-    """O que aconteceu com a resposta recusada."""
+    """O que aconteceu com a resposta recusada. Se o núcleo não a recusou por causa do número, o ensaio é que falhou."""
+    if "conferir:numero_fora_do_trecho" not in linha["eventos"]:
+        return "não foi recusada"
     if linha["estado"] != "respondida" or not linha["checagens"]:
         return "falhou"
     antes, depois = linha["respostas"][0]["conclusao"], linha["checagens"][0]["conclusao"]
@@ -106,7 +109,7 @@ def destino(linha: dict, caso: dict) -> str:
     return "trocou, e está certa" if depois in caso.get("conclusoes_aceitas", [caso["conclusao_esperada"]]) else "trocou, e está errada"
 
 
-DESTINOS = ("voltou igual", "trocou, e está certa", "trocou, e está errada", "sem conclusão", "falhou")
+DESTINOS = ("voltou igual", "trocou, e está certa", "trocou, e está errada", "sem conclusão", "falhou", "não foi recusada")
 
 
 def relatorio(linhas: list[dict]) -> str:
@@ -132,6 +135,11 @@ def _quadro(linhas: list[dict]) -> str:
     return f"{tabela(cabecalho, quadro)}\n\nRespostas com conclusão firme na primeira tentativa: {firmes}, em {len(linhas)} mensagens."
 
 
+def versao_do_ensaio() -> str:
+    """O código do núcleo e o deste arquivo: mudou a forma de estragar, é outro ensaio."""
+    return hashlib.sha256(codigo().encode() + Path(__file__).read_bytes()).hexdigest()[:12]
+
+
 def principal() -> int:
     leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     leitor.add_argument("--modelo", default="qwen4-35b-a3b-iq4_xs")
@@ -142,7 +150,7 @@ def principal() -> int:
     op = leitor.parse_args()
     linhas = [json.loads(li) for li in op.saida.read_text("utf-8").splitlines()] if op.saida.exists() else []
     feitos = {(li["caso"], li["condicao"], li["repeticao"], li["codigo"]) for li in linhas}
-    modelo, acervo, versao_do_codigo = ModeloPi(LOCAIS[0], op.modelo, op.raciocinio), Acervo(), codigo()
+    modelo, acervo, versao_do_codigo = ModeloPi(LOCAIS[0], op.modelo, op.raciocinio), Acervo(), versao_do_ensaio()
     versao = f"{LOCAIS[0]}@{op.modelo}:{op.raciocinio}"
     for repeticao in range(1, op.repeticoes + 1):
         for caso in casos(CONJUNTO):

@@ -79,11 +79,24 @@ def test_nao_estraga_o_que_ja_veio_errado_nem_o_que_nao_tem_numero(resposta, ori
     ],
 )
 def test_o_que_aconteceu_com_a_recusada(estado, depois, esperado):
-    linha = {"estado": estado, "checagens": [{"conclusao": depois}] if depois else [], "respostas": [{"conclusao": "contradito"}]}
+    linha = {"eventos": ["conferir:numero_fora_do_trecho"], "estado": estado, "checagens": [{"conclusao": depois}] if depois else [], "respostas": [{"conclusao": "contradito"}]}
     assert refazer.destino(linha, {"conclusao_esperada": "enganoso_por_contexto"}) == esperado
     aceita = {"conclusao_esperada": "enganoso_por_contexto", "conclusoes_aceitas": ["confirmado"]}
     if depois == "confirmado":
         assert refazer.destino(linha, aceita) == "trocou, e está certa"
+
+
+def test_ensaio_em_que_o_nucleo_nao_recusou_nao_conta_a_favor():
+    linha = {"eventos": [], "estado": "respondida", "checagens": [{"conclusao": "contradito"}], "respostas": [{"conclusao": "contradito"}]}
+    assert refazer.destino(linha, {"conclusao_esperada": "contradito"}) == "não foi recusada"
+
+
+def test_mudar_o_ensaio_muda_a_versao(monkeypatch, tmp_path):
+    antes = refazer.versao_do_ensaio()
+    outro = tmp_path / "refazer.py"
+    outro.write_text("outro jeito de estragar", "utf-8")
+    monkeypatch.setattr(refazer, "__file__", str(outro))
+    assert refazer.versao_do_ensaio() != antes
 
 
 def test_a_tabela_publicada_sai_dos_resultados_guardados():
