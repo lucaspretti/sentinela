@@ -23,7 +23,7 @@ from .conferencia import (
     conferir_entendimento,
     conferir_numeros,
     conferir_texto,
-    fontes_velhas,
+    fonte_velha,
     inteirar,
     sem_o_quando,
     so_acrescenta,
@@ -49,7 +49,6 @@ from .tipos import (
     Pagina,
     PedidoDeConclusao,
     Recusa,
-    RespostaRecusada,
     SaidaDoModelo,
     SemQuando,
     Trecho,
@@ -402,43 +401,54 @@ class Nucleo:
     ) -> Parecer:
         assunto = " ".join([alegacao.texto, *alegacao.consultas])
         trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
-        mostrados = {t.numero for t in trechos}
         problema: Reprovada | None = None
-        defeitos, avisado = 0, False  # uma chance de consertar um defeito, e um aviso sobre a ordem dos fatos
-        while defeitos < 2:
+        for _ in range(2):
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
                 problema and problema.recusada,
             )  # fmt: skip
             saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:
-                parecer = conferir_conclusao(
-                    saida.conteudo,
-                    ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
-                    mostrados=mostrados,
-                    referencia=ex.referencia,
-                )
-                citados = self._registro.trechos(ex.run_id, parecer.trechos)
-                fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-                conferir_numeros(parecer, fontes, f"{alegacao.texto} {ex.referencia:%d/%m/%Y}")
-                velhas = fontes_velhas(parecer, citados, alegacao.texto, ex.referencia)
-                if not velhas or avisado or not self._cabe_outra(medidor):
-                    return parecer  # é só um aviso: a resposta que o modelo mantém vale
-                avisado = True
-                recusada = RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, velhas=velhas)
-                problema = Reprovada("fonte_de_antes", recusada=recusada)
-                self._registro.evento(ex.run_id, "avisar", problema.codigo)
+                return self._conferir_a_ordem(ex, medidor, pedido, self._ler_conclusao(ex, saida, pedido))
             except Reprovada as reprovada:
                 problema = reprovada
-                defeitos += 1
                 self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
                 if not self._cabe_outra(medidor):
                     break
         if not problema.sem_sustento:
             raise FalhaTecnica(problema.codigo)
-        return Parecer(
-            Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,)
+        return _sem_ligacao(trechos)
+
+    def _ler_conclusao(self, ex: _Execucao, saida: SaidaDoModelo, pedido: PedidoDeConclusao, marco: date | None = None) -> Parecer:
+        parecer = conferir_conclusao(
+            saida.conteudo,
+            ler_trecho=lambda n: self._registro.trecho(ex.run_id, n),
+            mostrados={t.numero for t in pedido.trechos},
+            referencia=ex.referencia,
         )
+        citados = self._registro.trechos(ex.run_id, parecer.trechos)
+        fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
+        ja_se_sabe = [pedido.alegacao, *(f"{d:%d/%m/%Y}" for d in (ex.referencia, marco) if d)]
+        return conferir_numeros(parecer, fontes, " ".join(ja_se_sabe))
+
+    def _conferir_a_ordem(self, ex: _Execucao, medidor: _Medidor, pedido: PedidoDeConclusao, parecer: Parecer) -> Parecer:
+        """Vai confirmar com fonte de bem antes do que a alegação conta: o modelo olha de novo, uma vez. É aviso, não trava."""
+        velha = fonte_velha(parecer, self._registro.trechos(ex.run_id, parecer.trechos), pedido.alegacao, ex.referencia)
+        if not velha or not self._cabe_outra(medidor):
+            return parecer
+        self._registro.evento(ex.run_id, "avisar", "fonte_de_antes")
+        try:
+            saida = self._chamar(
+                ex, medidor, "concluir", self._concluem, replace(pedido, problema_anterior="fonte_de_antes", recusada=velha)
+            )
+        except FalhaTecnica:
+            return parecer  # ninguém olhou de novo
+        try:
+            return self._ler_conclusao(ex, saida, pedido, velha.marco)
+        except Reprovada as reprovada:
+            self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+            mudou = isinstance(saida.conteudo, dict) and saida.conteudo.get("conclusao") != Conclusao.CONFIRMADO
+            return _sem_ligacao(pedido.trechos) if mudou else parecer
 
     # Modelos, gasto e parada
 
@@ -593,6 +603,10 @@ def _tem_assunto(pagina: Pagina) -> bool:
     """
     palavras = {p for p in normalizar(f"{pagina.titulo} {pagina.texto}").split() if len(p) > 2 and p.isalpha()}
     return len(palavras - _DE_TABELA) >= PALAVRAS_DE_UMA_FONTE
+
+
+def _sem_ligacao(trechos: Sequence[Trecho]) -> Parecer:
+    return Parecer(Conclusao.INCONCLUSIVO, resposta.SEM_LIGACAO, resposta.LIMITE_SEM_LIGACAO, (trechos[0].numero,))
 
 
 def _textos(entrada: Sequence) -> list[str]:

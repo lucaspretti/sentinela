@@ -432,8 +432,9 @@ mensagem. O que foi checado era "o Ministério da Saúde avisou que a ivermectin
 confirma mesmo. Nos quatro casos de notícia velha do desenvolvimento, quando essas palavras ficaram, o modelo nunca confirmou (0 em 121
 respostas). Quando sumiram, confirmou sempre (3 em 3).
 
-**O conserto,** da [#61](https://github.com/lucaspretti/sentinela/issues/61), tem duas partes ([como funciona](nucleo.md#o-caminho-de-uma-mensagem)):
-o código aponta as palavras que sumiram, e o modelo separa de novo; e "confirmado" com fonte de bem antes volta ao modelo, com as datas.
+**O conserto,** da [#61](https://github.com/lucaspretti/sentinela/issues/61), são dois avisos ([como funciona](nucleo.md#o-caminho-de-uma-mensagem)).
+Se a alegação perdeu as palavras que dizem quando foi, o modelo as vê e separa de novo. Se vai confirmar com fonte de bem antes, vê as datas e
+olha de novo. O código não escreve a alegação nem barra a resposta.
 
 **Quanto pega.** Só com código, nas respostas já guardadas: das 119 confirmações, aponta as 4 erradas desse tipo (as 3 da `dev-20` e a da
 `eval-w07`) e nenhuma das 114 certas. A quinta errada, `eval-r13`, é de outro tipo. Em 895 mensagens, pediria uma segunda separação em 3, as

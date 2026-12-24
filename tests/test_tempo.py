@@ -8,10 +8,10 @@ import pytest
 from pecas import BOA, URL, pagina
 
 from sentinela import instrucoes
-from sentinela.conferencia import Alegacao, Parecer, fontes_velhas, sem_o_quando, so_acrescenta
+from sentinela.conferencia import Alegacao, Parecer, fonte_velha, sem_o_quando, so_acrescenta
 from sentinela.config import Limites
 from sentinela.nucleo import _textos
-from sentinela.tempo import FOLGA, velha_antes_de
+from sentinela.tempo import FOLGA, ordem_de
 from sentinela.tipos import Conclusao, PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
 DIA = date(2026, 12, 23)
@@ -54,7 +54,7 @@ PRIMEIRO_TURNO = date(2026, 10, 4)
     ],
 )
 def test_fonte_velha_e_a_de_noventa_dias_antes_do_marco(alegacao, marco):
-    assert velha_antes_de(alegacao, DIA) == marco - FOLGA
+    assert ordem_de(alegacao, DIA) == (None if marco == DIA else marco, marco - FOLGA)
 
 
 @pytest.mark.parametrize(
@@ -70,7 +70,7 @@ def test_fonte_velha_e_a_de_noventa_dias_antes_do_marco(alegacao, marco):
     ],
 )
 def test_sem_ordem_de_fatos_nao_ha_o_que_conferir(alegacao):
-    assert velha_antes_de(alegacao, DIA) is None
+    assert ordem_de(alegacao, DIA) is None
 
 
 # O "quando" que a alegação perdeu
@@ -147,6 +147,7 @@ def test_so_entra_um_pedaco_copiado_da_mensagem(novas, aceita):
         ("O governo não cortou a verba depois da eleição", "O governo não cortou a verba", "O governo cortou a verba depois da eleição", False),
         ("O governo não cortou a verba depois da eleição", "O governo não cortou a verba", "Depois da eleição, o governo não cortou a verba", True),
         ("Não foi depois da eleição que o governo cortou a verba", "O governo cortou a verba", "Depois da eleição, o governo cortou a verba", False),
+        ("Não foi, depois da eleição, que o governo cortou a verba", "O governo cortou a verba", "Depois da eleição, o governo cortou a verba", False),
         ("O governo aumentou o imposto e não cortou gastos", "O governo aumentou o imposto", "O governo não aumentou o imposto", False),
         ("Não acredito! Depois da eleição o governo cortou a verba", "O governo cortou a verba", "Depois da eleição o governo cortou a verba", True),
         ("O governo cortou a verba federal ontem", "O governo cortou a verba ontem", "O governo cortou a verba federal ontem", False),  # não é um "quando"
@@ -176,12 +177,13 @@ def fonte(publicada):
         ([], ()),
     ],
 )
-def test_fontes_velhas(publicadas, velhas):
+def test_fonte_velha(publicadas, velhas):
     citados = [fonte(d) for d in publicadas]
     for conclusao in Conclusao:
         parecer = Parecer(conclusao, "motivo", "limite", (1,), ())
-        assert fontes_velhas(parecer, citados, DEPOIS, DIA) == (velhas if conclusao is Conclusao.CONFIRMADO else ())
-        assert fontes_velhas(parecer, citados, SEM, DIA) == ()
+        aviso = RespostaRecusada(conclusao, "motivo", (1,), (), velhas, PRIMEIRO_TURNO)
+        assert fonte_velha(parecer, citados, DEPOIS, DIA) == (aviso if velhas and conclusao is Conclusao.CONFIRMADO else None)
+        assert fonte_velha(parecer, citados, SEM, DIA) is None
 
 
 # O caminho inteiro
@@ -208,7 +210,7 @@ def test_o_modelo_sabe_de_quando_e_a_fonte_e_olha_de_novo(velho):
     primeiro, segundo = velho.modelo.pedidos
     assert primeiro.recusada is None
     assert segundo.problema_anterior == "fonte_de_antes"
-    assert segundo.recusada == RespostaRecusada(Conclusao.CONFIRMADO, CONFIRMA["motivo"], (1,), (), (date(2024, 2, 5),))
+    assert segundo.recusada == RespostaRecusada(Conclusao.CONFIRMADO, CONFIRMA["motivo"], (1,), (), (date(2024, 2, 5),), PRIMEIRO_TURNO)
     assert velho.registro.codigos(r.run_id).count("fonte_de_antes") == 1
     assert "sem_o_quando" not in velho.registro.codigos(r.run_id)
     assert "Enganoso" in velho.canal.textos[0] and "Confirmado" not in velho.canal.textos[0]
@@ -224,31 +226,37 @@ def test_e_so_um_aviso_e_nao_conta_como_resposta_reprovada(velho):
     assert ("avisar", "fonte_de_antes") in etapas and not any(etapa == "conferir" for etapa, _ in etapas)
 
 
-COM_DEFEITO = {**ENGANOSO, "motivo": "O aviso é de 77/88."}
+NUMERO = {**CONFIRMA, "motivo": "O aviso é de 77/88."}
 
 
 @pytest.mark.parametrize(
-    ("respostas", "pedidos", "rotulo"),
+    ("depois_do_aviso", "rotulo"),
     [
-        # O aviso não gasta a chance de consertar outro defeito, venha antes ou depois dele.
-        ([COM_DEFEITO, CONFIRMA, ENGANOSO], [None, "numero_fora_do_trecho", "fonte_de_antes"], "Enganoso"),
-        ([CONFIRMA, COM_DEFEITO, ENGANOSO], [None, "fonte_de_antes", "numero_fora_do_trecho"], "Enganoso"),
-        # O "confirmado" que ele abandonou não volta.
-        ([CONFIRMA, COM_DEFEITO], [None, "fonte_de_antes", "numero_fora_do_trecho"], "Sem conclusão"),
-        ([COM_DEFEITO], [None, "numero_fora_do_trecho"], "Sem conclusão"),
+        (ENGANOSO, "Enganoso"),
+        ({**ENGANOSO, "motivo": "O aviso é de 05/02/2024, antes da eleição de 04/10/2026."}, "Enganoso"),  # a data que o aviso disse
+        # Mudou de ideia, mas a resposta tem defeito: o "confirmado" que ele abandonou não volta.
+        ({**ENGANOSO, "motivo": "O aviso é de 77/88."}, "Sem conclusão"),
+        ({**ENGANOSO, "trechos": [99]}, "Sem conclusão"),
+        # Ninguém mudou de ideia: um aviso não barra.
+        (NUMERO, "Confirmado"),
+        ("lixo", "Confirmado"),
+        (RuntimeError("fora do ar"), "Confirmado"),
     ],
 )
-def test_aviso_e_defeito_na_mesma_alegacao(respostas, pedidos, rotulo, velho):
-    velho.modelo.conclusoes = respostas
+def test_o_que_sai_depois_do_aviso(depois_do_aviso, rotulo, velho):
+    velho.modelo.conclusoes = [CONFIRMA, depois_do_aviso]
+    velho.reserva.conclusoes = [depois_do_aviso]
     velho.perguntar(DEPOIS)
-    assert [p.problema_anterior for p in velho.modelo.pedidos] == pedidos
-    assert rotulo in velho.canal.textos[0] and "Confirmado" not in velho.canal.textos[0]
+    assert len(velho.modelo.pedidos) == 2  # um aviso só
+    assert rotulo in velho.canal.textos[0] and "77" not in velho.canal.textos[0]
 
 
-def test_se_o_modelo_sai_do_ar_depois_do_aviso_nao_sai_confirmado(velho):
-    velho.modelo.conclusoes, velho.reserva.conclusoes = [CONFIRMA, RuntimeError()], [RuntimeError()]
+def test_o_aviso_nao_gasta_a_chance_de_consertar_um_defeito(velho):
+    velho.modelo.conclusoes = [NUMERO, CONFIRMA, ENGANOSO]
     velho.perguntar(DEPOIS)
-    assert "Confirmado" not in "".join(velho.canal.textos)
+    assert [p.problema_anterior for p in velho.modelo.pedidos] == [None, "numero_fora_do_trecho", "fonte_de_antes"]
+    assert velho.modelo.pedidos[2].recusada.numeros == ()
+    assert "Enganoso" in velho.canal.textos[0]
 
 
 def test_sem_verba_para_outra_leitura_nao_avisa(velho):
@@ -297,12 +305,16 @@ def test_sem_verba_nao_separa_de_novo(velho):
 # Os pedidos e os limites
 
 
-def test_o_pedido_diz_as_datas_e_nao_diz_que_recusou():
-    recusada = RespostaRecusada(Conclusao.CONFIRMADO, "motivo do modelo", (1,), velhas=(date(2023, 1, 12), date(2024, 2, 5)))
+@pytest.mark.parametrize(
+    ("marco", "outro"),
+    [(PRIMEIRO_TURNO, "outro fato, que no calendário do Brasil é de 04/10/2026,"), (None, "outro fato, ou há pouco tempo,")],
+)
+def test_o_pedido_diz_as_datas_e_nao_diz_que_recusou(marco, outro):
+    recusada = RespostaRecusada(Conclusao.CONFIRMADO, "motivo do modelo", (1,), velhas=(date(2023, 1, 12), date(2024, 2, 5)), marco=marco)
     pedido = PedidoDeConclusao("a", [fonte(None)], DIA, "fonte_de_antes", False, recusada)
     texto = instrucoes.pedir_conclusao(pedido)
     assert re.search(r"Sua resposta anterior:\n<(dados-\w+)>\nconclusao: confirmado\ntrechos: \[1\]\nmotivo: motivo do modelo\n</\1>", texto)
-    assert "Confira a ordem dos fatos" in texto and "você citou fonte de 12/01/2023, 05/02/2024." in texto and "mantenha a resposta" in texto
+    assert f"algo aconteceu depois de {outro} e você citou fonte de 12/01/2023, 05/02/2024." in texto and "mantenha a resposta" in texto
     assert '"enganoso_por_contexto"' in texto and "recusada" not in texto
     assert "motivo do modelo" not in repr(pedido) and "motivo do modelo" in _textos([pedido])
 
@@ -322,6 +334,6 @@ def test_o_pedido_de_separar_de_novo_so_acrescenta_ao_primeiro():
 def test_texto_hostil_nao_trava_nem_quebra():
     inicio = time.perf_counter()
     for texto in ("depois de " * 30_000, "1/" * 60_000, "9" * 90_000, "depois de 1.1." + "1." * 40_000, "ontem " * 30_000, "٣/٣/٢٠٢٦ foi depois de ²²", "00/00/2026 depois de 99/99/2098 foi"):
-        velha_antes_de(texto, DIA)
+        ordem_de(texto, DIA)
         falta(texto, "o governo cortou a verba", texto[:300])
     assert time.perf_counter() - inicio < 5

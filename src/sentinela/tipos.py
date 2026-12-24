@@ -106,13 +106,14 @@ class SemQuando:
 
 @dataclass(frozen=True)
 class RespostaRecusada:
-    """O que o modelo respondeu e por que não vale. Volta a ele para consertar."""
+    """O que o modelo respondeu e por que ele precisa olhar de novo: número sem trecho, ou fonte velha."""
 
     conclusao: Conclusao
     motivo: str = field(repr=False)
     trechos: tuple[int, ...]
     numeros: tuple[str, ...] = ()  # do motivo, que nenhum trecho citado traz: só algarismos e pontuação
     velhas: tuple[date, ...] = ()  # as datas das fontes citadas que são de antes do que a alegação conta
+    marco: date | None = None  # e quando foi o que veio antes, se o código sabe calcular
 
 
 @dataclass(frozen=True)

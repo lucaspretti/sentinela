@@ -12,6 +12,7 @@ from __future__ import annotations
 import calendar
 import re
 from datetime import date, timedelta
+from typing import NamedTuple
 
 from .texto import normalizar
 
@@ -43,6 +44,11 @@ _PASSADO = re.compile(
 _NAO_E_VERBO = frozenset("seu meu teu ateu museu europeu judeu plebeu chapeu ceu reu veu sou dou vou estou grou".split())
 
 
+class Ordem(NamedTuple):
+    marco: date | None  # quando foi o que veio antes, no calendário do Brasil, se o código sabe calcular
+    limite: date  # fonte publicada antes deste dia não prova sozinha o que veio depois
+
+
 def _domingo_de_outubro(ano: int, ultimo: bool) -> date:
     """O primeiro turno é no primeiro domingo de outubro, e o segundo, no último (Constituição, art. 28 e 29)."""
     domingos = [d for semana in calendar.monthcalendar(ano, 10) if (d := semana[calendar.SUNDAY])]
@@ -63,14 +69,14 @@ def _dia_do_marco(simples: str) -> date | None:
     return None
 
 
-def velha_antes_de(alegacao: str, referencia: date) -> date | None:
-    """Fonte publicada antes deste dia não prova sozinha a ordem que a alegação conta. Nada, se ela não conta uma, ou se é futuro."""
+def ordem_de(alegacao: str, referencia: date) -> Ordem | None:
+    """O que a alegação diz que veio antes do fato. Nada, se ela não conta uma ordem, ou se fala do futuro."""
     simples = normalizar(alegacao)
     if dia := _dia_do_marco(simples):
-        return dia - FOLGA if dia <= referencia else None
+        return Ordem(dia, dia - FOLGA) if dia <= referencia else None
     passado = any(m[0] not in _NAO_E_VERBO for m in _PASSADO.finditer(simples))
     if re.search(rf"\b(?:{_HA_POUCO})\b", simples) or (passado and re.search(rf"\b(?:{_DEPOIS_DE_ALGO})\b", simples)):
-        return referencia - FOLGA  # "depois de reeleito", "ontem": o código não sabe a data, e conta a partir de hoje
+        return Ordem(None, referencia - FOLGA)  # "depois de reeleito", "ontem"
     return None
 
 

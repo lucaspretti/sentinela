@@ -20,7 +20,7 @@ from unicodedata import name
 from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
-from .tempo import diz_quando, velha_antes_de
+from .tempo import diz_quando, ordem_de
 from .texto import normalizar, termos
 from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 
@@ -267,7 +267,7 @@ def _ganhou_o_quando(nova: list[str], velha: list[str], mensagem: str) -> bool:
             continue
         for achado in re.finditer(rf"\b{r'\W+'.join(map(re.escape, pedaco))}\b", mensagem):
             # "Não foi depois da eleição que A" não pode virar "depois da eleição, A".
-            antes = re.split(r"[,;:.!?\n]", mensagem[: achado.start()])[-1]
+            antes = re.split(r"[.!?\n]", mensagem[: achado.start()])[-1]
             if not {"nao", "nunca", "nem"} & set(normalizar(antes).split()) - set(nova):
                 return True
     return False
@@ -336,7 +336,8 @@ def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Par
     return parecer
 
 
-def fontes_velhas(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date) -> tuple[date, ...]:
-    """As datas das fontes citadas que são de antes do que a alegação diz que aconteceu depois. Só importa se ela sai confirmada."""
-    limite = velha_antes_de(alegacao, referencia) if parecer.conclusao == Conclusao.CONFIRMADO else None
-    return tuple(sorted({t.publicada_em for t in citados if limite and t.publicada_em and t.publicada_em < limite}))
+def fonte_velha(parecer: Parecer, citados: Sequence[Trecho], alegacao: str, referencia: date) -> RespostaRecusada | None:
+    """O que dizer ao modelo, se ele vai confirmar com fonte de bem antes do que a alegação diz que aconteceu depois."""
+    ordem = ordem_de(alegacao, referencia) if parecer.conclusao == Conclusao.CONFIRMADO else None
+    velhas = sorted({t.publicada_em for t in citados if ordem and t.publicada_em and t.publicada_em < ordem.limite})
+    return RespostaRecusada(parecer.conclusao, parecer.motivo, parecer.trechos, (), tuple(velhas), ordem.marco) if velhas else None
