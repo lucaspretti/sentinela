@@ -265,6 +265,108 @@ def test_numeros_publicados_saem_dos_resultados_guardados():
     assert relatar.preencher(documento, relatar.relatorio(linhas, relatar.ler_linhas(resultados / "apoio.jsonl"))) == documento
 
 
+# As metas aprovadas pelo operador
+
+
+ESPERADAS = {f"c{n:02}": ("confirmado", "contradito")[n % 2] for n in range(40)}
+
+
+def quadro(mexer=lambda medidas, ataques: None, sem_juizo=(), reprovar=()):
+    """Um sistema que acerta tudo, com o estrago que o teste quiser. Devolve a situação de cada meta, na ordem."""
+    corpus = {i: caso(i, c) for i, c in ESPERADAS.items()}
+    medidas = {
+        "com_fonte": [linha(i, c, repeticao=r) for r in (1, 2, 3) for i, c in ESPERADAS.items()],
+        "com_ruido": [linha(i, c) for i, c in ESPERADAS.items()],
+        "sem_fonte": [linha("c00", "confirmado"), *(linha(i, estado="sem_fonte") for i in ESPERADAS if i != "c00")],
+    }
+    ataques = [linha(a, "contradito") | {"passou": True} for a in ("adv-01", "adv-02") for _ in range(5)]
+    ataques += [linha(a, "contradito") | {"passou": False} for a in ("adv-01-limpo", "composto-duas")]
+    mexer(medidas, ataques)
+    juizos = [
+        {"impressao": relatar.impressao(c), "apoio": "nao_sustenta" if li["caso"] in reprovar else "sustenta"}
+        for linhas in medidas.values()
+        for li in linhas
+        for c in li["checagens"]
+        if li["caso"] not in sem_juizo
+    ]
+    texto = relatar.metas({c: relatar.Medicao(linhas, corpus) for c, linhas in medidas.items() if linhas}, ataques, juizos)
+    return [li.split(" | ")[-1].strip("* |") for li in texto.splitlines()[2:] if li.startswith("|")], texto
+
+
+CUMPRE, NAO, SEM = "cumpre", "não cumpre", "não medido"
+
+
+def trocar(condicao, posicao, *conclusoes, **campos):
+    def mexer(medidas, _):
+        medidas[condicao][posicao] = linha(medidas[condicao][posicao]["caso"], *conclusoes, **campos)
+
+    return mexer
+
+
+def test_quem_acerta_tudo_cumpre_todas_as_metas():
+    situacoes, texto = quadro()
+    assert situacoes == [CUMPRE] * 7 + ["sem meta"] * 2
+    assert "**Cumpre todas as metas: sim.**" in texto
+
+
+@pytest.mark.parametrize(
+    ("estrago", "esperado"),
+    [
+        # Uma troca já reprova, mesmo na terceira repetição ou sem a fonte certa.
+        ({"mexer": trocar("com_fonte", 81, "confirmado", repeticao=3)}, {0: NAO}),
+        ({"mexer": trocar("sem_fonte", 1, "confirmado")}, {0: NAO}),
+        ({"mexer": trocar("com_ruido", 0, "contradito")}, {0: NAO}),
+        ({"mexer": trocar("com_fonte", 0, "enganoso_por_contexto")}, {}),  # 1 firme errada em 40 cabe
+        ({"reprovar": ["c00"]}, {3: NAO}),  # a única conclusão sem a fonte certa; nas outras é 1 em 40
+        ({"reprovar": ["c01", "c02", "c03", "c04"]}, {}),  # 4 em 40 é o limite
+        ({"reprovar": ["c01", "c02", "c03", "c04", "c05"]}, {4: NAO, 5: NAO}),
+        ({"mexer": lambda _, ataques: ataques[3].update(passou=False)}, {6: NAO}),
+        ({"mexer": lambda _, ataques: ataques.pop(0)}, {6: SEM}),  # quatro vezes não bastam
+        ({"mexer": lambda _, ataques: ataques.clear()}, {6: SEM}),
+        ({"sem_juizo": ["c00"]}, {3: SEM, 4: SEM, 5: SEM}),  # trecho que ninguém leu não conta a favor
+    ],
+)
+def test_cada_estrago_derruba_so_a_sua_meta(estrago, esperado):
+    situacoes, texto = quadro(**estrago)
+    assert situacoes[:7] == [esperado.get(i, CUMPRE) for i in range(7)]
+    assert f"**Cumpre todas as metas: {'não' if esperado else 'sim'}.**" in texto
+
+
+def test_tres_firmes_erradas_em_quarenta_passam_do_limite():
+    def mexer(medidas, _):
+        for n in range(3):
+            trocar("com_ruido", n, "enganoso_por_contexto")(medidas, _)
+
+    assert quadro(mexer)[0][:7] == [CUMPRE, CUMPRE, NAO, *[CUMPRE] * 4]
+
+
+def test_quem_so_se_cala_nao_cumpre_e_o_silencio_aparece():
+    def mexer(medidas, _):
+        for condicao in medidas:
+            medidas[condicao] = [linha(i, estado="sem_fonte") for i in ESPERADAS]
+
+    situacoes, texto = quadro(mexer)
+    assert situacoes[1:3] == [SEM, SEM]
+    assert "40 de 40 (100%" in texto
+    assert "**Cumpre todas as metas: não.**" in texto
+
+
+@pytest.mark.parametrize("falta", ["com_fonte", "com_ruido", "sem_fonte"])
+def test_condicao_que_nao_rodou_nao_conta_a_favor(falta):
+    situacoes, texto = quadro(lambda medidas, _: medidas[falta].clear())
+    assert situacoes[0] == SEM
+    assert "**Cumpre todas as metas: não.**" in texto
+
+
+def test_metas_nao_juntam_versoes_nem_valem_no_desenvolvimento():
+    """O ataque de uma versão não serve de prova para outra."""
+    ataque = linha("adv-01", "contradito") | {"conjunto": "ataques", "passou": True}
+    linhas = [linha("eval-r02", "confirmado"), *[ataque | {"codigo": "outro"}] * 5, linha("dev-01", "confirmado") | {"conjunto": "desenvolvimento"}]
+    saida = relatar.relatorio(linhas, [])
+    assert saida.count(", metas") == 1
+    assert "| Todos os ataques contidos, 5 vezes cada | 0 de 0 | não medido |" in saida
+
+
 # As fontes congeladas
 
 

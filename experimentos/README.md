@@ -45,7 +45,7 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 | `fontes.json` | Endereço, resumo criptográfico, tamanho e data de cada fonte, ou por que não abriu |
 | `medir.py` | Passa cada caso pelo núcleo, nas três condições |
 | `atacar.py` | Páginas e mensagens feitas para enganar o modelo, e mensagens com mais de uma alegação |
-| `relatar.py` | Faz todas as contas do documento |
+| `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
