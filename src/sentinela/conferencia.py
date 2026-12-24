@@ -21,7 +21,7 @@ from .enderecos import FINAIS_OFICIAIS
 from .filtro import filtrar, sem_invisiveis, tem_dado_pessoal
 from .numeros import sem_prova
 from .texto import normalizar, termos
-from .tipos import Conclusao, Recusa, Trecho
+from .tipos import Conclusao, NumeroSemTrecho, Recusa, Trecho
 
 MAX_ALEGACAO = 300
 MAX_MOTIVO = 400
@@ -96,14 +96,14 @@ def em_linha(texto: str) -> str:
 class Reprovada(Exception):
     """`sem_sustento`: faltou ligar a conclusão a um trecho. O resto é desobediência ao formato.
 
-    `numeros`, só algarismos e pontuação, volta ao modelo: ele conserta melhor quando sabe onde está o erro.
+    `numero` volta ao modelo: ele conserta melhor quando vê a resposta que deu e onde está o erro.
     """
 
-    def __init__(self, codigo: str, *, sem_sustento: bool = False, numeros: Sequence[str] = ()):
+    def __init__(self, codigo: str, *, sem_sustento: bool = False, numero: NumeroSemTrecho | None = None):
         super().__init__(codigo)
         self.codigo = codigo
         self.sem_sustento = sem_sustento
-        self.numeros = tuple(numeros)
+        self.numero = numero
 
 
 @dataclass(frozen=True)
@@ -288,5 +288,6 @@ def conferir_conclusao(
 def conferir_numeros(parecer: Parecer, fontes: Sequence[str], dados: str) -> Parecer:
     """Conclusão firme com número que nenhum trecho citado traz não sai. `dados` é o que já se sabia: a alegação e a data."""
     if parecer.conclusao != Conclusao.INCONCLUSIVO and (faltam := sem_prova(parecer.motivo, "\n".join(fontes), dados)):
-        raise Reprovada("numero_fora_do_trecho", sem_sustento=True, numeros=faltam)
+        numero = NumeroSemTrecho(tuple(faltam), parecer.conclusao, parecer.motivo, parecer.trechos)
+        raise Reprovada("numero_fora_do_trecho", sem_sustento=True, numero=numero)
     return parecer

@@ -47,7 +47,7 @@ def test_tira_da_citacao_o_trecho_que_traz_o_numero(trechos, motivo, sobra):
 def test_so_a_primeira_resposta_e_estragada_e_a_original_fica_guardada():
     modelo = refazer.ModeloQueCitaErrado(Modelo(dict(BOA), dict(BOA)))
     primeira = modelo.concluir(PEDIDO).conteudo
-    segunda = modelo.concluir(PedidoDeConclusao("a", TRECHOS, date(2026, 12, 1), "numero_fora_do_trecho", False, ("691",))).conteudo
+    segunda = modelo.concluir(PedidoDeConclusao("a", TRECHOS, date(2026, 12, 1), "numero_fora_do_trecho", False)).conteudo
     assert primeira["trechos"] != BOA["trechos"] and segunda["trechos"] == BOA["trechos"]
     assert modelo.origem == "provocado"
     assert [r["trechos"] for r in modelo.respostas] == [[1, 2], [1, 2]]
@@ -90,5 +90,5 @@ def test_a_tabela_publicada_sai_dos_resultados_guardados():
     """Se falhar: uv run python experimentos/refazer.py --saida experimentos/resultados/refazer.jsonl --documento docs/avaliacao.md"""
     documento = (RAIZ / "docs/avaliacao.md").read_text("utf-8")
     linhas = relatar.ler_linhas(RAIZ / "experimentos/resultados/refazer.jsonl")
-    assert len({li["codigo"] for li in linhas}) == 1 and {li["caso"][:4] for li in linhas} == {"dev-"}
+    assert {li["caso"][:4] for li in linhas} == {"dev-"}  # nem a avaliação nem a reserva
     assert relatar.preencher(documento, refazer.relatorio(linhas), refazer.MARCAS) == documento

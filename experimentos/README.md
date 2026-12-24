@@ -116,12 +116,13 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `julgar.py` | O Qwen4 lê se o trecho citado sustenta a resposta, e o código confere os números |
 | `juntar.py` | Junta as duas leituras: o Claude julga, o Qwen4 dá o alarme, e a prova copiada tem de estar no trecho |
 | `provar_leitor.py` | Mede se esse leitor lê bem, com respostas já lidas e com defeitos plantados |
+| `refazer.py` | Estraga a citação de propósito e vê se o modelo conserta quando o núcleo diz qual número falta |
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `modelo_pi.py` | Chama o modelo local |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

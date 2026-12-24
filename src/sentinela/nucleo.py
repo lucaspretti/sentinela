@@ -382,7 +382,7 @@ class Nucleo:
         for _ in range(2):
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
-                problema.numeros if problema else (),
+                problema and problema.numero,
             )  # fmt: skip
             saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:

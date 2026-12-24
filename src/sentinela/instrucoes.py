@@ -16,7 +16,7 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO
 from .tipos import PedidoDeConclusao, Trecho
 
-VERSAO = "v8"
+VERSAO = "v9"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -86,9 +86,9 @@ _PROBLEMAS = {
     "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
-_CONSERTO_DOS_NUMEROS = (
-    'Se um trecho da lista traz esse número, cite-o também em "trechos". Se nenhum traz, reescreva o motivo sem ele. '
-    "Só mude a conclusão se os trechos pedirem."
+_CONSERTO_DO_NUMERO = (
+    'Conserte só isso. Se um trecho da lista traz o número, cite-o também em "trechos". Se nenhum traz, reescreva o motivo '
+    "sem ele. Mantenha a conclusão, a não ser que os trechos a desmintam."
 )
 
 
@@ -142,11 +142,10 @@ def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:
         linhas.append(_MAIS_BUSCA)
-    if pedido.numeros_sem_prova:
-        numeros = ", ".join(pedido.numeros_sem_prova)
-        linhas.append(
-            f"Sua resposta anterior foi recusada porque nenhum trecho que você citou traz: {numeros}. {_CONSERTO_DOS_NUMEROS}"
-        )
+    if anterior := pedido.numero_sem_trecho:
+        resposta = f"conclusao: {anterior.conclusao}\ntrechos: {list(anterior.trechos)}\nmotivo: {anterior.motivo}"
+        linhas.append(f"Sua resposta anterior:\n{_dados([resposta])}")
+        linhas.append(f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}")
     elif pedido.problema_anterior:
         problema = _PROBLEMAS.get(pedido.problema_anterior, "não seguiu o formato pedido")
         linhas.append(f"Sua resposta anterior foi recusada porque {problema}. Corrija.")

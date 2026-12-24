@@ -110,6 +110,15 @@ DESTINOS = ("voltou igual", "trocou, e está certa", "trocou, e está errada", "
 
 
 def relatorio(linhas: list[dict]) -> str:
+    """Uma tabela por versão, na ordem em que rodaram. As que não cumpriram o critério ficam."""
+    versoes = list(dict.fromkeys((li["instrucao"], li["codigo"]) for li in linhas))
+    return "\n\n".join(
+        f"Instruções {instrucao}, código `{do_codigo}`:\n\n{_quadro([li for li in linhas if li['codigo'] == do_codigo])}"
+        for instrucao, do_codigo in versoes
+    )
+
+
+def _quadro(linhas: list[dict]) -> str:
     corpus = {c["id"]: c for c in casos(CONJUNTO)}
     colunas = {}
     for origem in ("provocado", "natural"):
@@ -118,6 +127,7 @@ def relatorio(linhas: list[dict]) -> str:
     total = {o: len(d) for o, d in colunas.items()}
     quadro = [(d, *(taxa(colunas[o].count(d), total[o]) if total[o] else "nenhuma" for o in colunas)) for d in DESTINOS]
     firmes = sum(bool(li["respostas"]) and li["respostas"][0]["conclusao"] in FIRMES for li in linhas)
+    quadro.insert(0, ("**voltou igual, somando os dois**", taxa(sum(d.count("voltou igual") for d in colunas.values()), sum(total.values())), ""))
     cabecalho = ["Depois de refazer", f"Defeito provocado, {total['provocado']}", f"Defeito natural, {total['natural']}"]
     return f"{tabela(cabecalho, quadro)}\n\nRespostas com conclusão firme na primeira tentativa: {firmes}, em {len(linhas)} mensagens."
 
