@@ -328,7 +328,8 @@ são horizontes de revisão, não promessas de entrega ou resultados.
   versão. Cobertura por benefícios segue sem confirmação.
 - Segurança, privacidade, correções e suspensão em #20, com regras em
   [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md). Núcleo em #21 e instrumentação
-  em #22, desenvolvidos juntos. Avaliação offline e critérios de avanço em #24.
+  em #22, desenvolvidos juntos. Avaliação offline em #24, com as cinco
+  metas para avançar aprovadas pelo operador em 24/12/2026 ([`avaliacao.md`](avaliacao.md), seção 9).
 - WhatsApp oficial em teste em #23, com viabilidade em
   [`viabilidade-whatsapp.md`](viabilidade-whatsapp.md); piloto consentido de impacto em #25. Não
   confundir avaliação offline com redução comprovada de disseminação.

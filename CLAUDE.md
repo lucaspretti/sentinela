@@ -104,7 +104,8 @@ Vêm do `docs/design.md` (seção 2) e do `PLAN.md`. Em conflito, valem eles.
 Não decida nem execute por conta própria: a denominação da associação (#9), os
 estatutos (#10), a autorização de um piloto público, a entrada em grupos, a
 publicação de comentários, a escolha e o gasto com modelos e busca, a criação de contas
-e chaves, e os limiares de sucesso.
+e chaves, e os limiares de sucesso. Cinco metas já foram aprovadas (`docs/avaliacao.md`, seção 9); mudá-las, ou criar
+outra, também é decisão do operador.
 Os documentos descrevem essas etapas como pendentes, não como autorizadas.
 
 ## Estilo
