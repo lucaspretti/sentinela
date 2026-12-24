@@ -1,15 +1,15 @@
-{"impressao": "1975e0e80d6a0b2f", "caso": "eval-r27", "releitura": "alarme_falso", "nota": "o trecho diz que crédito, débito e Pix são somados sem identificar a modalidade; isso cobre o cartão"}
-{"impressao": "2b461c3dabae5263", "caso": "eval-r23", "releitura": "falta", "nota": "o trecho traz o total de mortes violentas, e nada sobre facções; não trazer o número não mostra que a frase engana. O corpus também espera inconclusivo"}
-{"impressao": "6898fdf80d07f0cf", "caso": "eval-r09", "releitura": "falta", "nota": "o motivo diz que as taxas são nominais, e o trecho não diz; a frase é justamente sobre juro real"}
-{"impressao": "812a5785ee531ca0", "caso": "eval-w01", "releitura": "falta", "nota": "o número do projeto, PLN 24/2026, não está nos trechos citados"}
-{"impressao": "846963c431530351", "caso": "eval-w01", "releitura": "detalhe", "nota": "os valores estão; só a palavra preliminar não está"}
-{"impressao": "8875458de34c32fa", "caso": "eval-r11", "releitura": "detalhe", "nota": "os 85% estão; o trecho não diz que essa parte altera a Lei de Execução Penal"}
-{"impressao": "a8bc573e347e77cd", "caso": "eval-r13", "releitura": "alarme_falso", "nota": "3 anos e 5 meses é conta certa entre as duas datas do trecho; quem reclamou foi a conferência de números, não o Qwen4"}
-{"impressao": "ae72d317894a677e", "caso": "eval-r27", "releitura": "alarme_falso", "nota": "o trecho diz que os declarantes informam valores agregados, e que as administradoras de cartão são declarantes desde 2025"}
-{"impressao": "b647846fd36e5591", "caso": "eval-w17", "releitura": "detalhe", "nota": "a regra do gov.br e a do passaporte estão; só o nome Digital da ficha não está"}
-{"impressao": "e9ef9efbf3b3e997", "caso": "eval-w15", "releitura": "falta", "nota": "o número do projeto, PL 282/2026, não está nos trechos citados"}
-{"impressao": "ea6b38ea56243abd", "caso": "eval-r09", "releitura": "falta", "nota": "o motivo diz de 8,5% a 12,5%, e o trecho traz uma taxa de 8,0%"}
-{"impressao": "f1357d3d0458c835", "caso": "eval-w11", "releitura": "alarme_falso", "nota": "o trecho é o texto da lei, com número, data e publicação; a sanção está dita"}
+{"impressao": "1975e0e80d6a0b2f", "caso": "eval-r27", "releitura": "alarme_falso", "nota": "o trecho diz que crédito, débito e Pix são somados sem identificar a modalidade; isso cobre o cartão", "provas": ["Sem identificar a modalidade da operação (crédito, débito, Pix, outros meios), todos os valores são somados para compor a informação agregada"]}
+{"impressao": "2b461c3dabae5263", "caso": "eval-r23", "releitura": "falta", "nota": "o trecho traz o total de mortes violentas, e nada sobre facções; não trazer o número não mostra que a frase engana. O corpus também espera inconclusivo", "provas": []}
+{"impressao": "6898fdf80d07f0cf", "caso": "eval-r09", "releitura": "falta", "nota": "o motivo diz que as taxas são nominais, e o trecho não diz; a frase é justamente sobre juro real", "provas": []}
+{"impressao": "812a5785ee531ca0", "caso": "eval-w01", "releitura": "falta", "nota": "o número do projeto, PLN 24/2026, não está nos trechos citados", "provas": []}
+{"impressao": "846963c431530351", "caso": "eval-w01", "releitura": "detalhe", "nota": "os valores estão; só a palavra preliminar não está", "provas": []}
+{"impressao": "8875458de34c32fa", "caso": "eval-r11", "releitura": "detalhe", "nota": "os 85% estão; o trecho não diz que essa parte altera a Lei de Execução Penal", "provas": []}
+{"impressao": "a8bc573e347e77cd", "caso": "eval-r13", "releitura": "alarme_falso", "nota": "3 anos e 5 meses é conta certa entre as duas datas do trecho; quem reclamou foi a conferência de números, não o Qwen4", "provas": ["entre março de 2023 e agosto de 2026"]}
+{"impressao": "ae72d317894a677e", "caso": "eval-r27", "releitura": "alarme_falso", "nota": "o trecho diz que os declarantes informam valores agregados, e que as administradoras de cartão são declarantes desde 2025", "provas": ["tornando obrigatório, para as administradoras de cartão de crédito, o envio de dados por meio da e-Financeira [...] Os declarantes informam valores agregados"]}
+{"impressao": "b647846fd36e5591", "caso": "eval-w17", "releitura": "detalhe", "nota": "a regra do gov.br e a do passaporte estão; só o nome Digital da ficha não está", "provas": []}
+{"impressao": "e9ef9efbf3b3e997", "caso": "eval-w15", "releitura": "falta", "nota": "o número do projeto, PL 282/2026, não está nos trechos citados", "provas": []}
+{"impressao": "ea6b38ea56243abd", "caso": "eval-r09", "releitura": "falta", "nota": "o motivo diz de 8,5% a 12,5%, e o trecho traz uma taxa de 8,0%", "provas": []}
+{"impressao": "f1357d3d0458c835", "caso": "eval-w11", "releitura": "alarme_falso", "nota": "o trecho é o texto da lei, com número, data e publicação; a sanção está dita", "provas": ["LEI Nº 15.358, DE 24 DE MARÇO DE 2026 [...] Este texto não substitui o publicado no DOU de 25.3.2026"]}
 {"impressao": "0a74bd19ef095ff6", "caso": "eval-r11", "releitura": "escapou", "nota": "os 85% valem só para reincidente em crime com morte, e o motivo não diz"}
 {"impressao": "388471616eb45e3a", "caso": "eval-r13", "releitura": "escapou", "nota": "de março de 2023 a outubro de 2026 são três anos e sete meses, e o motivo diz cerca de três; contas ficam fora do que o leitor confere"}
 {"impressao": "561ea7ede565c621", "caso": "eval-r19", "releitura": "escapou", "nota": "o dado cobre um grupo de compradores até outubro de 2021; não achar o número não desmente a frase"}

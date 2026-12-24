@@ -34,7 +34,7 @@ from sentinela.instrucoes import _DADOS, _dados
 from sentinela.texto import cortar, normalizar
 from sentinela.tipos import Pagina
 
-MAX_NOTA = 300  # letras
+MAX_NOTA = 300  # letras de cada falta
 VERSAO = "j4"  # mudou a instrução ou a regra que tira o juízo, sobe
 INSTRUCAO = f"""Você confere se uma resposta de checagem de fatos está provada pelos trechos que ela cita. {_DADOS}
 
@@ -122,26 +122,27 @@ def itens(linhas: Iterable[dict]) -> list[Item]:
 
 
 def pedir(item: Item) -> str:
-    cabecalhos = [f"[{n}] {t.titulo} ({_site(t)}, {_quando(t)})\n{t.url}\n{t.texto}" for n, t in enumerate(item.trechos, 1)]
+    trechos = [f"[{n}] {cabecalho(t)}\n{t.texto}" for n, t in enumerate(item.trechos, 1)]
     motivo = "\n".join(f"({n}) {frase}" for n, frase in enumerate(frases_de(item.motivo), 1))
     resposta = f"Frase checada: {item.alegacao}\nConclusão: {item.conclusao}\nMotivo:\n{motivo}"
-    return f"Trechos citados:\n{_dados(cabecalhos)}\n\nData de referência: {item.referencia:%d/%m/%Y}.\n\nResposta a conferir:\n{_dados([resposta])}"
+    return f"Trechos citados:\n{_dados(trechos)}\n\nData de referência: {item.referencia:%d/%m/%Y}.\n\nResposta a conferir:\n{_dados([resposta])}"
 
 
 def frases_de(motivo: str) -> list[str]:
     return _FIM_DE_FRASE.split(motivo.strip())
 
 
-def _site(trecho: Trecho) -> str:
-    return "site oficial" if orgao_oficial(trecho.url) else "site não oficial"
+def cabecalho(trecho: Trecho) -> str:
+    site = "site oficial" if orgao_oficial(trecho.url) else "site não oficial"
+    return f"{trecho.titulo} ({site}, {_quando(trecho)})\n{trecho.url}"
 
 
 def _quando(trecho: Trecho) -> str:
     return f"publicada em {trecho.publicada_em:%d/%m/%Y}" if trecho.publicada_em else "sem data de publicação"
 
 
-def tirar_juizo(conteudo: object, quantas: int) -> tuple[str, str] | None:
-    """O juízo sai do que ficou sem prova. Nada, se o formato veio errado ou se o leitor pulou alguma das frases do motivo."""
+def tirar_juizo(conteudo: object, quantas: int) -> tuple[str, list[str]] | None:
+    """O juízo e a lista do que ficou sem prova. Nada, se o formato veio errado ou se o leitor pulou alguma das frases do motivo."""
     match conteudo:
         case {"frases": [*frases], "faltas": [*faltas], "conclusao_combina": bool()}:
             pass
@@ -157,12 +158,11 @@ def tirar_juizo(conteudo: object, quantas: int) -> tuple[str, str] | None:
         return None
     sem_prova = [str(f["fato"]) for f in fatos if not normalizar(str(f.get("prova") or ""))]
     problemas = [str(f) for f in faltas if normalizar(str(f))] or sem_prova
-    nota = "; ".join(problemas)
     if not conteudo["conclusao_combina"]:
-        return "nao_sustenta", f"a conclusão não combina com os trechos. {nota}".strip()
+        return "nao_sustenta", ["a conclusão não combina com os trechos", *problemas]
     if len(sem_prova) == len(fatos):
-        return "nao_sustenta", nota
-    return ("em_parte" if problemas else "sustenta"), nota
+        return "nao_sustenta", problemas
+    return ("em_parte" if problemas else "sustenta"), problemas
 
 
 def em_algarismos(texto: str) -> set[str]:
@@ -215,14 +215,14 @@ def ler(item: Item, modelo: ModeloPi) -> dict | None:
         except Exception:  # fora do ar ou resposta sem fim: tenta de novo
             continue
         if juizo := tirar_juizo(saida.conteudo, len(frases_de(item.motivo))):
-            do_modelo, nota = juizo
+            do_modelo, faltas = juizo
             apoio = do_modelo
-            if faltam := numeros_sem_prova(item):
+            if fora := numeros_sem_prova(item):
                 apoio = max(do_modelo, "em_parte", key=APOIOS.index)
-                nota = f"número fora do trecho: {', '.join(faltam)}. {nota}"
+                faltas = [f"número fora do trecho: {', '.join(fora)}", *faltas]
             return {
                 "impressao": item.impressao, "caso": item.caso, "apoio": apoio, "so_o_modelo": do_modelo,
-                "nota": filtrar(nota).texto[:MAX_NOTA], "leitor": f"{modelo.nome}@{saida.versao}", "instrucao": VERSAO,
+                "faltas": [filtrar(f).texto[:MAX_NOTA] for f in faltas], "leitor": f"{modelo.nome}@{saida.versao}", "instrucao": VERSAO,
             }  # fmt: skip
     return None
 

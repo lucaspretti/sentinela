@@ -288,12 +288,31 @@ meta era aceitar mais de 90% das respostas boas e recusar mais de 90% das estrag
 
 - **As taxas de apoio publicadas estão altas.** Quem aprovou foi o mesmo leitor que deixou passar 5 faltas em 39. Elas já não cumpriam a
   meta, então a conclusão é a mesma. Os números das seções 3 e 11 ficam como foram medidos.
-- **"Só conta o que os dois aceitarem" não serve do jeito que está.** O Qwen4 recusa cerca de uma boa em cada cinco, e nem um sistema
-  perfeito chegaria aos 9 de cada 10 da meta.
-- **Proposta, à espera do operador:** o Qwen4 vira alarme. O que ele recusar é relido, e só volta a contar como sustentado se as palavras
-  que provam o fato forem copiadas do trecho e o programa as achar lá. Todo desacordo é publicado.
+- **A regra "só conta o que os dois aceitarem" saiu.** O Qwen4 recusa cerca de uma boa em cada cinco, e com ela nem um sistema perfeito
+  chegaria aos 9 de cada 10 da meta.
 
-Limites desta prova: são 16 casos, com mais de uma resposta em quase todos. A referência é outra IA, e quem releu os desacordos também foi um
+### A regra em vigor
+
+Aprovada pelo operador em 24/12/2026, depois desta prova. As seis metas não mudaram. Quem aplica é
+[`juntar.py`](../experimentos/juntar.py):
+
+| Claude | Qwen4 | O que acontece |
+|---|---|---|
+| Aceita | Aceita | Conta como sustentada |
+| Recusa | Tanto faz | Não conta, e ninguém relê |
+| Aceita | Recusa | É relida. Só volta a contar se quem relê copiar do trecho as palavras que provam cada falta, e o programa as achar lá |
+
+Aplicada às 39 aprovadas da prova: 27 passam direto, 4 voltam com a prova copiada e 8 não contam. Pela regra antiga contariam 27, e só com
+a leitura do Claude, 39.
+
+- **O programa confere que as palavras existem, não que elas bastam.** Por isso cada releitura é publicada, com o que foi copiado.
+- **Quem relê sabe que houve um alarme,** e é da mesma família de quem aprovou. A tendência é defender a primeira leitura. Exigir as palavras
+  é o freio.
+- **A regra não pega o erro que os dois deixam passar.** Nada aqui mede quantos são.
+
+### Os números da prova
+
+Limites: são 16 casos, com mais de uma resposta em quase todos. A referência é outra IA, e quem releu os desacordos também foi um
 modelo Claude. O Qwen4 leu respostas que ele mesmo escreveu; em janeiro vai ler as do Claude. Cada leitura está em
 [`leitor.jsonl`](../experimentos/resultados/leitor.jsonl), e cada releitura, com o motivo, em
 [`leitor-releitura.jsonl`](../experimentos/resultados/leitor-releitura.jsonl).

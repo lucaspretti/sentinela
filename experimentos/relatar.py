@@ -179,13 +179,6 @@ def apoio(linhas: Iterable[dict], juizos: Iterable[dict]) -> tuple[Counter, int]
     return contas, faltam
 
 
-def so_o_que_todos_aceitam(leituras: Sequence[Iterable[dict]]) -> list[dict]:
-    """Um juízo por resposta: o pior entre os leitores. A que um deles não leu fica sem juízo."""
-    por_leitor = [{j["impressao"]: j["apoio"] for j in leitura} for leitura in leituras]
-    lidas = set.intersection(*map(set, por_leitor)) if por_leitor else set()
-    return [{"impressao": i, "apoio": max((juizos[i] for juizos in por_leitor), key=APOIOS.index)} for i in sorted(lidas)]
-
-
 def percentil(valores: Sequence[float], p: float) -> float:
     """O menor valor que cobre a parte `p` da lista."""
     ordem = sorted(valores)
@@ -417,11 +410,11 @@ def preencher(documento: str, tabelas: str, marcas: tuple[str, str] = (COMECO, F
 def principal() -> int:
     leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     leitor.add_argument("resultados", type=Path, nargs="+")
-    leitor.add_argument("--apoio", type=Path, nargs="+", default=[], help="juízos sobre os trechos, um arquivo por leitor; só vale o que todos aceitam")
+    leitor.add_argument("--apoio", type=Path, help="juízos sobre os trechos citados; com dois leitores, o arquivo que sai de juntar.py")
     leitor.add_argument("--documento", type=Path, help="atualiza as tabelas deste documento")
     op = leitor.parse_args()
     linhas = [li for arquivo in op.resultados for li in ler_linhas(arquivo)]
-    tabelas = relatorio(linhas, so_o_que_todos_aceitam([ler_linhas(arquivo) for arquivo in op.apoio]))
+    tabelas = relatorio(linhas, ler_linhas(op.apoio) if op.apoio else [])
     if op.documento:
         op.documento.write_text(preencher(op.documento.read_text("utf-8"), tabelas), "utf-8")
     else:

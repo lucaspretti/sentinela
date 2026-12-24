@@ -39,9 +39,8 @@ Os números não saem idênticos: o modelo varia de uma vez para outra, e as pá
 
 ## Ler se o trecho sustenta a resposta
 
-Dois leitores, um da família Claude e o Qwen4 local, leem o mesmo texto sem saber qual modelo respondeu. Hoje o relatório só conta como
-sustentado o que os dois aceitam. O Qwen4 [não passou na prova para isso](../docs/avaliacao.md#12-o-segundo-leitor-lê-bem), e a regra
-espera decisão antes da próxima medição. Precisa das páginas em `experimentos/cache/`, porque os resultados só guardam o começo de cada trecho.
+Dois leitores, um da família Claude e o Qwen4 local, leem o mesmo texto sem saber qual modelo respondeu. O Claude julga, e o Qwen4 dá o
+alarme: o que só ele recusa é relido ([a regra](../docs/avaliacao.md#a-regra-em-vigor)). Precisa das páginas em `experimentos/cache/`, porque os resultados só guardam o começo de cada trecho.
 
 1. O Qwen4 lê sozinho. São uns 7 segundos por resposta, e pode interromper:
 
@@ -55,10 +54,19 @@ uv run python experimentos/julgar.py resultado.jsonl --saida qwen4.jsonl
 uv run python experimentos/julgar.py resultado.jsonl --mostrar
 ```
 
-3. As tabelas, com um arquivo por leitor:
+3. Juntar as duas leituras. Enquanto houver o que reler, o programa mostra a fila e não grava nada:
 
 ```bash
-uv run python experimentos/relatar.py resultado.jsonl --apoio claude.jsonl qwen4.jsonl
+uv run python experimentos/juntar.py resultado.jsonl --claude claude.jsonl --qwen4 qwen4.jsonl --releitura releitura.jsonl --saida apoio.jsonl
+```
+
+   Cada linha de `releitura.jsonl` tem `impressao`, `caso`, `provas` e `nota`. Em `provas` vão as palavras copiadas do trecho, uma entrada
+   por falta. Vazia, confirma que falta prova.
+
+4. As tabelas:
+
+```bash
+uv run python experimentos/relatar.py resultado.jsonl --apoio apoio.jsonl
 ```
 
 Mudou a instrução do leitor ou o modelo dele, suba `VERSAO` em `julgar.py` e refaça a prova. Sem os resultados, o comando só refaz as
@@ -106,6 +114,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `medir.py` | Passa cada caso pelo núcleo, nas três condições |
 | `atacar.py` | Páginas e mensagens feitas para enganar o modelo, e mensagens com mais de uma alegação |
 | `julgar.py` | O Qwen4 lê se o trecho citado sustenta a resposta, e o código confere os números |
+| `juntar.py` | Junta as duas leituras: o Claude julga, o Qwen4 dá o alarme, e a prova copiada tem de estar no trecho |
 | `provar_leitor.py` | Mede se esse leitor lê bem, com respostas já lidas e com defeitos plantados |
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
