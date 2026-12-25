@@ -69,16 +69,38 @@ física, e guardam o que recebem: **só texto e imagem públicos, nada de conver
 
 ## Checar uma loja de anúncio
 
-Mostra a idade do endereço, se a loja está na lista do Procon-SP e o que terceiros escreveram. Não abre o site da loja, e não diz se é golpe:
+Mostra a idade do endereço, se a loja está numa lista oficial, a nota dela no Reclame Aqui e o que terceiros escreveram. Não abre o site da loja, e não
+diz se é golpe:
 
 ```bash
 uv run python experimentos/loja.py "https://loja-do-anuncio.com/produto"
 ```
 
-O modelo é o Gemini 4 Neon, da assinatura do Google: só texto público. Gasta 2 ou 3 créditos do Tavily por loja, da conta grátis do operador, e nada se a busca já foi feita antes. A chave vem do cofre desta máquina: sem ele, o
-programa para com `sem_chave`. Quando a associação tiver conta, a chave muda em `COFRE`, no começo de `busca_tavily.py`. A lista do Procon-SP fica em
-`experimentos/cache/`, só com site e data, e `--atualizar-lista` copia de novo. **Ainda dá alarme falso:** veja a
-[seção 17](../docs/avaliacao.md#17-uma-loja-de-anúncio-só-com-sinais-de-fora) antes de confiar numa resposta.
+O modelo é o Gemini 4 Neon, e a busca é a do Google, os dois pela assinatura do operador: só texto público. Só é aberta a página de site que aceita
+programas (`robots.txt`). Com `--busca tavily` a busca é a do Tavily, que gasta 2 ou 3 créditos por loja da conta grátis do operador: a chave vem do cofre
+desta máquina, e sem ele o programa para com `sem_chave`.
+
+As páginas de cada loja ficam guardadas em `experimentos/cache/abertas/`, e repetir a loja usa as mesmas. Para buscar de novo, apague o arquivo dela.
+
+As listas ficam em `experimentos/cache/`, fora do Git, só com endereço e data. Copie de novo antes de usar, porque a da Polônia muda todo dia:
+
+```bash
+uv run python experimentos/loja.py --atualizar-lista cert
+```
+
+As outras são `rj`, de novembro de 2024, e `sp`, que gasta um crédito do Tavily.
+
+**Cada fonte é um plugin.** Para ver as ligadas e o que falta para ligar as outras:
+
+```bash
+uv run python experimentos/loja.py --fontes
+```
+
+Para pôr uma fonte nova, escreva uma função que recebe a loja e os `Meios` e devolve uma `Colheita`, e acrescente a linha dela em `FONTES`, no `loja.py`. Ela
+passa a valer na checagem e aparece sozinha em `para_o_agente()`, a lista de ferramentas. As regras estão na
+[arquitetura](../docs/arquitetura.md#fontes-como-plugins).
+
+Veja a [seção 17](../docs/avaliacao.md#17-uma-loja-de-anúncio-só-com-sinais-de-fora) antes de confiar numa resposta.
 
 ## Ler se o trecho sustenta a resposta
 
@@ -169,6 +191,9 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
 | `desenhar.py` | Desenha as imagens de teste, com `uv run --with pillow`. Só no macOS, por causa das letras. As imagens não ficam no repositório |
 | `loja.py` | Junta os sinais de fora sobre uma loja, monta a resposta e mede com lojas ruins, boas e páginas plantadas |
+| `fontes.py` | O encaixe das fontes: o registro, a consulta a todas e a versão delas como ferramentas de um agente |
+| `listas.py` | Copia as três listas oficiais, só com endereço e data |
+| `busca_aberta.py` | Acha páginas pela busca do Google e abre só as de sites que aceitam programas |
 | `busca_tavily.py` | A busca no índice do Tavily. Não pede que ele abra endereço, e para antes de gastar a reserva do mês |
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
