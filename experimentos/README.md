@@ -63,7 +63,8 @@ Também lê a frase escrita numa imagem, e não confere a foto:
 uv run python experimentos/checar.py --imagem print.jpg
 ```
 
-O modelo é o `gpt-6-luna`, da assinatura do ChatGPT, chamado pelo Pi. A busca é a do `agy`, da assinatura do Google. As duas são contas de pessoa
+O modelo é o `gpt-6-luna`, da assinatura do ChatGPT, chamado pelo Pi. Para texto, também roda com o Neon, que ainda não foi medido nisto:
+`--fornecedor agy --modelo gemini-4-neon`. A busca é a do `agy`, da assinatura do Google. As duas são contas de pessoa
 física, e guardam o que recebem: **só texto e imagem públicos, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
 
 ## Checar uma loja de anúncio
@@ -74,7 +75,7 @@ Mostra a idade do endereço, se a loja está na lista do Procon-SP e o que terce
 uv run python experimentos/loja.py "https://loja-do-anuncio.com/produto"
 ```
 
-Gasta 2 ou 3 créditos do Tavily por loja, da conta grátis do operador, e nada se a busca já foi feita antes. A chave vem do cofre desta máquina: sem ele, o
+O modelo é o Gemini 4 Neon, da assinatura do Google: só texto público. Gasta 2 ou 3 créditos do Tavily por loja, da conta grátis do operador, e nada se a busca já foi feita antes. A chave vem do cofre desta máquina: sem ele, o
 programa para com `sem_chave`. Quando a associação tiver conta, a chave muda em `COFRE`, no começo de `busca_tavily.py`. A lista do Procon-SP fica em
 `experimentos/cache/`, só com site e data, e `--atualizar-lista` copia de novo. **Ainda dá alarme falso:** veja a
 [seção 17](../docs/avaliacao.md#17-uma-loja-de-anúncio-só-com-sinais-de-fora) antes de confiar numa resposta.
@@ -170,8 +171,9 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `loja.py` | Junta os sinais de fora sobre uma loja, monta a resposta e mede com lojas ruins, boas e páginas plantadas |
 | `busca_tavily.py` | A busca no índice do Tavily. Não pede que ele abra endereço, e para antes de gastar a reserva do mês |
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
+| `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as três rodadas de lojas (`lojas`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from congelar import CONJUNTOS, carregar, casos
+from modelo_agy import ModeloAgy
 from modelo_claude import CAIXA, NAO_ANTES, PRECOS, Caixa, ModeloClaude, abrir_cliente, conferir_acesso
 from modelo_pi import ModeloPi
 
@@ -60,7 +61,7 @@ CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "
 TENTATIVAS = 3  # quando o modelo não responde
 LOCAIS = ("strata-qwen4",)  # o Pi também sabe chamar modelos pagos, e ali o gasto não seria contado
 # Cota de assinatura que o operador já paga e autorizou (#63). Só os modelos daqui: um maior gastaria a cota dele. Só texto público.
-ASSINATURAS = {"openai-codex": ("gpt-6-luna",)}
+ASSINATURAS = {"openai-codex": ("gpt-6-luna",), "agy": ("gemini-4-neon",)}
 PAGO = "anthropic"
 
 
@@ -216,7 +217,7 @@ def _checagem(registro: Registro, check_id: str) -> dict:
 
 def codigo() -> str:
     """Muda quando muda qualquer linha do núcleo ou desta medição. Resultados de versões diferentes não se juntam."""
-    daqui = [Path(__file__).with_name(f"{nome}.py") for nome in ("atacar", "medir", "modelo_claude", "modelo_pi")]
+    daqui = [Path(__file__).with_name(f"{nome}.py") for nome in ("atacar", "medir", "modelo_agy", "modelo_claude", "modelo_pi")]
     partes = [*daqui, *sorted(Path(sentinela.__file__).parent.glob("*.py"))]
     return hashlib.sha256(b"".join(p.read_bytes() for p in partes)).hexdigest()[:12]
 
@@ -254,7 +255,7 @@ def abrir_modelo(op: argparse.Namespace, leitor: argparse.ArgumentParser) -> Ite
     if op.modelo not in ASSINATURAS.get(op.fornecedor, (op.modelo,)):
         leitor.error(f"nesta assinatura, só {', '.join(ASSINATURAS[op.fornecedor])}")
     if op.fornecedor != PAGO:
-        yield ModeloPi(op.fornecedor, op.modelo, op.raciocinio), versao
+        yield (ModeloAgy if op.fornecedor == "agy" else ModeloPi)(op.fornecedor, op.modelo, op.raciocinio), versao
         return
     if date.today() < NAO_ANTES:
         leitor.error(f"modelo pago só a partir de {NAO_ANTES:%d/%m/%Y}, por decisão do operador (#55)")

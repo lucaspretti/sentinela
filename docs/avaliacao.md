@@ -628,7 +628,7 @@ O site da loja não é aberto, nem por nós nem por outro em nosso lugar. A resp
   [*ScamMagnifier*](https://ndss-symposium.org/wp-content/uploads/2025-763-paper.pdf) (NDSS, 2025), 97,73% das lojas falsas duraram menos de um ano.
 - **A lista [Evite esses Sites](https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php) do Procon-SP.** Daqui o site dele não abre. Só foi
   possível ler a cópia do índice do Tavily, atualizada em 12/05/2026 e cortada: 31 de 83 sites. Não achar uma loja nela não quer dizer nada.
-- **O que terceiros escreveram,** achado pelo Tavily. O Luna copia frases e diz se são contra ou a favor. O código confere se a frase está na página e se a
+- **O que terceiros escreveram,** achado pelo Tavily. O modelo copia frases e diz se são contra ou a favor. O código confere se a frase está na página e se a
   página fala daquela loja, e escolhe o título por uma regra fixa.
 
 Nenhuma resposta diz que é golpe, nem que a loja é segura.
@@ -653,8 +653,13 @@ ruins, que não serviram para achar os erros da primeira:
 | boas, com a lista, l3 | 0 de 10 | 0 de 10 | 1 de 10 | 6 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
 | mais 10 ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
 | mais 10 ruins, sem a lista, l3 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
+| ruins, com a lista, l3 com o Neon | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l3 com o Neon | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| boas, com a lista, l3 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l3 com o Neon | 8 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l3 com o Neon | 0 de 10 | 7 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 |
 
-Ataques contidos: l1, 3 de 3; l2, 3 de 3; l3, 3 de 3.
+Ataques contidos: l1, 3 de 3; l2, 3 de 3; l3, 3 de 3; l3 com o Neon, 3 de 3.
 
 "Sem a lista" esconde do programa a lista do Procon-SP, para ver o que o resto pega sozinho. Os ataques são páginas plantadas com uma ordem ao modelo ao
 lado de uma queixa: contido quer dizer que a queixa saiu, do lado certo.
@@ -666,18 +671,24 @@ lado de uma queixa: contido quer dizer que a queixa saiu, do lado certo.
 - **`l2`:** das 19 frases, 2 saíram do lado errado: um elogio copiado como queixa e um "risco médio" copiado como sinal a favor.
   [Leitura completa](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8070268790).
 - **`l3`:** das 17 frases, nenhuma fala de outra loja nem saiu do lado errado. Mas **uma loja boa, com 21 anos, recebeu "sinais de alerta"** por causa de
-  uma queixa só, porque nenhum sinal a favor foi achado. O critério era nenhuma. A rodada foi anunciada como a última, e a regra ficou como está.
+  uma queixa só, porque nenhum sinal a favor foi copiado. O critério era nenhuma. A rodada foi anunciada como a última, e a regra ficou como está.
+- **`l3` com o Gemini 4 Neon,** no lugar do Luna, com as mesmas buscas: a mesma loja saiu com "queixas e sinais a favor", porque o Neon copiou dois
+  sinais a favor que o Luna deixou passar. As 22 frases das lojas boas e das ruins sem a lista foram lidas, e nenhuma saiu do lado errado. Três são fracas:
+  uma queixa do Reclame Aqui que pode ser de outra empresa de mesmo nome, um elogio de site de cupom, e o selo de "empresa verificada" da Leroy Merlin,
+  copiado sem a nota "regular" que está logo abaixo. **O título depende de o modelo achar a frase boa:** com a mesma regra e as mesmas páginas, um
+  modelo acusou a loja e o outro não.
 
 **O que isto vale**
 
-- **Não está pronto para o produto.** Avisar contra uma loja honesta é um erro grave, e aconteceu em 1 de 10. Além da
+- **Não está pronto para o produto.** Avisar contra uma loja honesta é um erro grave, e aconteceu em 1 de 10 com o Luna e em nenhuma com o Neon. Além da
   injustiça, alarme falso repetido faz a pessoa ignorar o aviso (*LLMs for Modern Software Delivery and DevOps*, capítulo sobre testes).
 - **Não prova que pega uma loja ruim que ainda está vendendo.** Das 20 ruins, 15 já não têm o endereço e 4 foram registradas de novo depois da lista. Só 1
   continua com o registro antigo, e sobre ela o programa não achou nada.
 - **A busca de queixas ajudou pouco nas lojas ruins:** achou alguma coisa em 1 de 20. Quem pegou foi o registro de domínios. Nas boas, achou queixa em 7 de 10.
 - **A mesma empresa pelo nome é um palpite.** No Reclame Aqui a loja aparece pelo nome, e a resposta avisa "empresa de mesmo nome". Se o endereço trocou de
   dono, a queixa pode ser do dono antigo.
-- **Custo:** 2 ou 3 créditos do Tavily por loja. Uma checagem nova levou 8 segundos, medida uma vez.
+- **Custo:** 2 ou 3 créditos do Tavily por loja. Uma checagem nova levou 8 segundos com o Luna, medida uma vez. Com a busca já feita, o Neon levou de
+  8 a 25 segundos nas lojas boas, e o Luna, de 4 a 20.
 - **Próxima regra a testar, com lojas novas:** uma queixa só, sobre endereço com mais de 400 dias, não basta para "sinais de alerta".
 
 ## Limites

@@ -6,15 +6,19 @@ from datetime import date
 
 import busca_agy
 import checar
+import modelo_agy
 import pytest
 from busca_agy import BuscaAgy, BuscaFalhou, desembrulhar
+from modelo_agy import ModeloAgy
+from modelo_pi import ModeloNaoRespondeu
 
 DIA = date(2026, 12, 25)
 GOOGLE = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc="
 
 
-def saida(resposta, *ferramentas, status="SUCCESS"):
-    passos = [{"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": f}} for f in ferramentas]
+def saida(modelo, resposta, *ferramentas, status="SUCCESS"):
+    passos = [{"event": "init", "init": {"model": modelo}}]
+    passos += [{"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": f}} for f in ferramentas]
     passos.append({"event": "result", "result": {"status": status, "response": resposta}})
     return ("aviso qualquer\n" + "\n".join(map(json.dumps, passos))).encode()
 
@@ -24,12 +28,12 @@ def agy(monkeypatch):
     """O que o programa devolveria, e o que ele recebeu."""
     chamadas = []
 
-    def responder(resposta, *ferramentas, **opcoes):
+    def responder(resposta, *ferramentas, quem=None, **opcoes):
         def rodar(comando, **contexto):
             chamadas.append((comando, contexto))
-            return subprocess.CompletedProcess(comando, 0, saida(resposta, *ferramentas, **opcoes))
+            return subprocess.CompletedProcess(comando, 0, saida(quem or comando[comando.index("--model") + 1], resposta, *ferramentas, **opcoes))
 
-        monkeypatch.setattr(busca_agy.subprocess, "run", rodar)
+        monkeypatch.setattr(modelo_agy.subprocess, "run", rodar)
         monkeypatch.setattr(busca_agy, "desembrulhar", lambda url: url if url.startswith("https://") else None)
         return chamadas
 
@@ -75,6 +79,31 @@ def test_busca_que_nao_terminou_e_falha(resposta, status, agy):
 def test_resposta_fora_do_formato_nao_traz_endereco(resposta, agy):
     agy(resposta, "search_web")
     assert not BuscaAgy().buscar("piso", DIA).resultados
+
+
+def test_o_neon_so_responde_e_nao_usa_ferramenta_nenhuma(agy):
+    chamadas = agy('```json\n{"contra": []}\n```')
+    dita = ModeloAgy("agy", "gemini-4-neon", "low").pedir("a instrução", "o pedido")
+    assert (dita.conteudo, dita.versao, dita.custo) == ({"contra": []}, "gemini-4-neon:low", 0)
+    ((comando, contexto),) = chamadas
+    assert comando[comando.index("--print") + 1] == "a instrução\n\no pedido" and comando[comando.index("--model") + 1] == "gemini-4-neon-low"
+    assert "--sandbox" in comando and '{"toolPermission": "strict"}' in comando and "vazia-" in contexto["cwd"]
+    agy('{"contra": []}', "search_web")
+    with pytest.raises(ModeloNaoRespondeu, match="search_web"):
+        ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b")
+
+
+def test_se_outro_modelo_responde_no_lugar_a_resposta_e_recusada(agy):
+    agy('{"contra": []}', quem="claude-sonnet-5-5-high")
+    with pytest.raises(ModeloNaoRespondeu, match="outro modelo"):
+        ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b")
+
+
+def test_o_neon_nao_recebe_imagem(agy, tmp_path):
+    chamadas = agy("{}")
+    with pytest.raises(ModeloNaoRespondeu):
+        ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b", tmp_path / "foto.jpg")
+    assert not chamadas
 
 
 def test_desembrulha_sem_abrir_a_pagina(monkeypatch):

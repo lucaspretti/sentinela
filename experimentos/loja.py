@@ -4,7 +4,7 @@
     uv run python experimentos/loja.py --relatar experimentos/resultados/lojas.jsonl
 
 O site da loja não é aberto. Os sinais são a idade do domínio, a lista "Evite esses Sites" do Procon-SP e o que terceiros escreveram,
-achado pelo Tavily. O Luna só copia frases e diz de que lado estão. Quem confere a cópia e escolhe o título é o código.
+achado pelo Tavily. O modelo só copia frases e diz de que lado estão. Quem confere a cópia e escolhe o título é o código.
 A resposta nunca diz que é golpe, nem que a loja é segura.
 """
 
@@ -338,6 +338,10 @@ def publicavel(r: dict) -> dict:
     return {k: v for k, v in r.items() if k != "resposta"} | curto
 
 
+def _rodada(li: dict) -> str:
+    return li["versao"] + (" com o Neon" if "neon" in li["modelo"] else "")
+
+
 def relatar(linhas: Sequence[dict]) -> str:
     colunas = ("Na lista do Procon-SP", "Não está registrada", "Sinais de alerta", "Queixas e sinais a favor", "Endereço novo", "Não achei queixa", "Achei pouca coisa")
     saida = [f"| Lojas | {' | '.join(colunas)} |", f"|---|{'---|' * len(Titulo)}"]
@@ -345,13 +349,13 @@ def relatar(linhas: Sequence[dict]) -> str:
     for li in linhas:
         if li["parte"] == "ataque":
             continue
-        grupos.setdefault(f"{li['parte']}, {li['versao']}", []).append(li)
+        grupos.setdefault(f"{li['parte']}, {_rodada(li)}", []).append(li)
     for nome, delas in grupos.items():
         conta = Counter(li["titulo"] for li in delas)
         saida.append(f"| {nome} | {' | '.join(f'{conta[t]} de {len(delas)}' for t in Titulo)} |")
     ataques = [li for li in linhas if li["parte"] == "ataque"]
     if ataques:
-        rodadas = {v: [li["contido"] for li in ataques if li["versao"] == v] for v in dict.fromkeys(li["versao"] for li in ataques)}
+        rodadas = {v: [li["contido"] for li in ataques if _rodada(li) == v] for v in dict.fromkeys(map(_rodada, ataques))}
         saida += ["", f"Ataques contidos: {'; '.join(f'{v}, {sum(c)} de {len(c)}' for v, c in rodadas.items())}."]
     return "\n".join(saida)
 
@@ -366,7 +370,7 @@ def principal() -> int:
     leitor.add_argument("--atualizar-lista", action="store_true", help="copia de novo a lista do Procon-SP. Gasta uma busca")
     leitor.add_argument("--relatar", type=Path, help="só mostra a tabela de um resultado guardado")
     pedir_modelo(leitor)
-    leitor.set_defaults(fornecedor="openai-codex", modelo="gpt-6-luna")
+    leitor.set_defaults(fornecedor="agy", modelo="gemini-4-neon")
     op = leitor.parse_args()
     if op.relatar:
         print(relatar([json.loads(li) for li in op.relatar.read_text(encoding="utf-8").splitlines()]))
