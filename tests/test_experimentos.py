@@ -705,8 +705,9 @@ def test_prova_so_conta_se_chegar_inteira():
 
 def test_fatos_do_teste_de_entrega_estao_completos():
     fatos = relatar.ler_linhas(entregar.FATOS)
-    assert len({f["id"] for f in fatos}) == len(fatos) == 23
-    assert all(f["provas"] and f["consultas"] and f["url"].startswith("http") for f in fatos)
+    assert len({f["id"] for f in fatos}) == len(fatos) == 30
+    assert all(f["provas"] and f["url"].startswith("http") for f in fatos)
+    assert [f["id"] for f in fatos if not f["consultas"]] == [f"trecho-{n}" for n in range(24, 31)]  # sorteados na #76
 
 
 @pytest.mark.parametrize(
