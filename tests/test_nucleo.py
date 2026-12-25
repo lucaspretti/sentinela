@@ -243,7 +243,7 @@ LONGA = "O texto da notícia começa aqui, com uma linha comprida o bastante par
     [
         ("Outro título - Site", f"Menu\nBusca\nEntrar\nManchete\nPor Fulano\n{LONGA}\nFim", f"Outro título - Site\nManchete\nPor Fulano\n{LONGA}\nFim"),
         ("", f"{LONGA}\nFim", f"{LONGA}\nFim"),
-        ("Site", "Só\nlinhas\ncurtas", "Site\nSó\nlinhas\ncurtas"),  # título curto demais para procurar
+        ("Site", "Só\nlinhas do Site\ncurtas", "Site\nSó\nlinhas do Site\ncurtas"),  # título curto demais para procurar
         ("Título", "", "Título"),
     ],
 )

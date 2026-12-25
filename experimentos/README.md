@@ -49,6 +49,17 @@ uv run python experimentos/ordem.py --repeticoes 3 --saida ordem.jsonl
 
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
+## Checar um link ou uma frase
+
+Mostra a resposta que o Sentinela mandaria, com a internet de verdade. Não envia nada a ninguém:
+
+```bash
+uv run python experimentos/checar.py "https://exemplo.gov.br/noticia"
+```
+
+O modelo é o `gpt-6-luna`, da assinatura do ChatGPT, chamado pelo Pi. A busca é a do `agy`, da assinatura do Google. As duas são contas de pessoa
+física, e guardam o que recebem: **só texto público, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
+
 ## Ler se o trecho sustenta a resposta
 
 Dois leitores, um da família Claude e o Qwen4 local, leem o mesmo texto sem saber qual modelo respondeu. O Claude julga, e o Qwen4 dá o
@@ -133,9 +144,11 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
-| `modelo_pi.py` | Chama o modelo local |
+| `checar.py` | Checa um link ou uma frase do começo ao fim, com a internet de verdade |
+| `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
+| `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna (`modelos-luna`, só desenvolvimento), os links checados (`links`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
