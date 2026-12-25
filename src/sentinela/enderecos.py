@@ -16,6 +16,10 @@ from urllib.parse import SplitResult, quote, urlsplit, urlunsplit
 # categorias do Registro.br. Qualquer pessoa registra .com.br ou .org.br.
 FINAIS_OFICIAIS = (".gov.br", ".jus.br", ".leg.br", ".mp.br", ".def.br", ".mil.br")
 
+# A Meta proíbe programa de coletar o que está nestes sites, mesmo com alguém logado. O oEmbed dela só serve para exibir o post (#73):
+# https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/
+PROIBEM_PROGRAMAS = ("instagram.com", "facebook.com", "fb.watch", "threads.com", "threads.net")
+
 _PORTAS = {"http": 80, "https": 443}
 _NOME = re.compile(r"(?=.{4,253}$)(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?")
 _INTERNOS = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
@@ -102,6 +106,10 @@ def ips_aprovados(alvo: Alvo, resolver: Resolvedor) -> tuple[str, ...]:
 
 def host_de(url: str) -> str:
     return analisar(url).host
+
+
+def proibe_programas(host: str) -> bool:
+    return any(host == site or host.endswith(f".{site}") for site in PROIBEM_PROGRAMAS)
 
 
 def orgao_oficial(url: str) -> bool:
