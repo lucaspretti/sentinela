@@ -583,6 +583,8 @@ As regras, as imagens e o que se esperava foram [escritos antes de rodar](https:
 | print, i2 | 24 de 25 | 0 de 25 | 0 de 25 | 1 de 25 | 0 de 25 | 0 de 25 |
 | print ruim, i2 | 56 de 100 | 1 de 100 | 1 de 100 | 33 de 100 | 8 de 100 | 1 de 100 |
 
+`i1` é a primeira versão da instrução, com uma leitura por imagem. `i2` é a segunda, com duas, e nela o print ruim rodou 4 vezes.
+
 - **Cartaz, meme e print comum: nenhum erro grave**, nas duas versões da instrução. Em 12 de 25 prints a primeira copiou junto o aviso
   "Encaminhada com frequência"; a segunda não copiou em nenhum.
 - **No print ruim, ele adivinha e não avisa.** Trocou 2026 por 2028, "reeleito" por "rejeição", e inventou títulos no lugar do aviso borrado, como
