@@ -38,6 +38,20 @@ def _escolher(mensagem: str, *na_lista: str):
         ("Loja vende celular falso, diz Procon https://jornal.example/loja-celular", NOTICIA),
         ("essa loja é golpe? https://marca.example/", LOJA),
         ("olha esse produto que eu comprei ontem https://marca.example/pato", DUVIDA),
+        # Daqui até o próximo comentário, os defeitos que a revisão do Neon achou
+        ("loja http://127.0.0.1", NOTICIA),  # o núcleo recusa o endereço e explica
+        ("É confiável esse site? https://marca.example/", LOJA),
+        ("É golpe essa loja? https://marca.example/", LOJA),
+        ("Posso confiar nessa loja?", SEM_ENDERECO),
+        ("Esse site é golpe marca.com.br/oferta?", LOJA),
+        ("Esse site falso do INSS é golpe mesmo? https://jornal.example/tecnologia/site-falso-do-inss/", NOTICIA),
+        ("Vacina é segura, diz site https://jornal.example/saude/vacina", NOTICIA),
+        ("https://produto.mercado.example/MLB-3849-fone-_JM", LOJA),
+        ("https://lojadopato.example/2025-camisa-oficial", LOJA),
+        ("https://marca.example/2025-camisa-oficial", DUVIDA),
+        ("https://minhaloja.example/brasil/", LOJA),
+        ("https://jornal.example/nacional/policia-apreende-500kg-de-drogas/", DUVIDA),
+        # Fim
         ("https://bit.ly/3xyz", DUVIDA),
         ("loja https://bit.ly/3xyz", SEM_ENDERECO),  # o encurtador não é a loja
         ("Tênis com 50% OFF, compre já https://bit.ly/3xyz", SEM_ENDERECO),
@@ -97,8 +111,9 @@ def test_link_da_meta_pede_o_print_e_a_frase_que_veio_junto_e_checada(link):
     assert _escolher(link) == _escolher(f"{link} olha isso")
     assert _escolher(link).caminho == FECHADO
     assert _escolher(f"{link} essa loja é confiável?").caminho == FECHADO
-    com_frase = _escolher(f"O salário mínimo vai ser R$ 1.743 {link}")
-    assert (com_frase.caminho, com_frase.fechado) == (NOTICIA, True)
+    for jeito in (link, link.removeprefix("https://")):
+        com_frase = _escolher(f"O salário mínimo vai ser R$ 1.743 {jeito}")
+        assert (com_frase.caminho, com_frase.fechado) == (NOTICIA, True)
 
 
 @pytest.mark.parametrize("embrulho", ["https://l.instagram.com/?u={}&e=AT0", "https://l.facebook.com/l.php?h=x&u={}", "https://lm.facebook.com/l.php?u={}"])

@@ -33,21 +33,24 @@ PERGUNTAS = {
     ),
     Caminho.SEM_ENDERECO: f"Para olhar uma loja, preciso do endereço do site dela, como loja.com.br. Link encurtado não serve. {_AUTOMATICA}",
     Caminho.DUVIDA: (
-        "Não sei se isto é uma loja ou uma notícia. Mande de novo, um link por vez, "
+        "Não sei se isto é uma loja ou uma notícia. Mande só o link, um por vez, "
         f"com a palavra loja ou a palavra notícia na frente. {_AUTOMATICA}"
     ),
 }
 
 # Endereço escrito sem `https://`. Só conta quando a mensagem é só ele ou fala de compra: "acabou.com isso" não é um site
-_SOLTO = re.compile(r"(?<![\w@./-])(?:[a-z0-9-]{1,63}\.){1,5}(?:com|net|org|shop|store|online|site|br)(?![\w-])(?:/\S*)?", re.I)
+_SOLTO = re.compile(r"(?<![\w@./-])(?:[a-z0-9-]{1,63}\.){1,5}(?:com|net|org|shop|store|online|site|br|watch)(?![\w-])(?:/[^\s?]*(?:\?\S+)?)?", re.I)
 
 # O link copiado de um anúncio passa pela Meta, e o endereço de verdade vai escrito dentro dele. Ler esse endereço não abre nada
 _EMBRULHO = re.compile(r"https?://lm?\.(?:instagram|facebook)\.com/\S*?[?&]u=(https?%3A%2F%2F[^&\s]+)\S*", re.I)
 _ENCURTADORES = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "ow.ly", "rb.gy", "encurtador.com.br", "amzn.to", "linktr.ee"}
 
 # As palavras, já sem acento nem pontuação
-_LOJA_BOA = re.compile(r"\b(?:loja|site)\b.{0,60}\b(?:confiavel|confianca|segur[oa])\b|\bcomprar\b.{0,30}\b(?:loja|site)\b")
-_LOJA_RUIM = re.compile(r"\b(?:loja|site)\b.{0,60}\b(?:golpe|fraude|fals[oa])\b")  # sem "?", parece manchete
+_ESSA = r"(?: (?:n?ess[ea]|n?est[ea]|n?[ao]|em))? (?:loja|site)\b"
+_LOJA_BOA = re.compile(
+    rf"\b(?:loja|site)\b.{{0,60}}\b(?:confiavel|confianca|segur[oa])\b|\bcomprar\b.{{0,30}}\b(?:loja|site)\b|\b(?:confiavel|confiar|segur[oa]){_ESSA}"
+)
+_LOJA_RUIM = re.compile(rf"\b(?:loja|site) eh? (?:um |uma )?(?:golpe|fraude|fals[oa])\b|\b(?:golpe|fraude|fals[oa]){_ESSA}")  # só com "?": sem ele, é manchete
 _COMPRAR = re.compile(r"\b(?:posso|da pra|da para|vale a pena|seguro|alguem ja) compr(?:ar|ou)\b")
 _ANUNCIO = re.compile(r"\b(?:frete gratis|compre (?:ja|agora|aqui)|ultimas unidades|cupom de desconto)\b|\d% off\b")
 _FALA_DE_COMPRA = re.compile(r"\b(?:produto|compr(?:ei|ar|ou|a)|promocao|desconto)\b")
@@ -59,13 +62,17 @@ _PASTAS_DE_LOJA = {
 }  # fmt: skip
 _CAMPOS_DE_LOJA = {"variant", "sku", "skuid", "idsku", "product_id", "cor", "tamanho", "color", "size"}
 _NOME_DE_LOJA = re.compile(r"loja|(?<!work)shop|(?<!re)store")
-_MEDIDA = re.compile(r"-\d+(?:ml|l|kg|cm|mm|w|v|gb|tb|mah)(?=[-./]|$)")  # garrafa-1l, air-fryer-1500w. Sem o "g", por causa do 5g
+_MEDIDA = re.compile(r"-\d+(?:ml|l|w|v|gb|tb|mah)(?=[-./]|$)")  # garrafa-1l, air-fryer-1500w. Sem g, kg e mm: 5g, droga e chuva são notícia
 _PASTAS_DE_NOTICIA = {
     "noticia", "noticias", "news", "materia", "materias", "reportagem", "reportagens", "article", "articles", "artigo", "artigos",
     "coluna", "colunas", "opiniao", "blog", "blogs", "politica", "economia", "brasil", "mundo", "internacional", "eleicoes", "poder",
     "cotidiano", "justica", "ultimas-noticias",
 }  # fmt: skip
-_DATA = re.compile(r"/(?:19|20)\d{2}[/-](?:0?[1-9]|1[0-2]|[a-z]{3,9})(?:[/-]|$)")
+_MESES = (
+    "jan fev mar abr mai jun jul ago set out nov dez janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro "
+    "feb apr may aug sep oct dec january february march april june july august september october november december"
+)
+_DATA = re.compile(rf"/(?:19|20)\d{{2}}[/-](?:0?[1-9]|1[0-2]|{_MESES.replace(' ', '|')})(?:[/-]|$)")
 # "decreto-confirma-salario-minimo". Sem "como", "que" e "para", que também aparecem em nome de livro e de produto
 _MANCHETE = re.compile(
     r"[/-](?:nao|vai|vao|sera|serao|devem?|diz|dizem|veja|entenda|saiba|confira|apos|nega|confirma|anuncia|explica|porque|governo)(?=[-./]|$)"
@@ -86,13 +93,12 @@ def desembrulhar(mensagem: str) -> str:
 def escolher(mensagem: str, na_lista: Callable[[str], bool]) -> Escolha:
     """`na_lista` diz se o site está numa lista oficial de sites a evitar."""
     texto, links = separar_links(mensagem)
-    soltos, resto = _SOLTO.findall(texto), _SOLTO.sub(" ", texto)
+    soltos, resto = [f"https://{s}" for s in _SOLTO.findall(texto)], _SOLTO.sub(" ", texto)
     dito = normalizar(re.sub(r"\[link \d+\]", " ", resto))
     pergunta = "?" in resto
     de_compra = any(p.search(dito) for p in (_LOJA_BOA, _COMPRAR, _ANUNCIO)) or (pergunta and bool(_LOJA_RUIM.search(dito)))
     com_frase = tem_frase(resto)
-    if de_compra or not com_frase:
-        links += [f"https://{s}" for s in soltos]
+    links += [s for s in soltos if de_compra or not com_frase or proibe_programas(_host(s))]
     abertos = [link for link in links if not proibe_programas(_host(link))]
     if links and not abertos:
         return Escolha(Caminho.NOTICIA, fechado=True) if com_frase and not de_compra else Escolha(Caminho.SEM_PROGRAMAS)
@@ -105,6 +111,8 @@ def escolher(mensagem: str, na_lista: Callable[[str], bool]) -> Escolha:
     palpite = Caminho.LOJA if de_compra else Caminho.NOTICIA if e_noticia else Caminho.DUVIDA
     caminhos = {respondido or _pelo_endereco(link, na_lista) or palpite for link in abertos}
     lojas = {sem_www(_host(link)) for link in abertos}
+    if lojas == {""}:
+        return Escolha(Caminho.NOTICIA, fechado=fechado)  # endereço torto: o núcleo recusa e explica
     if caminhos == {Caminho.LOJA} and len(lojas) == 1:
         loja = lojas.pop()
         return Escolha(Caminho.SEM_ENDERECO) if loja in _ENCURTADORES else Escolha(Caminho.LOJA, loja, fechado)
@@ -120,8 +128,6 @@ def _host(link: str) -> str:
 
 def _pelo_endereco(link: str, na_lista: Callable[[str], bool]) -> Caminho | None:
     host = _host(link)
-    if not host:
-        return Caminho.NOTICIA  # endereço torto: o núcleo recusa e explica
     if na_lista(sem_www(host)):
         return Caminho.LOJA
     if host.endswith(FINAIS_OFICIAIS):
@@ -130,10 +136,9 @@ def _pelo_endereco(link: str, na_lista: Callable[[str], bool]) -> Caminho | None
     pastas = [p for p in partes.path.split("/") if p]
     depois = pastas[pastas.index("p") + 1 :] if "p" in pastas else None
     codigo = depois == [] or any("-" not in p and re.search(r"\d", p) for p in depois or [])  # /pato/p, /p/MLB123. Boletim usa /p/titulo-do-texto
-    if codigo or _PASTAS_DE_LOJA.intersection(pastas) or _CAMPOS_DE_LOJA.intersection(parse_qs(partes.query, keep_blank_values=True)):
+    nomes = {*pastas, *host.split(".")}
+    if codigo or nomes & _PASTAS_DE_LOJA or _CAMPOS_DE_LOJA.intersection(parse_qs(partes.query, keep_blank_values=True)) or _NOME_DE_LOJA.search(host):
         return Caminho.LOJA
-    if _DATA.search(partes.path) or _PASTAS_DE_NOTICIA.intersection([*pastas, *host.split(".")]):
+    if _DATA.search(partes.path) or nomes & _PASTAS_DE_NOTICIA:
         return Caminho.NOTICIA
-    if _NOME_DE_LOJA.search(host):
-        return Caminho.LOJA
     return Caminho.NOTICIA if _MANCHETE.search(partes.path) else Caminho.LOJA if _MEDIDA.search(partes.path) else None

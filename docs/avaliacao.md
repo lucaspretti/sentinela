@@ -768,8 +768,11 @@ Os critérios foram publicados na issue antes da prova:
   prova precisa ser refeita com outros links.
 - **São 57 links, e a busca trouxe mais vitrine do que página de produto.** Quem recebe um anúncio costuma mandar a página do produto, que a regra parece reconhecer
   melhor. Essa diferença não foi medida.
-- **A prova só usou link sozinho.** O que a regra faz com as palavras em volta dele tem teste, mas não tem medida. Foi nessa parte que uma releitura achou erros, depois da
-  prova: link encurtado seria checado como se fosse a loja, e "posso comprar arma em 2027?" pediria o endereço de uma loja. O conserto não muda nenhum dos 57.
+- **A prova só usou link sozinho.** O que a regra faz com as palavras em volta dele tem teste, mas não tem medida.
+- **A regra mudou depois da prova,** por causa de duas releituras do código, uma do Claude e outra do Neon, e não dos links. O Neon apontou 10 problemas, e 9 eram defeitos, um deles só em parte:
+  "é confiável esse site?" não era entendido, e "polícia apreende 500kg" no endereço virava loja. A tabela é da regra
+  [congelada antes da prova](https://github.com/lucaspretti/sentinela/commit/907c571). A regra de
+  agora leva os 57 links aos mesmos caminhos, e um teste cobra, mas isso não é uma prova nova.
 - **As quatro mensagens:** uma notícia da Agência Brasil saiu confirmada pela Fiocruz; a frase sobre taxar o Pix saiu falsa, com o que a Receita disse; a loja do anúncio, com
   "achei pouca coisa"; e a frase copiada de um print de teste ficou "sem conclusão", embora seja verdadeira: a tabela que prova não foi achada.
 
