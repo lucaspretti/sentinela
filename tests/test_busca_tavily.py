@@ -93,6 +93,14 @@ def test_para_antes_de_mexer_na_reserva_do_mes(tavily):
     assert [p.caminho for p in pedidos] == ["/usage", "/search"] and busca.gastos == 1
 
 
+def test_desconta_o_que_o_saldo_do_servico_ainda_nao_contou(tavily, tmp_path):
+    tavily(usados=1000 - RESERVA - 2)
+    BuscaTavily(tmp_path).buscar("a")
+    BuscaTavily(tmp_path).buscar("b")  # outro programa, com o mesmo saldo atrasado
+    with pytest.raises(BuscaFalhou, match="cota_reservada"):
+        BuscaTavily(tmp_path).buscar("c")
+
+
 def test_busca_guardada_nao_gasta_nem_pede_a_chave(tavily, cofre, tmp_path):
     tavily([{"url": "https://a.example/", "title": "t", "content": "c"}])
     primeira = BuscaTavily(tmp_path).buscar("loja")

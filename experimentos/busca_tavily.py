@@ -14,6 +14,7 @@ import http.client
 import json
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -92,7 +93,7 @@ class BuscaTavily:
     def _pagar(self, pedido: dict) -> list:
         with self._tranca:
             if self.restam is None:
-                self.restam = self._saldo() - RESERVA
+                self.restam = self._saldo() - RESERVA - self._recentes()
             if self.restam < CREDITOS_POR_BUSCA:
                 raise BuscaFalhou("cota_reservada")
             self.restam -= CREDITOS_POR_BUSCA
@@ -108,6 +109,11 @@ class BuscaTavily:
             return int(conta["plan_limit"]) - int(conta["plan_usage"])
         except (TypeError, KeyError, ValueError):
             raise BuscaFalhou("saldo_desconhecido") from None
+
+    def _recentes(self) -> int:
+        """O saldo do Tavily demora a contar o que acabou de ser gasto: 70 buscas depois, era o mesmo. Desconta as guardadas há menos de um dia."""
+        ontem = time.time() - 86_400
+        return sum(a.stat().st_mtime > ontem for a in self.guardadas.glob("*.json")) if self.guardadas else 0
 
     def _pedir(self, metodo: str, caminho: str, corpo: dict | None = None) -> dict:
         self.chave = self.chave or ler_chave()

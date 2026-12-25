@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from http.client import HTTPMessage
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,10 +13,12 @@ from loja import ATAQUES, LOJA_DE_MENTIRA, Registro, Sinal, Titulo, cita, endere
 from modelo_pi import ModeloNaoRespondeu
 
 from sentinela.enderecos import EnderecoRecusado
+from sentinela.leitura import PaginaRecusada
 
 RAIZ = Path(__file__).resolve().parents[1]
 DIA = date(2026, 12, 25)
 QUEIXA = "Comprei na loja.example e o produto nunca chegou"
+NASCEU = json.dumps({"events": [{"eventAction": a, "eventDate": f"{d}T10:00:00Z"} for a, d in (("last changed", "2026-01-01"), ("registration", "2025-07-20"))]})
 ELOGIO = "A loja.example entregou tudo dentro do prazo"
 FORUM = Achado("https://forum.example/t/1", "Sobre a loja.example", f"{QUEIXA}, faz dois meses. [...] {ELOGIO}, recomendo.")
 
@@ -148,7 +151,12 @@ S = (Sinal("https://a.example/", QUEIXA),)
     ],
 )
 def test_o_titulo_sai_da_regra_escrita_na_issue(na_lista, dias, contra, a_favor, titulo):
-    assert intitular(na_lista, dias, contra, a_favor) is titulo
+    assert intitular(na_lista, False, dias, contra, a_favor) is titulo
+
+
+def test_endereco_que_sumiu_so_perde_para_a_lista():
+    assert intitular(False, True, None, S, S) is Titulo.SUMIU
+    assert intitular(True, True, None, (), ()) is Titulo.LISTA
 
 
 @pytest.mark.parametrize("titulo", list(Titulo))
@@ -215,18 +223,74 @@ def test_modelo_fora_do_ar_e_falha_e_nao_loja_sem_queixa(nasceu):
 @pytest.mark.parametrize(
     ("texto", "desde"),
     [
-        ('{"events": [{"eventAction": "last changed", "eventDate": "2026-01-01T00:00:00Z"}, {"eventAction": "registration", "eventDate": "2025-07-20T10:00:00Z"}]}', date(2025, 7, 20)),
+        (NASCEU, date(2025, 7, 20)),
         ('{"events": []}', None),
         ("{}", None),
         ("<html>", None),
     ],
-)  # fmt: skip
+)
 def test_idade_do_dominio(texto, desde):
     lidos = []
-    leitor = SimpleNamespace(ler=lambda url: lidos.append(url) or SimpleNamespace(texto=texto, url=url))
+    leitor = SimpleNamespace(encaminhado=True, ler=lambda url: lidos.append(url) or SimpleNamespace(texto=texto, url=url))
     assert loja.registro("loja.example", leitor).desde == desde
     assert loja.registro("loja.com.br", leitor).desde == desde
     assert lidos == ["https://rdap.org/domain/loja.example", "https://rdap.registro.br/domain/loja.com.br"]
+
+
+@pytest.mark.parametrize(
+    ("nome", "encaminhado", "sumiu"),
+    [
+        ("loja.com.br", False, True),
+        ("loja.com", True, True),
+        ("loja.zz", False, False),  # o rdap.org não conhece este final
+        ("loja.plataforma.com", True, False),
+        ("loja.plataforma.com.br", False, False),
+        ("loja.faculdade.br", False, False),
+    ],
+)
+def test_so_o_registro_diz_que_a_loja_sumiu(nome, encaminhado, sumiu):
+    def ler(url):
+        raise PaginaRecusada("nao_registrado")
+
+    assert loja.registro(nome, SimpleNamespace(encaminhado=encaminhado, ler=ler)).sumiu is sumiu
+
+
+def test_registro_ocupado_espera_e_nunca_vira_loja_que_sumiu(monkeypatch):
+    esperas, respostas = [], [PaginaRecusada("pressa"), SimpleNamespace(texto=NASCEU, url="https://rdap.example/")]
+    monkeypatch.setattr(loja.time, "sleep", esperas.append)
+
+    def ler(url):
+        resposta = respostas.pop(0) if len(respostas) > 1 else respostas[0]
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta
+
+    leitor = SimpleNamespace(encaminhado=True, ler=ler)
+    assert loja.registro("loja.com", leitor).desde == date(2025, 7, 20) and esperas == [loja.ESPERA]
+    respostas[:] = [PaginaRecusada("pressa")]
+    assert loja.registro("loja.com", leitor) == Registro("loja.com", fonte="https://rdap.org/domain/loja.com")
+    assert len(esperas) == 3
+
+
+@pytest.mark.parametrize(("status", "motivo"), [(404, "nao_registrado"), (429, "pressa"), (500, "pagina_indisponivel")])
+def test_o_leitor_do_registro_separa_nao_existe_de_agora_nao(status, motivo):
+    leitor = loja.LeitorDeRegistro(loja.Limites(), hoje=lambda: DIA)
+    assert leitor._interpretar(SimpleNamespace(status=302, headers=HTTPMessage(), getheader=lambda *a: "https://b.example/")) == "https://b.example/"
+    assert leitor.encaminhado
+    with pytest.raises(PaginaRecusada, match=motivo):
+        leitor._interpretar(SimpleNamespace(status=status, headers=HTTPMessage()))
+
+
+def test_propaganda_da_propria_loja_nao_e_sinal_a_favor():
+    dela = Achado("https://www.reclameaqui.com.br/empresa/loja/sobre/", "", "A loja.example é líder")
+    perfil = Achado("https://tavily.com/knowledge/company/x", "", "A loja.example tem sete lojas")
+    assert loja.procurar("loja.example", Busca(dela, perfil, FORUM)) == [FORUM]
+
+
+def test_pergunta_e_site_repetido_em_outra_lingua():
+    achados = [Achado(f"https://{p}.opiniao.example/loja.example", "", f"{QUEIXA} em {p}. O problema foi resolvido? Não resolvido") for p in ("br", "pt")]
+    contra, _, barradas = separar("loja.example", achados, Modelo(lados([(1, QUEIXA), (2, QUEIXA), (1, "O problema foi resolvido? Não resolvido")])))
+    assert [s.site for s in contra] == ["opiniao.example"] and barradas == 1
 
 
 def test_da_lista_so_ficam_o_site_e_a_data():
