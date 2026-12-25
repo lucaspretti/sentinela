@@ -110,6 +110,22 @@ def test_busca_guardada_nao_gasta_nem_pede_a_chave(tavily, cofre, tmp_path):
     assert de_novo.buscar("loja") == primeira and de_novo.gastos == 0 and not chamadas
 
 
+def test_dado_pessoal_de_quem_reclamou_nao_vai_para_o_disco_nem_para_o_modelo(tavily, tmp_path):
+    tavily([{"url": "https://a.example/", "title": "Maria (11) 98765-4321", "content": "Não chegou. Meu CPF é 123.456.789-09", "score": 1}, "solto"])
+    (achado,) = BuscaTavily(tmp_path).buscar("loja")
+    (guardada,) = tmp_path.iterdir()
+    assert "Não chegou" in achado.texto and "removido" in achado.texto
+    for onde in (achado.titulo + achado.texto, guardada.read_text("utf-8")):
+        assert "98765" not in onde and "456.789" not in onde
+
+
+def test_endereco_com_dado_pessoal_fica_fora(tavily):
+    boa = "https://a.example/lista?problema=0000000000001683"
+    ruins = ("https://a.example/nao-recebi-maria@exemplo.com_1", "https://a.example/x?de=maria%40exemplo.com", "https://a.example/t?tel=11987654321")
+    tavily([{"url": u} for u in (*ruins, boa)])
+    assert [a.url for a in BuscaTavily().buscar("loja")] == [boa]
+
+
 def test_pagina_inteira_nao_fica_guardada(tavily, tmp_path):
     tavily([{"url": "https://a.example/lista?x=1", "raw_content": "nome e CPF"}])
     assert BuscaTavily(tmp_path).pagina_guardada("lista", "https://a.example/lista") == "nome e CPF"
@@ -125,10 +141,16 @@ def test_endereco_estranho_ou_bloqueado_fica_fora(tavily):
 
 @pytest.mark.parametrize(
     ("resposta", "motivo"),
-    [({"status": 401}, "http_401"), ({"status": 302}, "http_302"), ({"corpo": b"<html>"}, "sem_resposta"), ({"corpo": b"[]"}, "formato_invalido")],
+    [
+        ({"status": 401, "corpo": CHAVE.encode()}, "http_401"),
+        ({"status": 302, "corpo": CHAVE.encode()}, "http_302"),
+        ({"corpo": f"<html>{CHAVE}".encode()}, "sem_resposta:JSONDecodeError"),
+        ({"corpo": b"[]"}, "formato_invalido"),
+        ({"usados": None}, "saldo_desconhecido"),
+    ],
 )
 def test_falha_do_servico_vira_codigo_nosso(resposta, motivo, tavily):
     tavily(**resposta)
-    with pytest.raises(BuscaFalhou, match=motivo) as erro:
+    with pytest.raises(BuscaFalhou) as erro:
         BuscaTavily().buscar("loja")
-    assert CHAVE not in str(erro.value)
+    assert str(erro.value) == motivo  # só o código: nada do que o serviço respondeu

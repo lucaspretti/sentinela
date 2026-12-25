@@ -12,15 +12,18 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import re
 import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 
 from medir import BLOQUEADOS
 
 from sentinela.enderecos import EnderecoRecusado, analisar
+from sentinela.filtro import filtrar, tem_dado_pessoal
 from sentinela.segredos import Segredo
 
 COFRE = ("life-secret", "get", "SAPIX_TAVILY_API_KEY")  # quando a associação tiver conta, muda só aqui
@@ -44,9 +47,16 @@ def ler_chave() -> Segredo:
 
 def _serve(url: object) -> bool:
     try:
-        return isinstance(url, str) and analisar(url).esquema == "https" and not BLOQUEADOS.search(url)
+        if not isinstance(url, str) or analisar(url).esquema != "https" or BLOQUEADOS.search(url):
+            return False
     except EnderecoRecusado:
         return False
+    return not tem_dado_pessoal(re.sub(r"0{6,}", "", unquote(url)))  # o Reclame Aqui numera assuntos com uma fila de zeros
+
+
+def _limpar(a: dict) -> dict:
+    """Quem reclama às vezes deixa telefone ou CPF na página. Sai antes de ir para o disco ou para o modelo."""
+    return {"url": a.get("url")} | {campo: filtrar(str(a.get(campo) or "")).texto for campo in ("title", "content")}
 
 
 @dataclass(frozen=True)
@@ -67,7 +77,7 @@ class BuscaTavily:
 
     def buscar(self, consulta: str, *, fora: tuple[str, ...] = (), so_em: tuple[str, ...] = (), quantos: int = 10) -> list[Achado]:
         achados = self._pesquisar(consulta, fora, so_em, quantos, inteiro=False)
-        return [Achado(a["url"], a.get("title") or "", a.get("content") or "") for a in achados]
+        return [Achado(a["url"], a["title"], a["content"]) for a in achados]
 
     def pagina_guardada(self, consulta: str, endereco: str) -> str:
         """O texto inteiro que o índice tem de uma página, se ela aparecer na busca."""
@@ -92,11 +102,11 @@ class BuscaTavily:
         if guardada and guardada.exists():
             lista = json.loads(guardada.read_text(encoding="utf-8"))
         else:
-            lista = self._pagar(pedido)
+            lista = [a if inteiro else _limpar(a) for a in self._pagar(pedido) if isinstance(a, dict)]
             if guardada:
                 guardada.parent.mkdir(parents=True, exist_ok=True)
                 guardada.write_text(json.dumps(lista, ensure_ascii=False), encoding="utf-8")
-        return [a for a in lista if isinstance(a, dict) and _serve(a.get("url"))]
+        return [a for a in lista if _serve(a.get("url"))]
 
     def _pagar(self, pedido: dict) -> list:
         with self._tranca:
