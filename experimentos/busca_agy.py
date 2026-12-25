@@ -8,17 +8,15 @@ Só texto público: a conta é de pessoa física, e o Google pode guardar o que 
 from __future__ import annotations
 
 import http.client
-import json
-import re
-import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from datetime import date
 from urllib.parse import urlsplit
 
 from medir import BLOQUEADOS
+from modelo_agy import chamar
+from modelo_pi import ModeloNaoRespondeu
 
-from sentinela.instrucoes import _dados, ler_json
+from sentinela.instrucoes import _dados
 from sentinela.tipos import RespostaDaBusca, ResultadoDeBusca
 
 EMBRULHO = "vertexaisearch.cloud.google.com"  # o Google devolve um endereço dele, que leva ao de verdade
@@ -60,26 +58,12 @@ class BuscaAgy:
 
     def buscar(self, consulta: str, ate: date) -> RespostaDaBusca:
         pedido = PEDIDO.format(consulta=_dados([consulta]), quantos=self.quantos, ate=ate)
-        with tempfile.TemporaryDirectory(prefix="vazia-") as vazia:
-            processo = subprocess.run(
-                ["agy", "--print", pedido, "--model", self.modelo, "--output-format", "stream-json", "--disable-slash-commands", "--sandbox"]
-                + ["--settings", '{"toolPermission": "strict"}', "--print-timeout", f"{self.prazo}s"],
-                stdin=subprocess.DEVNULL, capture_output=True, timeout=self.prazo + 30, cwd=vazia, check=False,
-            )  # fmt: skip
-        enderecos = self._interpretar(processo.stdout)
+        try:
+            conteudo, _ = chamar(pedido, self.modelo, self.prazo, {"search_web"})
+        except ModeloNaoRespondeu as falha:
+            raise BuscaFalhou(str(falha)) from None
+        lista = conteudo.get("enderecos") if isinstance(conteudo, dict) else None
+        enderecos = [u for u in lista if isinstance(u, str)] if isinstance(lista, list) else []
         reais = [r for e in enderecos[: self.quantos] if (r := desembrulhar(e)) and not BLOQUEADOS.search(r)]
         self.feitas.append({"consulta": consulta, "enderecos": reais})
         return RespostaDaBusca([ResultadoDeBusca(u) for u in dict.fromkeys(reais)], 0)
-
-    def _interpretar(self, saida: bytes) -> list[str]:
-        eventos = [json.loads(li) for li in saida.splitlines() if li.startswith(b"{")]
-        passos = [e["step_update"] for e in eventos if e.get("event") == "step_update"]
-        usadas = {p.get("tool_name") for p in passos if p.get("step_type") == "tool"}
-        if usadas - {"search_web"}:
-            raise BuscaFalhou(f"usou {', '.join(sorted(map(str, usadas)))}")
-        fim = next((e["result"] for e in reversed(eventos) if e.get("event") == "result"), None)
-        if not fim or fim.get("status") != "SUCCESS":
-            raise BuscaFalhou("não terminou")
-        conteudo = ler_json(re.sub(r"^```(?:json)?|```$", "", fim["response"].strip(), flags=re.M))
-        lista = conteudo.get("enderecos") if isinstance(conteudo, dict) else None
-        return [u for u in lista if isinstance(u, str)] if isinstance(lista, list) else []
