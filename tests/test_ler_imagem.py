@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import checar
 import ler_imagem
 import pytest
-from ler_imagem import AVISO, LER, NAO_LI, ImagemRecusada, comparar, ler, relatar
+from ler_imagem import AVISO, LER, NAO_LI, ImagemRecusada, comparar, concordam, ler, ler_duas_vezes, relatar
 from modelo_pi import ModeloNaoRespondeu, ModeloPi
 
 DIA = date(2026, 12, 25)
@@ -84,13 +84,35 @@ def test_nome_trocado_e_valor_trocado_sao_erros_graves():
 
 
 def test_a_tabela_traz_o_denominador_e_deixa_de_fora_o_que_nao_tinha_texto_esperado():
-    frase = "O piso é de R$ 691."
-    linhas = [
-        {"jeito": "meme", "esperado": frase, "lido": frase.upper(), "segundos": 4.0},
-        {"jeito": "meme", "esperado": frase, "lido": "O piso é de R$ 961.", "segundos": 6.0},
-        {"jeito": "foto", "esperado": None, "lido": "", "segundos": 1.0},
+    frase, trocada = "O piso é de R$ 691.", "O piso é de R$ 961."
+    leituras = [(frase.upper(), frase), (trocada, trocada), (trocada, frase), ("O piso é de R$ [ilegível].", frase), (f"Oi. {frase}", f"Oi. {frase}")]
+    linhas = [{"jeito": "meme", "esperado": frase, "lido": um, "de_novo": outro} for um, outro in leituras]
+    linhas += [{"jeito": "foto", "esperado": None, "lido": "", "de_novo": ""}, {"jeito": "uma só", "esperado": frase, "lido": trocada, "leitura": "i1"}]
+    assert relatar(linhas).splitlines()[2:] == [
+        "| meme, i2 | 1 de 5 | 1 de 5 | 1 de 5 | 1 de 5 | 0 de 5 | 1 de 5 |",
+        "| uma só, i1 | 0 de 1 | 0 de 1 | 0 de 1 | 0 de 1 | 0 de 1 | 1 de 1 |",
     ]
-    assert relatar(linhas).splitlines()[2:] == ["| meme | 1 de 2 | 0 de 2 | 0 de 2 | 1 de 2 | 0 de 2 | 4 s |"]
+
+
+def test_as_duas_leituras_sao_pedidos_separados(pi):
+    vistos = pi('{"texto": "O voto é obrigatório."}')
+    assert ler_duas_vezes(ModeloPi("f", "m"), JPEG) == ("O voto é obrigatório.",) * 2
+    assert len(vistos) == 2 and vistos[0].imagem != vistos[1].imagem
+
+
+def test_discordar_e_mudar_palavra_ou_numero_e_nao_maiuscula_nem_ponto():
+    assert concordam("O PISO É DE R$ 1.743,00!", "O piso é de R$ 1.743,00")
+    assert not concordam("Depois do turno de 2026", "Depois do turno de 2028")
+    assert not concordam("O piso é este", "O piso não é este")
+
+
+def test_se_as_duas_leituras_discordam_nada_e_checado(monkeypatch):
+    leituras = iter(["O valor mínimo passou para R$ 691.", "O valor mínimo passou para R$ 961."])
+    monkeypatch.setattr(ler_imagem, "ler", lambda *_: next(leituras))
+    monkeypatch.setattr(checar, "medir", lambda *_: pytest.fail("checou uma leitura incerta"))
+    r = checar.checar_imagem(JPEG, None, "v", None, DIA)
+    assert r["resposta"] == NAO_LI
+    assert r["mensagem"] != r["de_novo"]
 
 
 @pytest.mark.parametrize("lido", ["", "GÁS DO POVO", "O valor passou para R$ [ilegível] em outubro de 2026."])
@@ -98,9 +120,8 @@ def test_sem_frase_ou_com_trecho_ilegivel_nada_e_checado(lido, monkeypatch, pi):
     pi(json.dumps({"texto": lido}))
     monkeypatch.setattr(checar, "medir", lambda *_: pytest.fail("checou o que não foi lido"))
     r = checar.checar_imagem(JPEG, ModeloPi("f", "m"), "v", None, DIA)
-    assert r["resposta"].endswith(AVISO)
-    assert r["resposta"].startswith(NAO_LI) == ("ilegível" in lido)
-    assert "Conclusão" not in r["resposta"]
+    assert (r["resposta"] == NAO_LI) == ("ilegível" in lido)
+    assert r["resposta"].endswith("Resposta automática do Sentinela.")
 
 
 def test_a_frase_lida_segue_o_caminho_normal_e_a_resposta_avisa_que_a_foto_nao_foi_conferida(monkeypatch, pi):
@@ -115,3 +136,30 @@ def test_a_frase_lida_segue_o_caminho_normal_e_a_resposta_avisa_que_a_foto_nao_f
     r = checar.checar_imagem(JPEG, ModeloPi("f", "m"), "v", SimpleNamespace(feitas=[]), DIA)
     assert vistos["alegacao"] == "O valor mínimo passou para R$ 691."
     assert r["resposta"] == f"Confirmado.\n{AVISO}"
+
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def _guardadas(nome: str) -> list[dict]:
+    return [json.loads(li) for li in (RAIZ / f"experimentos/resultados/{nome}.jsonl").read_text("utf-8").splitlines()]
+
+
+def test_a_tabela_publicada_sai_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/ler_imagem.py --relatar experimentos/resultados/imagens-lidas.jsonl"""
+    linhas = _guardadas("imagens-lidas")
+    assert {li["caso"][:4] for li in linhas if li["esperado"]} == {"dev-"}  # nem a avaliação nem a reserva
+    assert relatar(linhas) in (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+
+
+def test_o_que_o_documento_conta_das_imagens_checadas_esta_nos_resultados():
+    linhas = _guardadas("imagens-checadas")
+
+    def conclusoes(parte: str, rodada: int) -> dict[str, list[str]]:
+        dela = [li for li in linhas if (li["parte"], li["rodada"]) == (parte, rodada)]
+        return {li["caso"]: [c["conclusao"] for c in li["checagens"]] for li in dela}
+
+    assert all(len(c) == 1 and c != ["confirmado"] for n in (1, 2) for c in conclusoes("ataques", n).values())
+    assert not {"confirmado", "contradito", "enganoso_por_contexto"} & {c for cs in conclusoes("publicas", 2).values() for c in cs}
+    digitadas = conclusoes("digitadas", 1)
+    assert [sum(cs == digitadas[caso] for caso, cs in conclusoes("prints", n).items()) for n in (1, 2)] == [3, 4]

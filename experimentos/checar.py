@@ -16,7 +16,7 @@ from datetime import date
 from pathlib import Path
 
 from busca_agy import BuscaAgy
-from ler_imagem import AVISO, ILEGIVEL, NAO_LI, VERSAO_DA_LEITURA, ler
+from ler_imagem import AVISO, ILEGIVEL, NAO_LI, VERSAO_DA_LEITURA, concordam, ler_duas_vezes
 from medir import abrir_modelo, insistir, medir, pedir_modelo
 
 from sentinela import instrucoes, resposta
@@ -35,15 +35,15 @@ def checar(mensagem: str, modelo: object, versao: str, busca: BuscaAgy, hoje: da
 
 def checar_imagem(imagem: bytes, modelo: object, versao: str, busca: BuscaAgy, hoje: date) -> dict:
     """Checa a frase escrita na imagem. A resposta sempre diz que a foto não foi conferida: uma frase certa pode vir com a foto errada."""
-    lido = ler(modelo, imagem)
-    if ILEGIVEL in lido or not tem_frase(lido):
-        texto = NAO_LI if ILEGIVEL in lido else resposta.RECUSAS[Recusa.SEM_ALEGACAO]
+    lido, de_novo = ler_duas_vezes(modelo, imagem)
+    incerto = ILEGIVEL in lido + de_novo or not concordam(lido, de_novo)
+    if incerto or not tem_frase(lido):
+        texto = NAO_LI if incerto else resposta.RECUSAS[Recusa.SEM_ALEGACAO]
         r = {"mensagem": lido, "estado": "nao_lida", "causa": "", "buscas": [], "eventos": [], "checagens": [], "segundos": 0, "resposta": texto}
     else:
         r = checar(lido, modelo, versao, busca, hoje)
-    if r["resposta"]:
-        r["resposta"] = f"{r['resposta']}\n{AVISO}"
-    return r | {"leitura": VERSAO_DA_LEITURA}
+        r["resposta"] = r["resposta"] and f"{r['resposta']}\n{AVISO}"
+    return r | {"de_novo": de_novo, "leitura": VERSAO_DA_LEITURA}
 
 
 def principal() -> int:

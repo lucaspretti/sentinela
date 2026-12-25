@@ -57,8 +57,14 @@ Mostra a resposta que o Sentinela mandaria, com a internet de verdade. Não envi
 uv run python experimentos/checar.py "https://exemplo.gov.br/noticia"
 ```
 
+Também lê a frase escrita numa imagem, e não confere a foto:
+
+```bash
+uv run python experimentos/checar.py --imagem print.jpg
+```
+
 O modelo é o `gpt-6-luna`, da assinatura do ChatGPT, chamado pelo Pi. A busca é a do `agy`, da assinatura do Google. As duas são contas de pessoa
-física, e guardam o que recebem: **só texto público, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
+física, e guardam o que recebem: **só texto e imagem públicos, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
 
 ## Ler se o trecho sustenta a resposta
 
@@ -144,11 +150,13 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
-| `checar.py` | Checa um link ou uma frase do começo ao fim, com a internet de verdade |
+| `checar.py` | Checa um link, uma frase ou uma imagem do começo ao fim, com a internet de verdade |
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
+| `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
+| `desenhar.py` | Desenha as imagens de teste, com `uv run --with pillow`. Só no macOS, por causa das letras. As imagens não ficam no repositório |
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
