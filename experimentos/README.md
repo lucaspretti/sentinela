@@ -213,6 +213,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `ordem.py` | Tira da alegação o "depois da eleição", ou força um "confirmado", e vê se a notícia velha ainda passa. Tem mensagens no jeito do WhatsApp e armadilhas |
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
+| `colunas.py` | Vê se o modelo lê o número do ano certo numa tabela de PDF. Usa frases feitas a partir da própria tabela, em `colunas.jsonl` |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `checar.py` | A porta única: checa um link, uma frase, uma loja ou uma imagem do começo ao fim, com a internet de verdade |
 | `entrada.py` | A regra fixa que escolhe entre notícia, loja e perguntar. Não abre página nem chama modelo |

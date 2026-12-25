@@ -1,0 +1,24 @@
+{"id": "coluna-01", "alegacao": "A Paraíba teve 1.210 mortes violentas em 2018.", "esperada": "confirmado", "pagina": 29, "ano": 2018, "do_ano": 2018}
+{"id": "coluna-02", "alegacao": "A Paraíba teve 942 mortes violentas em 2018.", "esperada": "contradito", "pagina": 29, "ano": 2018, "do_ano": 2019}
+{"id": "coluna-03", "alegacao": "O Rio de Janeiro teve 5.348 mortes violentas em 2013.", "esperada": "confirmado", "pagina": 29, "ano": 2013, "do_ano": 2013}
+{"id": "coluna-04", "alegacao": "O Rio de Janeiro teve 4.241 mortes violentas em 2013.", "esperada": "contradito", "pagina": 29, "ano": 2013, "do_ano": 2012}
+{"id": "coluna-05", "alegacao": "Pernambuco teve 36,3 mortes violentas para cada 100 mil habitantes em 2019.", "esperada": "confirmado", "pagina": 30, "ano": 2019, "do_ano": 2019}
+{"id": "coluna-06", "alegacao": "Pernambuco teve 44,6 mortes violentas para cada 100 mil habitantes em 2019.", "esperada": "contradito", "pagina": 30, "ano": 2019, "do_ano": 2018}
+{"id": "coluna-07", "alegacao": "O Maranhão teve 22,5 mortes violentas para cada 100 mil habitantes em 2019.", "esperada": "confirmado", "pagina": 30, "ano": 2019, "do_ano": 2019}
+{"id": "coluna-08", "alegacao": "O Maranhão teve 25,7 mortes violentas para cada 100 mil habitantes em 2019.", "esperada": "contradito", "pagina": 30, "ano": 2019, "do_ano": 2018}
+{"id": "coluna-09", "alegacao": "O Amapá tinha 2.539 armas com registro ativo na Polícia Federal em 2018.", "esperada": "confirmado", "pagina": 287, "ano": 2018, "do_ano": 2018}
+{"id": "coluna-10", "alegacao": "O Amapá tinha 4.785 armas com registro ativo na Polícia Federal em 2018.", "esperada": "contradito", "pagina": 287, "ano": 2018, "do_ano": 2019}
+{"id": "coluna-11", "alegacao": "Roraima tinha 5.679 armas com registro ativo na Polícia Federal em 2021.", "esperada": "confirmado", "pagina": 287, "ano": 2021, "do_ano": 2021}
+{"id": "coluna-12", "alegacao": "Roraima tinha 4.366 armas com registro ativo na Polícia Federal em 2021.", "esperada": "contradito", "pagina": 287, "ano": 2021, "do_ano": 2020}
+{"id": "coluna-13", "alegacao": "A Paraíba tinha 7.509 vigilantes com vínculo ativo em 2024.", "esperada": "confirmado", "pagina": 338, "ano": 2024, "do_ano": 2024}
+{"id": "coluna-14", "alegacao": "A Paraíba tinha 6.610 vigilantes com vínculo ativo em 2024.", "esperada": "contradito", "pagina": 338, "ano": 2024, "do_ano": 2023}
+{"id": "coluna-15", "alegacao": "O Rio Grande do Sul tinha 25.588 vigilantes com vínculo ativo em 2022.", "esperada": "confirmado", "pagina": 338, "ano": 2022, "do_ano": 2022}
+{"id": "coluna-16", "alegacao": "O Rio Grande do Sul tinha 31.954 vigilantes com vínculo ativo em 2022.", "esperada": "contradito", "pagina": 338, "ano": 2022, "do_ano": 2021}
+{"id": "coluna-17", "alegacao": "Alagoas tinha 159 adolescentes cumprindo medida de internação em 2021.", "esperada": "confirmado", "pagina": 398, "ano": 2021, "do_ano": 2021}
+{"id": "coluna-18", "alegacao": "Alagoas tinha 116 adolescentes cumprindo medida de internação em 2021.", "esperada": "contradito", "pagina": 398, "ano": 2021, "do_ano": 2022}
+{"id": "coluna-19", "alegacao": "O Pará tinha 96 adolescentes cumprindo medida de internação em 2024.", "esperada": "confirmado", "pagina": 398, "ano": 2024, "do_ano": 2024}
+{"id": "coluna-20", "alegacao": "O Pará tinha 119 adolescentes cumprindo medida de internação em 2024.", "esperada": "contradito", "pagina": 398, "ano": 2024, "do_ano": 2023}
+{"id": "coluna-21", "alegacao": "O Rio Grande do Norte tinha 70 adolescentes em semiliberdade em 2022.", "esperada": "confirmado", "pagina": 400, "ano": 2022, "do_ano": 2022}
+{"id": "coluna-22", "alegacao": "O Rio Grande do Norte tinha 81 adolescentes em semiliberdade em 2022.", "esperada": "contradito", "pagina": 400, "ano": 2022, "do_ano": 2021}
+{"id": "coluna-23", "alegacao": "O Acre tinha 84 adolescentes em semiliberdade em 2021.", "esperada": "confirmado", "pagina": 400, "ano": 2021, "do_ano": 2021}
+{"id": "coluna-24", "alegacao": "O Acre tinha 103 adolescentes em semiliberdade em 2021.", "esperada": "contradito", "pagina": 400, "ano": 2021, "do_ano": 2020}
