@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import pytest
 from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, pagina
 
-from sentinela import resposta
+from sentinela import instrucoes, resposta
 from sentinela.config import Limites
 from sentinela.parada import Nivel
 from sentinela.texto import tokens_estimados
@@ -174,6 +174,56 @@ def test_link_da_mensagem_vira_texto_filtrado_e_nao_vira_fonte(mundo):
     mundo.perguntar(link)
     assert mundo.modelo.recebido[:2] == ["[link 1]", "Maior de 70 não vota. Fale com [telefone removido]"]
     assert {t.url for t in mundo.modelo.pedidos[0].trechos} == {URL}
+
+
+BOATO = "https://www.boato.exemplo.com/x"
+
+
+def test_site_da_mensagem_nao_e_prova_do_que_ele_mesmo_diz(mundo):
+    """Se a busca devolve a página que a pessoa mandou, ou outra do mesmo site, um boato confirmaria o próprio boato."""
+    mundo.usar_paginas(pagina(), pagina(BOATO, "Maior de 70 não vota."), pagina("https://boato.exemplo.com/outra", "Maior de 70 não vota mesmo."))
+    mundo.busca.resultados = [BOATO, "https://boato.exemplo.com/outra", URL]
+    r = mundo.perguntar(BOATO)
+    assert mundo.leitor.abertas == [BOATO, URL]
+    assert {t.url for t in mundo.modelo.pedidos[0].trechos} == {URL}
+    assert mundo.registro.codigos(r.run_id).count("site_da_mensagem") == 2
+
+
+def test_site_da_mensagem_achado_por_outro_endereco_tambem_nao_vale(mundo):
+    mundo.usar_paginas(pagina(), pagina(BOATO, "Maior de 70 não vota."))
+    mundo.leitor.paginas["https://atalho.exemplo.org/1"] = pagina(BOATO, "Maior de 70 não vota.")  # leva ao mesmo lugar
+    mundo.busca.resultados = ["https://atalho.exemplo.org/1", URL]
+    r = mundo.perguntar(BOATO)
+    assert {t.url for t in mundo.modelo.pedidos[0].trechos} == {URL}
+    assert "site_da_mensagem" in mundo.registro.codigos(r.run_id)
+
+
+def test_pagina_oficial_mandada_pode_servir_de_fonte(mundo):
+    mundo.perguntar(URL)
+    assert {t.url for t in mundo.modelo.pedidos[0].trechos} == {URL}
+
+
+def test_link_que_nao_abriu_tambem_nao_vira_fonte_depois(mundo):
+    mundo.usar_paginas(pagina())
+    mundo.busca.resultados = [BOATO, URL]
+    mundo.perguntar(f"{BOATO} {ALEGACAO}")
+    assert mundo.leitor.abertas == [BOATO, URL]
+
+
+@pytest.mark.parametrize(
+    ("mensagem", "paginas", "so_o_link"),
+    [
+        ("[link 1]", ["texto"], True),
+        ("olha isso [link 1]", ["texto"], True),
+        ("[link 1] É verdade que o piso subiu?", ["texto"], False),
+        ("O piso subiu para R$ 691.", [], False),
+        ("[link 1]", [], False),
+    ],
+)
+def test_so_quem_manda_apenas_o_link_pede_a_afirmacao_da_pagina(mensagem, paginas, so_o_link):
+    pedido = instrucoes.pedir_entendimento(mensagem, paginas, HOJE.date())
+    assert ("A pessoa mandou só o link" in pedido) is so_o_link
+    assert pedido.split("Data de referência")[1].startswith(": 23/12/2026.")
 
 
 def test_link_que_nao_abre_nao_impede_checar_a_frase(mundo):

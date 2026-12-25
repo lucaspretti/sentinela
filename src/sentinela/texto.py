@@ -217,3 +217,8 @@ def normalizar(texto: str) -> str:
 
 def termos(texto: str) -> set[str]:
     return {p for p in normalizar(texto).split() if len(p) > 3 or p.isdigit()}
+
+
+def tem_frase(texto: str) -> bool:
+    """Sobra algo para checar depois de tirar as marcas de link? Quatro palavras já servem."""
+    return len(re.findall(r"[^\W\d_]{2,}", re.sub(r"\[[^\]]*\]", " ", texto))) >= 4
