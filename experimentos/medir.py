@@ -47,7 +47,7 @@ from sentinela.parada import ChaveDeParada
 from sentinela.registro import Registro
 from sentinela.segredos import Segredo
 from sentinela.texto import cortar, termos
-from sentinela.tipos import Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
+from sentinela.tipos import Busca, Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 LACRADO = "reserva"  # só se mede com protocolo publicado antes (docs/corpus/README.md)
@@ -148,7 +148,7 @@ class Acervo:
 
 def medir(
     caso: dict,
-    urls: Sequence[str],
+    fontes: Sequence[str] | Busca,
     modelo: ModeloPi | ModeloClaude,
     versao: str,
     limites: Limites,
@@ -162,7 +162,7 @@ def medir(
         registro = Registro(Path(pasta) / "medicao.db", Segredo("medicao-sem-pessoa-nenhuma"))
         canal = CanalDeTeste()
         nucleo = Nucleo(
-            entendem=[modelo], concluem=[modelo], busca=BuscaPronta(urls),
+            entendem=[modelo], concluem=[modelo], busca=BuscaPronta(fontes) if isinstance(fontes, Sequence) else fontes,
             leitor=leitor or LeitorCongelado(), canal=canal,
             registro=registro, parada=ChaveDeParada(chave), agora=lambda: datetime.now(UTC),
             config=Config(versoes_aprovadas=frozenset({versao}), limites=replace(limites, teto_diario=modelo.verba)),
