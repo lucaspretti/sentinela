@@ -241,6 +241,14 @@ def test_o_mesmo_fato_escrito_de_dois_jeitos_e_comparado():
     assert "Em `com_busca`:" in texto and "Em `zap`:" in texto and "concordam" not in texto
 
 
+def test_erro_em_frase_sem_resposta_tambem_aparece():
+    corpus = {i: CASO | {"id": i, "conclusao_esperada": "inconclusivo", "conclusoes_aceitas": ["inconclusivo"]} for i in "ab"} | {"c": CASO | {"id": "c"}}
+    linhas = [linha("contradito", caso="a"), linha("inconclusivo", caso="b"), linha("confirmado", caso="c", trechos=[trecho("Prova de c.")])]
+    texto = procurar.relatar(linhas, [leitura(linhas[2], "verdadeira")], corpus)
+    assert "| inconclusivo | contradito | não se aplica |" in texto and "| b | " not in texto and "Todas certas" not in texto
+    assert "| Chegou | 1 | 0 | 0 |" in texto and "Não lida" not in texto
+
+
 def test_vale_o_primeiro_leitor_e_as_diferencas_aparecem():
     igual, diferente, so_o_segundo = (linha(caso=c, trechos=[trecho(f"Prova de {c}.")]) for c in "abc")
     leituras = [leitura(igual, "verdadeira"), leitura(diferente, "verdadeira"), leitura(igual, "nao_da", instrucao="p0")]

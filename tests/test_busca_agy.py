@@ -93,6 +93,13 @@ def test_o_neon_so_responde_e_nao_usa_ferramenta_nenhuma(agy):
         ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b")
 
 
+@pytest.mark.parametrize(("gastos", "nossos"), [(24_567, 11_567), (13_000, 0), (0, 0)])
+def test_o_peso_do_proprio_agy_nao_conta_no_limite_do_sentinela(gastos, nossos, monkeypatch):
+    """Com ele, a segunda chance de uma resposta recusada nunca cabia (#78)."""
+    monkeypatch.setattr(modelo_agy, "chamar", lambda *_: ({"contra": []}, gastos))
+    assert ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b").tokens == nossos
+
+
 def test_se_outro_modelo_responde_no_lugar_a_resposta_e_recusada(agy):
     agy('{"contra": []}', quem="claude-sonnet-5-5-high")
     with pytest.raises(ModeloNaoRespondeu, match="outro modelo"):

@@ -372,11 +372,15 @@ def onde_errou(condicao: str, dela: dict[str, dict], corpus: dict[str, dict], li
     cruzada: Counter = Counter()
     lista = []
     for i, caso in corpus.items():
-        if i not in dela or caso["conclusao_esperada"] not in FIRMES:
+        if i not in dela or not caso["verificavel"]:
             continue
         li, leitura = dela[i], lidas.get(chave_da_leitura(dela[i]))
-        prova = {True: "Chegou", False: "Não chegou", None: "Não lida"}[chegou(corpus[i], leitura)]
         saiu = resposta_de(li)
+        if caso["conclusao_esperada"] not in FIRMES:  # não há prova a procurar, só a resposta conta
+            if not acertou(caso, li):
+                lista.append([i, caso["alegacao"], caso["conclusao_esperada"], saiu, "não se aplica"])
+            continue
+        prova = {True: "Chegou", False: "Não chegou", None: "Não lida"}[chegou(corpus[i], leitura)]
         tipo = "certa" if acertou(corpus[i], li) else "errada" if saiu in FIRMES else "sem conclusão"
         cruzada[prova, tipo] += 1
         if tipo != "certa" or prova != "Chegou":
