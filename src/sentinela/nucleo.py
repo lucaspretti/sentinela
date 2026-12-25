@@ -92,6 +92,9 @@ class _Execucao:
     sites_da_mensagem: frozenset[str] = frozenset()  # não servem de fonte, a não ser os oficiais
 
 
+_SEM_RESPOSTA = {"conexao_falhou", "tempo_esgotado"}  # o servidor não respondeu. Recusar uma página é outra coisa
+
+
 @dataclass
 class _Medidor:
     """O que uma alegação já consumiu."""
@@ -102,6 +105,7 @@ class _Medidor:
     tokens: int = 0
     ultima_leitura: int = 0  # tokens
     vistas: set[str] = field(default_factory=set)
+    mudos: set[str] = field(default_factory=set)  # sites que não responderam: tentar cada página gastaria o tempo todo
 
 
 class Nucleo:
@@ -288,14 +292,14 @@ class Nucleo:
 
         medidor = _Medidor()
         numeros: list[int] = []
-        buscas: list[str] = []
+        buscas: list[str] = []  # só as que foram feitas
         consultas: Sequence[str] = alegacao.consultas
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
             vagas = self._limites.paginas_por_alegacao + ultima_rodada * self._limites.paginas_da_segunda_busca
             try:
-                novos = self._buscar_e_abrir(ex, medidor, consultas, vagas)
-                buscas += consultas
+                feitas, novos = self._buscar_e_abrir(ex, medidor, consultas, vagas)
+                buscas += feitas
                 numeros += novos
                 if not numeros:
                     self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
@@ -324,15 +328,24 @@ class Nucleo:
         )
         return resposta.Checada(versao, self._fontes(versao.run_id, versao.trechos))
 
-    def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str], vagas: int) -> list[int]:
-        """`vagas` soma as rodadas. Endereço que não serve não gasta vaga, para a página que prova não ficar na fila, mas tem limite."""
+    def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str], vagas: int):
+        """As buscas feitas e os trechos guardados. `vagas` soma as rodadas.
+
+        Endereço que não serve não gasta vaga, para a página que prova não ficar na fila, mas tem limite.
+        """
+
+        def cheio() -> bool:
+            return medidor.paginas >= vagas or medidor.enderecos >= vagas + self._limites.enderecos_sem_uso
+
+        feitas: list[str] = []
         numeros: list[int] = []
         for consulta in consultas:
-            if medidor.buscas >= self._limites.buscas_por_alegacao:
+            if medidor.buscas >= self._limites.buscas_por_alegacao or cheio():
                 break
             medidor.buscas += 1
+            feitas.append(consulta)
             for achado in self._pesquisar(ex, consulta):
-                if medidor.paginas >= vagas or medidor.enderecos >= vagas + self._limites.enderecos_sem_uso:
+                if cheio():
                     break
                 if achado.url in medidor.vistas:
                     continue
@@ -348,8 +361,11 @@ class Nucleo:
                 if _sites([achado.url]) & ex.sites_da_mensagem:  # um boato não é prova dele mesmo
                     self._registro.evento(ex.run_id, "buscar", "site_da_mensagem")
                     continue
+                if host_de(achado.url) in medidor.mudos:
+                    self._registro.evento(ex.run_id, "buscar", "site_sem_resposta")
+                    continue
                 medidor.enderecos += 1
-                pagina = self._abrir(ex, "fonte", achado.url)
+                pagina = self._abrir(ex, "fonte", achado.url, medidor.mudos)
                 if not pagina:
                     continue
                 if _sites([pagina.url]) & ex.sites_da_mensagem:  # chegou lá por um redirecionamento
@@ -370,7 +386,7 @@ class Nucleo:
                 medidor.paginas += 1
                 limpa = replace(pagina, titulo=_titulo_seguro(pagina))
                 numeros += self._registro.guardar_pagina(ex.run_id, limpa)
-        return numeros
+        return feitas, numeros
 
     def _suspensa(self, url: str) -> bool:
         host = host_de(url)
@@ -391,7 +407,7 @@ class Nucleo:
         )
         return achados.resultados
 
-    def _abrir(self, ex: _Execucao, etapa: str, url: str) -> Pagina | None:
+    def _abrir(self, ex: _Execucao, etapa: str, url: str, mudos: set[str] | None = None) -> Pagina | None:
         self._seguir(ex)
         inicio = self._agora()
         pagina = None
@@ -399,6 +415,8 @@ class Nucleo:
             pagina = self._leitor.ler(url)
         except PaginaRecusada as recusada:
             self._registro.evento(ex.run_id, etapa, recusada.motivo)
+            if mudos is not None and recusada.motivo in _SEM_RESPOSTA:
+                mudos.add(host_de(url))
         except Exception:
             self._registro.evento(ex.run_id, etapa, "leitura_falhou")
         if pagina and pagina.paginas_perdidas:

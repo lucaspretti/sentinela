@@ -213,4 +213,4 @@ def test_vale_o_primeiro_leitor_e_as_diferencas_aparecem():
     diferentes, comuns = procurar.concordancia(leituras)
     assert comuns == 2 and diferentes == ["b em `com_busca`: verdadeira e nao_da"]
     texto = procurar.relatar([igual, diferente, so_o_segundo], leituras, {i: CASO | {"id": i} for i in "abc"})
-    assert "| `com_busca` | 3 de 3 (100%" in texto and "concordam em 1 de 2 (50%" in texto
+    assert "| `com_busca` | 3 de 3 (100%" in texto and "| não medido |" in texto and "concordam em 1 de 2 (50%" in texto

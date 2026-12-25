@@ -8,6 +8,7 @@ from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, pagina
 from sentinela import instrucoes, resposta
 from sentinela.conferencia import Reprovada, conferir_entendimento
 from sentinela.config import Limites
+from sentinela.leitura import PaginaRecusada
 from sentinela.parada import Nivel
 from sentinela.texto import da_noticia, tokens_estimados
 
@@ -152,6 +153,33 @@ def test_a_segunda_busca_tem_vaga_para_abrir_o_que_achou(mundo):
     mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, paginas_da_segunda_busca=1)
     assert _duas_rodadas(mundo, INCERTA, BOA).estado == "respondida"
     assert len(mundo.leitor.abertas) == 2 and "✅ Confirmado" in mundo.canal.textos[0]
+
+
+@pytest.mark.parametrize("motivo", ["conexao_falhou", "tempo_esgotado"])
+def test_site_que_nao_respondeu_nao_e_tentado_de_novo(mundo, motivo):
+    """Seis páginas do mesmo site fora do ar levaram a checagem a 206 segundos, e o limite é 180 (dev-14, na #75)."""
+    mudo = [f"https://mudo.exemplo.com/{n}" for n in range(3)]
+    mundo.leitor.paginas[mudo[0]] = PaginaRecusada(motivo)
+    mundo.busca.resultados = [*mudo, URL]
+    assert mundo.perguntar().estado == "respondida"
+    assert mundo.leitor.abertas == [mudo[0], URL]
+
+
+def test_pagina_que_o_site_recusa_nao_fecha_o_site_inteiro(mundo):
+    uma = "https://exemplo.com/recusada"
+    mundo.usar_paginas(pagina("https://exemplo.com/outra"))
+    mundo.leitor.paginas[uma] = PaginaRecusada("pagina_indisponivel")
+    mundo.busca.resultados = [uma, "https://exemplo.com/outra"]
+    assert mundo.perguntar().estado == "respondida"
+
+
+def test_sem_vaga_nao_se_paga_outra_busca(mundo):
+    """E a trilha só mostra a busca que foi feita."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1)
+    mundo.modelo.entendimentos = [{"alegacoes": [{"texto": ALEGACAO, "consultas": ["uma", "duas"]}], "recusa": None}]
+    r = mundo.perguntar()
+    assert mundo.busca.consultas == ["uma"]
+    assert mundo.registro.versao_vigente(r.check_ids[0]).buscas == ("uma",)
 
 
 def test_nunca_mais_de_dezesseis_enderecos_por_alegacao(mundo):

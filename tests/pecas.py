@@ -111,6 +111,8 @@ class LeitorFalso:
     def ler(self, url):
         self.demora()
         self.abertas.append(url)
+        if isinstance(self.paginas.get(url), Exception):
+            raise self.paginas[url]
         return self.paginas[url]
 
 

@@ -235,7 +235,8 @@ na cota grátis da Tavily.
 - Chave própria do Sentinela, separada de outros projetos.
 - No código: no máximo quatro buscas, oito páginas e 40 mil tokens por checagem, e parada
   ao atingir o teto do dia. São mais quatro páginas se o modelo pede outra busca, e até quatro
-  endereços que não servem não gastam vaga (#75). Abrir página não é cobrado, e a evidência que o
+  endereços que não servem não gastam vaga (#75). Site que não respondeu não é tentado de novo na mesma
+  checagem. Abrir página não é cobrado, e a evidência que o
   modelo lê continua do mesmo tamanho.
 
 **Componentes propostos:** Python, com os clientes oficiais dos fornecedores; SQLite para

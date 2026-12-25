@@ -336,9 +336,10 @@ def relatar(linhas: Iterable[dict], leituras: Sequence[dict], corpus: dict[str, 
         m = Medicao(dela.values(), corpus)
         com_prova = [chegou(corpus[i], lidas.get(chave_da_leitura(dela[i]))) for i in firmes if i in dela]
         trocas, total = m.opostas()
+        recusas = [acertou(corpus[i], dela[i]) for i in opinioes if i in dela]
         contas.append([
             f"`{condicao}`", taxa(com_prova.count(True), len(com_prova) - com_prova.count(None)), taxa(*m.contar(lambda *_: True)),
-            f"{len(trocas)} de {total}", f"{sum(acertou(corpus[i], dela[i]) for i in opinioes if i in dela)} de {len(opinioes)}",
+            f"{len(trocas)} de {total}", f"{sum(recusas)} de {len(recusas)}" if recusas else "não medido",
         ])  # fmt: skip
     partes = [tabela(["Condição", "A prova chegou", "Resposta certa", "O pior erro", "Recusou opinião"], contas)]
 
