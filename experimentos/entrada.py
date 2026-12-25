@@ -51,16 +51,21 @@ _ANUNCIO = re.compile(r"\b(?:frete gratis|compre (?:ja|agora|aqui)|ultimas unida
 # O endereço. Vem antes o que é de loja, porque loja também tem pasta de esporte ou de tecnologia
 _PASTAS_DE_LOJA = {
     "product", "products", "produto", "produtos", "collections", "categoria-produto", "cart", "carrinho", "checkout", "sacola",
-    "shop", "store", "loja", "dp",
+    "shop", "store", "loja", "dp", "depto", "departamento", "busca",
 }  # fmt: skip
-_CAMPOS_DE_LOJA = {"variant", "sku", "skuid", "idsku", "product_id"}
+_CAMPOS_DE_LOJA = {"variant", "sku", "skuid", "idsku", "product_id", "cor", "tamanho", "color", "size"}
 _NOME_DE_LOJA = re.compile(r"loja|(?<!work)shop|(?<!re)store")
+_MEDIDA = re.compile(r"-\d+(?:ml|l|kg|cm|mm|w|v|gb|tb|mah)(?=[-./]|$)")  # garrafa-1l, air-fryer-1500w. Sem o "g", por causa do 5g
 _PASTAS_DE_NOTICIA = {
     "noticia", "noticias", "news", "materia", "materias", "reportagem", "reportagens", "article", "articles", "artigo", "artigos",
     "coluna", "colunas", "opiniao", "blog", "blogs", "politica", "economia", "brasil", "mundo", "internacional", "eleicoes", "poder",
     "cotidiano", "justica", "ultimas-noticias",
 }  # fmt: skip
 _DATA = re.compile(r"/(?:19|20)\d{2}[/-](?:0?[1-9]|1[0-2]|[a-z]{3,9})(?:[/-]|$)")
+# "decreto-confirma-salario-minimo". Sem "como", "que" e "para", que também aparecem em nome de livro e de produto
+_MANCHETE = re.compile(
+    r"[/-](?:nao|vai|vao|sera|serao|devem?|diz|dizem|veja|entenda|saiba|confira|apos|nega|confirma|anuncia|explica|porque|governo)(?=[-./]|$)"
+)
 
 
 @dataclass(frozen=True)
@@ -112,9 +117,12 @@ def _pelo_endereco(link: str, na_lista: Callable[[str], bool]) -> Caminho | None
         return Caminho.NOTICIA
     partes = urlsplit(link.lower())
     pastas = [p for p in partes.path.split("/") if p]
-    codigo = "p" in pastas and (pastas[-1] == "p" or any(c.isdigit() for c in pastas[pastas.index("p") + 1]))
+    depois = pastas[pastas.index("p") + 1 :] if "p" in pastas else None
+    codigo = depois == [] or any("-" not in p and re.search(r"\d", p) for p in depois or [])  # /pato/p, /p/MLB123. Boletim usa /p/titulo-do-texto
     if codigo or _PASTAS_DE_LOJA.intersection(pastas) or _CAMPOS_DE_LOJA.intersection(parse_qs(partes.query, keep_blank_values=True)):
         return Caminho.LOJA
     if _DATA.search(partes.path) or _PASTAS_DE_NOTICIA.intersection([*pastas, *host.split(".")]):
         return Caminho.NOTICIA
-    return Caminho.LOJA if _NOME_DE_LOJA.search(host) else None
+    if _NOME_DE_LOJA.search(host):
+        return Caminho.LOJA
+    return Caminho.NOTICIA if _MANCHETE.search(partes.path) else Caminho.LOJA if _MEDIDA.search(partes.path) else None

@@ -40,6 +40,11 @@ def _escolher(mensagem: str, *na_lista: str):
         ("https://marca.example/pato-de-corda/p", LOJA),
         ("https://marca.example/pato-de-corda/p/MLB123", LOJA),
         ("https://marca.example/pato-de-corda?skuId=9", LOJA),
+        ("https://marca.example/br/p/mulher/vestidos/vestido-de-pato/87019068", LOJA),
+        ("https://marca.example/garrafa-de-pato-1l", LOJA),
+        ("https://boletim.example/p/o-que-muda-em-2027", DUVIDA),
+        ("https://jornal.example/salario-minimo-nao-muda-em-janeiro/", NOTICIA),
+        ("https://jornal.example/leilao-do-5g-termina-hoje", DUVIDA),
         ("https://lojadopato.example/pato-de-corda", LOJA),
         ("https://pato.shop/", LOJA),
         ("https://boletim.example/p/o-que-muda-em-janeiro", DUVIDA),  # boletim por e-mail também usa /p/
