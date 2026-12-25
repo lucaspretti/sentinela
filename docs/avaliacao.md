@@ -857,7 +857,8 @@ A quantidade de texto que o modelo lê não mudou. Os três primeiros consertos 
 - **O acerto não subiu: 20 de 23 nas duas vezes.** A `dev-22` foi consertada e passou a sair confirmada. A `dev-18` também acertou. Mas a `dev-03` e a `dev-09` pioraram com a prova na mão. Na `dev-03`, o modelo
   citou um número que não estava no trecho, e a conferência barrou. Na `dev-09`, disse "falso" onde o corpus espera "enganoso", com a explicação certa.
 - **Sobra mais erro do modelo do que da busca.** Pela mesma leitura, a prova chegou em 20 de 21, porque a `dev-18` tinha a página certa de novo. Só a `dev-14` falta: a prova é uma linha de uma tabela
-  comprida de PDF, que nem com o arquivo na mão é achada. Ela tem [issue própria](https://github.com/lucaspretti/sentinela/issues/76).
+  comprida de PDF, que nem com o arquivo na mão é achada. Ela tem [issue própria](https://github.com/lucaspretti/sentinela/issues/76). Depois desta medição, a escolha de trechos
+  [passou a achar a linha](nucleo.md#decisões-técnicas-e-fontes). A resposta com ela ainda não foi medida.
 - **Tempo:** a checagem do meio levou 54 segundos na primeira vez e 52 na segunda. A `dev-14` levou 206, e o limite do produto é 180: aqui ele estava em 900. Foi o que motivou o quarto conserto.
   Com ele, numa repetição só dessa frase, levou 153 e continuou sem conclusão.
 

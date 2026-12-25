@@ -9,7 +9,7 @@ from pecas import HOJE
 
 from sentinela import instrucoes
 from sentinela.config import Limites
-from sentinela.evidencia import CABECALHO, escolher, ordenar
+from sentinela.evidencia import CABECALHO, _linhas_de_tabela, escolher, ordenar
 from sentinela.texto import tokens_estimados
 from sentinela.tipos import PedidoDeConclusao, Trecho
 
@@ -116,3 +116,69 @@ def test_documento_enorme_nao_trava():
     inicio = time.perf_counter()
     escolher(todos, "multa por atraso no pagamento da conta de luz", 12_000)
     assert time.perf_counter() - inicio < 3
+
+
+# Tabela comprida: o título diz do que ela trata, e a linha só tem o nome e os números (#76)
+
+ESTADOS = "Acre Bahia Ceará Goiás Maranhão Pará Paraná Piauí Rondônia Roraima Sergipe Tocantins".split()
+ANOS = "2020 2021 2022 2023 2024 2025"
+
+
+def pagina_de_tabela(titulo, pagina, estados=ESTADOS, url="a"):
+    """Um pedaço com o título e o nome das colunas, e um para cada três linhas."""
+    linhas = [f"{e} {n}10 {n}20 {n}30 {n}40 {n}50 {n}60" for n, e in enumerate(estados, 1)]
+    pedacos = ["\n".join(linhas[i : i + 3]) for i in range(0, len(linhas), 3)]
+    return [(f"{titulo}\nBrasil e Unidades da Federação\n{ANOS}", url, pagina), *((p, url, pagina) for p in pedacos)]
+
+
+def test_a_linha_da_tabela_e_achada_pelo_titulo_que_ficou_longe():
+    conversa = [(f"As mortes violentas caíram em todos os anos, de 2020 a 2025, disse {n}.", "a", 90 + n) for n in range(3)]
+    todos = trechos(
+        *conversa,
+        *pagina_de_tabela("Tabela 1. Roubo de celulares", 1),
+        *pagina_de_tabela("Tabela 2. Mortes violentas", 2),
+        *pagina_de_tabela("Tabela 3. Mandados de prisão", 3),
+    )
+    escolhidos = escolher(todos, "As mortes violentas em Sergipe caíram todos os anos de 2020 a 2025", 600)
+    da_tabela = [t for t in escolhidos if t.pagina == 2]
+    assert [t.texto.split()[0] for t in da_tabela] == ["Tabela", "Roraima"]
+    assert "Sergipe 1110" in da_tabela[1].texto
+
+
+def test_linha_de_tabela_nao_vai_sem_o_nome_das_colunas():
+    """Sozinha, ela não diz de que ano é cada número."""
+    todos = trechos(*pagina_de_tabela("Mortes violentas", 1))
+    assunto = "mortes violentas em Sergipe"
+    so_a_linha = next(tokens_estimados(t.texto) + CABECALHO for t in todos if "Sergipe" in t.texto)
+    assert escolher(todos, assunto, so_a_linha + 5) == []
+    assert numeros(escolher(todos, assunto, so_a_linha + 120))[0] == 0
+
+
+def test_a_segunda_tabela_da_pagina_tem_o_proprio_cabecalho():
+    juntas = pagina_de_tabela("Roubo de celulares", 1) + pagina_de_tabela("Mortes violentas", 1)
+    assert numeros(escolher(trechos(*juntas), "mortes violentas em Sergipe", 260)) == [5, 9]
+
+
+def test_linha_sem_dado_continua_sendo_da_tabela():
+    """"...", traço e x são o jeito oficial de dizer que não há número."""
+    todos = trechos((f"Feminicídios\n{ANOS}\nAcre ... ... 7,1 2\nAmapá ...\n3 4\nBahia - x … ..\nSergipe (5) 6% -7,5 +8", "a", 1))
+    assert [(li.nome, li.cabecalho) for li in _linhas_de_tabela(todos)] == [
+        (nome, f"Feminicídios\n{ANOS}") for nome in ("Acre", "Bahia", "Sergipe")
+    ]
+
+
+def test_frase_com_numeros_no_fim_nao_e_tabela():
+    """Duas linhas soltas não fazem uma tabela, e a linha com os anos é o nome das colunas."""
+    soltas = trechos(("Mortes violentas", "a", 1), ("Sergipe 10 20", "a", 1), ("Outra coisa.", "a", 1), ("Bahia 30 40", "a", 1))
+    assert _linhas_de_tabela(soltas) == []
+    com_anos = trechos((f"Mortes\nFederação {ANOS}\nAcre 1 2\nBahia 3 4\nSergipe - 6,5%", "a", 1))
+    assert [li.nome for li in _linhas_de_tabela(com_anos)] == ["Acre", "Bahia", "Sergipe"]
+    assert _linhas_de_tabela(com_anos)[0].cabecalho == f"Mortes\nFederação {ANOS}"
+
+
+@pytest.mark.parametrize("veneno", ["a" + " 1" * 340 + " x", "- " * 350, "Acre 1 2\n" * 80, "1" * 700, "a 1 " * 170])
+def test_pagina_feita_para_travar_a_leitura_da_tabela(veneno):
+    todos = trechos(*((veneno, "a", None) for _ in range(1_500)))
+    inicio = time.monotonic()
+    escolher(todos, "mortes violentas no Acre", 2_000)
+    assert time.monotonic() - inicio < 8
