@@ -5,7 +5,7 @@ desinformação. O repositório tem a documentação e o **núcleo em Python**, 
 fala com modelo contratado, busca nem WhatsApp: essas peças são simuladas nos testes. A medição
 usa um modelo local (#24). **Nenhuma chamada paga antes de 16/01/2027** (decisão do operador, #55), nem depois
 sem autorização e teto. Em experimento, dá para usar o Luna pelo Pi e a busca do `agy`, que são assinaturas do operador: só com texto
-e imagem públicos (#63, #67). Modelo ainda não escolhido (#19). A eficácia do produto não está validada.
+e imagem públicos (#63, #67). Para loja, também o Tavily grátis do operador, até a associação ter conta própria (#69). Modelo ainda não escolhido (#19). A eficácia do produto não está validada.
 
 Repositório público: `github.com/lucaspretti/sentinela`.
 Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.

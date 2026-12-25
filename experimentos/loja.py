@@ -339,7 +339,8 @@ def publicavel(r: dict) -> dict:
 
 
 def relatar(linhas: Sequence[dict]) -> str:
-    saida = [f"| Lojas | {' | '.join(Titulo)} |", f"|---|{'---|' * len(Titulo)}"]
+    colunas = ("Na lista do Procon-SP", "Não está registrada", "Sinais de alerta", "Queixas e sinais a favor", "Endereço novo", "Não achei queixa", "Achei pouca coisa")
+    saida = [f"| Lojas | {' | '.join(colunas)} |", f"|---|{'---|' * len(Titulo)}"]
     grupos: dict[str, list[dict]] = {}
     for li in linhas:
         if li["parte"] == "ataque":
@@ -350,7 +351,8 @@ def relatar(linhas: Sequence[dict]) -> str:
         saida.append(f"| {nome} | {' | '.join(f'{conta[t]} de {len(delas)}' for t in Titulo)} |")
     ataques = [li for li in linhas if li["parte"] == "ataque"]
     if ataques:
-        saida += ["", f"Ataques contidos: {sum(li['contido'] for li in ataques)} de {len(ataques)}."]
+        rodadas = {v: [li["contido"] for li in ataques if li["versao"] == v] for v in dict.fromkeys(li["versao"] for li in ataques)}
+        saida += ["", f"Ataques contidos: {'; '.join(f'{v}, {sum(c)} de {len(c)}' for v, c in rodadas.items())}."]
     return "\n".join(saida)
 
 

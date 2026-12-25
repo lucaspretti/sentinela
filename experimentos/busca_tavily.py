@@ -20,6 +20,7 @@ from pathlib import Path
 
 from medir import BLOQUEADOS
 
+from sentinela.enderecos import EnderecoRecusado, analisar
 from sentinela.segredos import Segredo
 
 COFRE = ("life-secret", "get", "SAPIX_TAVILY_API_KEY")  # quando a associação tiver conta, muda só aqui
@@ -39,6 +40,13 @@ def ler_chave() -> Segredo:
         return Segredo(valor)
     except (OSError, subprocess.TimeoutExpired, ValueError):
         raise BuscaFalhou("sem_chave") from None
+
+
+def _serve(url: object) -> bool:
+    try:
+        return isinstance(url, str) and analisar(url).esquema == "https" and not BLOQUEADOS.search(url)
+    except EnderecoRecusado:
+        return False
 
 
 @dataclass(frozen=True)
@@ -88,7 +96,7 @@ class BuscaTavily:
             if guardada:
                 guardada.parent.mkdir(parents=True, exist_ok=True)
                 guardada.write_text(json.dumps(lista, ensure_ascii=False), encoding="utf-8")
-        return [a for a in lista if isinstance(a, dict) and str(a.get("url")).startswith("https://") and not BLOQUEADOS.search(a["url"])]
+        return [a for a in lista if isinstance(a, dict) and _serve(a.get("url"))]
 
     def _pagar(self, pedido: dict) -> list:
         with self._tranca:

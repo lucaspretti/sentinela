@@ -66,6 +66,19 @@ uv run python experimentos/checar.py --imagem print.jpg
 O modelo é o `gpt-6-luna`, da assinatura do ChatGPT, chamado pelo Pi. A busca é a do `agy`, da assinatura do Google. As duas são contas de pessoa
 física, e guardam o que recebem: **só texto e imagem públicos, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
 
+## Checar uma loja de anúncio
+
+Mostra a idade do endereço, se a loja está na lista do Procon-SP e o que terceiros escreveram. Não abre o site da loja, e não diz se é golpe:
+
+```bash
+uv run python experimentos/loja.py "https://loja-do-anuncio.com/produto"
+```
+
+Gasta 2 ou 3 créditos do Tavily por loja, da conta grátis do operador, e nada se a busca já foi feita antes. A chave vem do cofre desta máquina: sem ele, o
+programa para com `sem_chave`. Quando a associação tiver conta, a chave muda em `COFRE`, no começo de `busca_tavily.py`. A lista do Procon-SP fica em
+`experimentos/cache/`, só com site e data, e `--atualizar-lista` copia de novo. **Ainda dá alarme falso:** veja a
+[seção 17](../docs/avaliacao.md#17-uma-loja-de-anúncio-só-com-sinais-de-fora) antes de confiar numa resposta.
+
 ## Ler se o trecho sustenta a resposta
 
 Dois leitores, um da família Claude e o Qwen4 local, leem o mesmo texto sem saber qual modelo respondeu. O Claude julga, e o Qwen4 dá o
@@ -154,9 +167,11 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
 | `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
 | `desenhar.py` | Desenha as imagens de teste, com `uv run --with pillow`. Só no macOS, por causa das letras. As imagens não ficam no repositório |
+| `loja.py` | Junta os sinais de fora sobre uma loja, monta a resposta e mede com lojas ruins, boas e páginas plantadas |
+| `busca_tavily.py` | A busca no índice do Tavily. Não pede que ele abra endereço, e para antes de gastar a reserva do mês |
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as três rodadas de lojas (`lojas`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
@@ -165,4 +180,4 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 - **O conjunto reserva está lacrado.** `medir.py` só aceita `--conjunto reserva` com `--protocolo` e o endereço do
   protocolo publicado numa issue. As páginas dele só fazem ruído nele mesmo, para as medições antigas não mudarem.
 - Mudou o texto de `src/sentinela/instrucoes.py`, suba `VERSAO`.
-- Site que recusa programas fica de fora. Não contornar.
+- Site que recusa programas fica de fora. Não contornar, nem pedindo que outro serviço abra no nosso lugar.

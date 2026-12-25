@@ -123,6 +123,11 @@ Sentinela (#28). Volta à mesa se a conferência de suporte da etapa 7 precisar 
 **Proposta: Tavily.** A data informada por ele é uma estimativa, então a etapa 7 confere a
 data na própria página.
 
+**Em experimento** ([#69](https://github.com/lucaspretti/sentinela/issues/69)), ele já é usado com a conta grátis do operador, que é
+dividida com outro uso: o programa para quando restam 200 créditos no mês. Decisão do operador em 25/12/2026: quando a
+associação estiver formalizada, ela terá a própria conta. Até lá, nenhuma conta é criada, e a escolha da busca do produto
+continua aberta (#19).
+
 ## 6. Custo por checagem
 
 **É um cenário, não uma medição.** Supõe quatro buscas pagas, 30 mil tokens de entrada e

@@ -119,7 +119,7 @@ def test_pagina_inteira_nao_fica_guardada(tavily, tmp_path):
 
 
 def test_endereco_estranho_ou_bloqueado_fica_fora(tavily):
-    tavily([{"url": u} for u in ("http://a.example/", "javascript:alert(1)", 7, "https://lupa.uol.com.br/x", "https://b.example/")])
+    tavily([{"url": u} for u in ("http://a.example/", "javascript:alert(1)", 7, "https://a.example/\x1b[31m", "https://", "https://lupa.uol.com.br/x", "https://b.example/")])
     assert [a.url for a in BuscaTavily().buscar("loja")] == ["https://b.example/"]
 
 

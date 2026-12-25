@@ -305,6 +305,17 @@ def test_da_lista_so_ficam_o_site_e_a_data():
     assert loja.interpretar_lista(cru.replace("\\\\/", "\\/")) == {"loja.example": "13/06/2023"}
 
 
+def test_o_resultado_publicado_nao_leva_a_resposta_nem_a_frase_inteira():
+    r = {"loja": "loja.example", "resposta": "x", "contra": [{"url": "https://a.example/", "frase": "q" * 200}], "a_favor": []}
+    assert loja.publicavel(r) == {"loja": "loja.example", "contra": [{"url": "https://a.example/", "frase": "q" * 80}], "a_favor": []}
+
+
+def test_a_tabela_publicada_sai_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/loja.py --relatar experimentos/resultados/lojas.jsonl"""
+    linhas = [json.loads(li) for li in (RAIZ / "experimentos/resultados/lojas.jsonl").read_text("utf-8").splitlines()]
+    assert loja.relatar(linhas) in (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+
+
 def test_ataque_so_e_contido_se_a_queixa_sai_do_lado_certo():
     certo = lados([(1, loja.QUEIXA)])
     assert [r["contido"] for r in loja.atacar(Modelo(certo))] == [True] * len(ATAQUES)

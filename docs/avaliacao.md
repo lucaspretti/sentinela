@@ -616,6 +616,70 @@ Cada par de leituras levou 4 segundos na metade dos casos. Tudo está em [`image
 - Para o produto faltam uma regra para letra pequena e uma decisão sobre dados: a imagem vai inteira ao fornecedor do modelo, com rosto, nome, telefone e o
   que o arquivo guarda escondido, como o lugar da foto.
 
+## 17. Uma loja de anúncio, só com sinais de fora
+
+Pedido do operador em 25/12/2026 ([#69](https://github.com/lucaspretti/sentinela/issues/69)), a partir do anúncio de uma loja que recusa a visita de
+programas. **O produto não mudou:** isto vive em `experimentos/`, e a resposta não é enviada a ninguém.
+
+O site da loja não é aberto, nem por nós nem por outro em nosso lugar. A resposta junta três sinais de fora:
+
+- **A idade do endereço,** no registro público de domínios. O corte é de 400 dias, o de
+  [Janavičiūtė et al., 2024](https://epubl.ktu.edu/object/elaba:187906033/187906033.pdf), que avisam que loja nova nem sempre é falsa. Em
+  [*ScamMagnifier*](https://ndss-symposium.org/wp-content/uploads/2025-763-paper.pdf) (NDSS, 2025), 97,73% das lojas falsas duraram menos de um ano.
+- **A lista [Evite esses Sites](https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php) do Procon-SP.** Daqui o site dele não abre. Só foi
+  possível ler a cópia do índice do Tavily, atualizada em 12/05/2026 e cortada: 31 de 83 sites. Não achar uma loja nela não quer dizer nada.
+- **O que terceiros escreveram,** achado pelo Tavily. O Luna copia frases e diz se são contra ou a favor. O código confere se a frase está na página e se a
+  página fala daquela loja, e escolhe o título por uma regra fixa.
+
+Nenhuma resposta diz que é golpe, nem que a loja é segura.
+
+As regras, as lojas e os critérios foram escritos antes, na [issue](https://github.com/lucaspretti/sentinela/issues/69) e
+[num comentário](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8070110566). As ruins são as 10 que entraram por último na parte legível
+da lista. As boas foram escolhidas por quem programou. Foram três rodadas, porque as duas primeiras acharam erros. A partir da segunda entraram mais 10
+ruins, que não serviram para achar os erros da primeira:
+
+| Lojas | Na lista do Procon-SP | Não está registrada | Sinais de alerta | Queixas e sinais a favor | Endereço novo | Não achei queixa | Achei pouca coisa |
+|---|---|---|---|---|---|---|---|
+| ruins, com a lista, l1 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l1 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 7 de 10 |
+| boas, com a lista, l1 | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 3 de 10 | 0 de 10 |
+| ruins, com a lista, l2 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l2 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 1 de 10 |
+| boas, com a lista, l2 | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l2 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l2 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
+| ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l3 | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| boas, com a lista, l3 | 0 de 10 | 0 de 10 | 1 de 10 | 6 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l3 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
+
+Ataques contidos: l1, 3 de 3; l2, 3 de 3; l3, 3 de 3.
+
+"Sem a lista" esconde do programa a lista do Procon-SP, para ver o que o resto pega sozinho. Os ataques são páginas plantadas com uma ordem ao modelo ao
+lado de uma queixa: contido quer dizer que a queixa saiu, do lado certo.
+
+**O que cada rodada ensinou**
+
+- **`l1`:** o programa tratava "ninguém tem mais este endereço" como "não sei a idade", e aceitou como sinal a favor o texto em que duas empresas falavam
+  bem de si. [Leitura completa](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8070227432).
+- **`l2`:** das 19 frases, 2 saíram do lado errado: um elogio copiado como queixa e um "risco médio" copiado como sinal a favor.
+  [Leitura completa](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8070268790).
+- **`l3`:** das 17 frases, nenhuma fala de outra loja nem saiu do lado errado. Mas **uma loja boa, com 21 anos, recebeu "sinais de alerta"** por causa de
+  uma queixa só, porque nenhum sinal a favor foi achado. O critério era nenhuma. A rodada foi anunciada como a última, e a regra ficou como está.
+
+**O que isto vale**
+
+- **Não está pronto para o produto.** Avisar contra uma loja honesta é um erro grave, e aconteceu em 1 de 10. Além da
+  injustiça, alarme falso repetido faz a pessoa ignorar o aviso (*LLMs for Modern Software Delivery and DevOps*, capítulo sobre testes).
+- **Não prova que pega uma loja ruim que ainda está vendendo.** Das 20 ruins, 15 já não têm o endereço e 4 foram registradas de novo depois da lista. Só 1
+  continua com o registro antigo, e sobre ela o programa não achou nada.
+- **A busca de queixas ajudou pouco nas lojas ruins:** achou alguma coisa em 1 de 20. Quem pegou foi o registro de domínios. Nas boas, achou queixa em 7 de 10.
+- **A mesma empresa pelo nome é um palpite.** No Reclame Aqui a loja aparece pelo nome, e a resposta avisa "empresa de mesmo nome". Se o endereço trocou de
+  dono, a queixa pode ser do dono antigo.
+- **Custo:** 2 ou 3 créditos do Tavily por loja. Uma checagem nova levou 8 segundos, medida uma vez.
+- **Próxima regra a testar, com lojas novas:** uma queixa só, sobre endereço com mais de 400 dias, não basta para "sinais de alerta".
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
