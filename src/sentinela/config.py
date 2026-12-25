@@ -24,7 +24,9 @@ class Limites:
     caracteres_por_link: int = 8_000
     alegacoes_por_mensagem: int = 3
     buscas_por_alegacao: int = 4
-    paginas_por_alegacao: int = 8
+    paginas_por_alegacao: int = 8  # as que servem: abriram, têm assunto e não são posteriores
+    paginas_da_segunda_busca: int = 4  # a mais, e só se o modelo leu as primeiras e pediu outra busca
+    enderecos_sem_uso: int = 4  # os que não servem e não gastam vaga; depois deles, para
     tokens_por_alegacao: int = 40_000
     tokens_de_evidencia: int = 10_400  # estimados; três leituras cabem no limite de cima
     segundos_por_mensagem: int = 180

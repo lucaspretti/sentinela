@@ -73,7 +73,7 @@ def test_limites_de_busca_e_pagina(mundo):
     mundo.usar_paginas(*(pagina(f"https://exemplo.com/{n}") for n in range(30)))
     mundo.modelo.conclusoes = [INCERTA]
     mundo.perguntar()
-    assert len(mundo.leitor.abertas) == 8
+    assert len(mundo.leitor.abertas) == 12  # oito, e mais quatro porque o modelo pediu outra busca
     mundo.limites = Limites(teto_diario=1_000_000, buscas_por_alegacao=1)
     mundo.busca.consultas.clear()
     mundo.perguntar()
@@ -127,6 +127,47 @@ def _duas_rodadas(mundo, *conclusoes):
     mundo.modelo.ao_concluir = lambda: setattr(mundo.busca, "resultados", [outra])
     mundo.modelo.conclusoes = list(conclusoes)
     return mundo.perguntar()
+
+
+@pytest.mark.parametrize("inutil", ["não abriu", "sem assunto", "posterior"])
+def test_pagina_que_nao_serve_nao_gasta_a_vaga_da_que_prova(mundo, inutil):
+    """As oito vagas foram gastas com páginas que não abriram, e a que provava ficou na fila (dev-14, na #75)."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, enderecos_sem_uso=2)
+    ruins = [f"https://exemplo.com/{n}" for n in range(3)]
+    mundo.usar_paginas(pagina(), *{
+        "não abriu": [],
+        "sem assunto": [pagina(u, NUMEROS, titulo="") for u in ruins],
+        "posterior": [pagina(u, publicada_em=date(2027, 1, 1)) for u in ruins],
+    }[inutil])  # fmt: skip
+    mundo.busca.resultados = [*ruins[:2], URL]
+    assert mundo.perguntar().estado == "respondida"
+    mundo.leitor.abertas.clear()
+    mundo.busca.resultados = [*ruins, URL]
+    assert mundo.perguntar().estado == "sem_fonte"
+    assert mundo.leitor.abertas == ruins  # mas há um limite: não se abre página para sempre
+
+
+def test_a_segunda_busca_tem_vaga_para_abrir_o_que_achou(mundo):
+    """A terceira busca achou a notícia do Senado que prova, e ela não foi aberta: as vagas tinham acabado (dev-22, na #75)."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, paginas_da_segunda_busca=1)
+    assert _duas_rodadas(mundo, INCERTA, BOA).estado == "respondida"
+    assert len(mundo.leitor.abertas) == 2 and "✅ Confirmado" in mundo.canal.textos[0]
+
+
+def test_nunca_mais_de_dezesseis_enderecos_por_alegacao(mundo):
+    boas = [pagina(f"https://exemplo.com/{n}") for n in range(30)]
+    mundo.usar_paginas(*boas)
+    mundo.busca.resultados = [u for n, p in enumerate(boas) for u in (p.url, f"https://exemplo.com/nada{n}")]
+    mundo.modelo.conclusoes = [INCERTA]
+    mundo.perguntar()
+    assert len(mundo.leitor.abertas) == 16
+
+
+def test_a_primeira_busca_nao_usa_as_vagas_da_segunda(mundo):
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, paginas_da_segunda_busca=1)
+    mundo.usar_paginas(pagina(), pagina("https://exemplo.com/outra"))
+    mundo.perguntar()
+    assert mundo.leitor.abertas == [URL]
 
 
 def test_leitura_que_nao_cabe_nao_e_paga_e_a_resposta_anterior_vale(mundo):

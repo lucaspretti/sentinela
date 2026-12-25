@@ -55,8 +55,9 @@ limita o estrago mesmo quando a proteção falha.
 | Registro | Guardar o que a seção 4 permite | Guardar texto recebido, telefone ou chave |
 
 **Limites por checagem:** quatro buscas, oito páginas e 40 mil tokens, como na proposta de
-arquitetura, mais tempo máximo e tamanho máximo por página. Passou do limite, para e registra
-falha.
+arquitetura, mais tempo máximo e tamanho máximo por página. A segunda rodada de busca tem mais
+quatro páginas, e até quatro endereços que não servem não gastam vaga: nunca mais de 16 tentados.
+Passou do limite, para e registra falha.
 
 **Chaves:** fora do repositório e dos registros, uma por serviço, com troca documentada. Nenhuma
 chave aparece no texto enviado a um modelo.

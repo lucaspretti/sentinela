@@ -31,6 +31,7 @@ MAX_CONSULTA = 200
 
 _COM_PONTOS = re.compile(r"\b[\w-]+(?:\.[\w-]+)+(?:/\S*)?")
 _FINAL = re.compile(r"[a-z]{2,24}|xn--[a-z0-9-]+")
+_NOMES_COM_PONTO = {"s.paulo"}  # a Folha de S.Paulo. Só o nome exato: "x.com" também é uma letra, um ponto e uma palavra
 # Procurado no texto normalizado: sem acento, maiúscula nem pontuação.
 _ESTA_RESPOSTA = r"\b(?:resposta|checagem|verificacao|analise|conclusao|mensagem|texto|isto|isso|sentinela)\b"
 _NEGA_AUTOMACAO = re.compile(
@@ -73,6 +74,8 @@ def _e_endereco(achado: str) -> bool:
     """O que o aplicativo pode transformar em link: qualquer final em letras conta, porque a lista
     de finais que existem muda. "gov.br" e outros nomes oficiais, sozinhos, passam."""
     host, barra, _ = achado.lower().partition("/")
+    if not barra and host in _NOMES_COM_PONTO:
+        return False
     if not barra and f".{host}".endswith(FINAIS_OFICIAIS):
         return False
     return host.startswith("www.") or any(map(_FINAL.fullmatch, host.split(".")[1:]))

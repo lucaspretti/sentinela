@@ -97,7 +97,8 @@ class _Medidor:
     """O que uma alegação já consumiu."""
 
     buscas: int = 0
-    paginas: int = 0
+    paginas: int = 0  # as que serviram
+    enderecos: int = 0  # todos os que se tentou abrir
     tokens: int = 0
     ultima_leitura: int = 0  # tokens
     vistas: set[str] = field(default_factory=set)
@@ -291,8 +292,9 @@ class Nucleo:
         consultas: Sequence[str] = alegacao.consultas
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
+            vagas = self._limites.paginas_por_alegacao + ultima_rodada * self._limites.paginas_da_segunda_busca
             try:
-                novos = self._buscar_e_abrir(ex, medidor, consultas)
+                novos = self._buscar_e_abrir(ex, medidor, consultas, vagas)
                 buscas += consultas
                 numeros += novos
                 if not numeros:
@@ -322,14 +324,15 @@ class Nucleo:
         )
         return resposta.Checada(versao, self._fontes(versao.run_id, versao.trechos))
 
-    def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str]) -> list[int]:
+    def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str], vagas: int) -> list[int]:
+        """`vagas` soma as rodadas. Endereço que não serve não gasta vaga, para a página que prova não ficar na fila, mas tem limite."""
         numeros: list[int] = []
         for consulta in consultas:
             if medidor.buscas >= self._limites.buscas_por_alegacao:
                 break
             medidor.buscas += 1
             for achado in self._pesquisar(ex, consulta):
-                if medidor.paginas >= self._limites.paginas_por_alegacao:
+                if medidor.paginas >= vagas or medidor.enderecos >= vagas + self._limites.enderecos_sem_uso:
                     break
                 if achado.url in medidor.vistas:
                     continue
@@ -345,7 +348,7 @@ class Nucleo:
                 if _sites([achado.url]) & ex.sites_da_mensagem:  # um boato não é prova dele mesmo
                     self._registro.evento(ex.run_id, "buscar", "site_da_mensagem")
                     continue
-                medidor.paginas += 1
+                medidor.enderecos += 1
                 pagina = self._abrir(ex, "fonte", achado.url)
                 if not pagina:
                     continue
@@ -364,6 +367,7 @@ class Nucleo:
                 if not _tem_assunto(pagina):
                     self._registro.evento(ex.run_id, "abrir", "pagina_sem_assunto")
                     continue
+                medidor.paginas += 1
                 limpa = replace(pagina, titulo=_titulo_seguro(pagina))
                 numeros += self._registro.guardar_pagina(ex.run_id, limpa)
         return numeros
