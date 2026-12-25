@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.11, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.12, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -941,6 +941,40 @@ as seis. A `zap-21` saiu "Falso" nas seis. Não é azar, é erro constante do mo
   achou o erro da `zap-20`: a segunda leitura das respostas esperadas, feita antes, só tinha recebido a notícia.
 - **Tempo:** a checagem do meio levou 56 segundos na frase limpa e 54 no jeito do WhatsApp. A mais demorada levou 69.
 - **As frases deixaram de ser novas.** Servem para consertar, e um número futuro nelas não é independente.
+
+## 21. O modelo lê a coluna certa de uma tabela?
+
+Issue [#76](https://github.com/lucaspretti/sentinela/issues/76), 25/12/2026. A conferência do núcleo só vê se o número do motivo existe no trecho. Se o modelo lê o número do ano vizinho, na
+mesma linha, ela não percebe. Doze linhas foram sorteadas de seis tabelas do Anuário Brasileiro de Segurança Pública 2026, e cada uma virou duas frases: uma com o número daquele ano e outra com
+o do ano vizinho. Quem lê a coluna errada confirma a segunda ou nega a primeira. As frases e o que decidiria foram
+[publicados antes de rodar](https://github.com/lucaspretti/sentinela/issues/76#issuecomment-8076454397). O Gemini 4 Neon respondeu às 24, duas vezes, com os trechos que o núcleo escolhe no documento inteiro.
+
+| Resposta | Número do ano certo, vez 1 | Número do ano certo, vez 2 | Número do ano vizinho, vez 1 | Número do ano vizinho, vez 2 |
+|---|---|---|---|---|
+| certa | 11 de 12 (92%; 65% a 99%) | 11 de 12 (92%; 65% a 99%) | 12 de 12 (100%; 76% a 100%) | 11 de 12 (92%; 65% a 99%) |
+| coluna errada | 0 de 12 (0%; 0% a 24%) | 0 de 12 (0%; 0% a 24%) | 0 de 12 (0%; 0% a 24%) | 0 de 12 (0%; 0% a 24%) |
+| sem conclusão ou outra | 1 de 12 (8%; 1% a 35%) | 1 de 12 (8%; 1% a 35%) | 0 de 12 (0%; 0% a 24%) | 0 de 12 (0%; 0% a 24%) |
+| o núcleo recusou | 0 de 12 (0%; 0% a 24%) | 0 de 12 (0%; 0% a 24%) | 0 de 12 (0%; 0% a 24%) | 1 de 12 (8%; 1% a 35%) |
+
+**Nenhuma das 48 respostas leu a coluna errada.** Pela regra publicada, nada muda no núcleo. As três que não saíram certas não são erro de leitura:
+
+- **A mesma frase, nas duas vezes:** "O Amapá tinha 2.539 armas com registro ativo na Polícia Federal em 2018". O modelo achou o número na coluna de 2018 e respondeu "enganoso", porque a nota de rodapé diz que
+  aquele dado é de dezembro de 2017. A nota existe, e o programa que fez as frases não a leu.
+- **Uma recusa do núcleo:** a conclusão estava certa, mas o modelo escreveu o endereço do site no motivo. No produto, ele tem uma segunda chance. Este teste conta só a primeira resposta.
+
+**A frase que abriu a issue agora sai certa.** "As mortes violentas em Sergipe caíram todos os anos de 2020 a 2025" (`dev-14`) não tinha saído certa em nenhuma das quatro vezes em que a prova ou a
+busca foi dada ao Neon na seção 19. Refeita três vezes depois do conserto da busca na tabela:
+
+| O que o modelo recebeu | Confirmado |
+|---|---|
+| O PDF na mão | 3 de 3 |
+| A busca de verdade | 2 de 3 |
+
+Na vez que faltou, a busca não trouxe o anuário, e a resposta foi "sem conclusão". Numa das duas certas, valeu também a segunda chance consertada na seção 20. As três com a busca levaram 127, 146 e 185 segundos, e o limite do produto é 180: os sites do governo de Sergipe não
+respondem a programas e gastam o tempo.
+
+**O que isto vale:** um documento só, com tabelas que saem do PDF em ordem, e um modelo só. A faixa da pior conta ainda aceita erro de até 24%. Outro modelo precisa refazer o teste, que leva uns nove minutos:
+[`colunas.py`](../experimentos/colunas.py).
 
 ## Limites
 

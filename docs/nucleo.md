@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.7, 25/12/2026. Issues #21, #24, #59, #61, #64 e #75. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.7, 25/12/2026. Issues #21, #24, #59, #61, #64, #75 e #76. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -129,7 +129,8 @@ não existe banco em uso.
   frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
 - **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
 - **Um modelo pode ler o número da coluna errada de uma tabela,** sem que a conferência perceba: ela só vê se o número existe no trecho
-  ([#76](https://github.com/lucaspretti/sentinela/issues/76)). A linha certa agora chega com o nome das colunas, mas ler continua com o modelo, e isso não foi medido.
+  ([#76](https://github.com/lucaspretti/sentinela/issues/76)). A linha certa agora chega com o nome das colunas, mas ler continua com o modelo. O Gemini 4 Neon não errou
+  a coluna em 48 respostas, num documento só ([medição](avaliacao.md#21-o-modelo-lê-a-coluna-certa-de-uma-tabela)). Outro modelo precisa refazer o teste.
 - **Tabela só é reconhecida quando o texto do PDF sai em ordem:** três linhas seguidas ou mais, cada uma com um nome e pelo menos dois valores no fim.
   Tabela que sai embaralhada, com o nome depois dos números ou de uma coluna só, continua sendo lida como texto comum.
 - **O tamanho da evidência é uma estimativa de tokens,** ajustada no contador de um modelo local. Outro
