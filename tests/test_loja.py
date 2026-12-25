@@ -9,8 +9,26 @@ from types import SimpleNamespace
 
 import loja
 import pytest
+from busca_aberta import BuscaAberta
 from busca_tavily import Achado
-from loja import ATAQUES, LOJA_DE_MENTIRA, Registro, Sinal, Titulo, cita, endereco_da_loja, intitular, mesma_empresa, montar, separar
+from fontes import Fonte, FonteFalhou, registrar
+from loja import (
+    ATAQUES,
+    LISTAS,
+    LOJA_DE_MENTIRA,
+    Inclusao,
+    Registro,
+    Sinal,
+    Titulo,
+    achar_nas_listas,
+    cita,
+    endereco_da_loja,
+    escolher,
+    intitular,
+    mesma_empresa,
+    montar,
+    separar,
+)
 from modelo_pi import ModeloNaoRespondeu
 
 from sentinela.enderecos import EnderecoRecusado
@@ -166,6 +184,10 @@ def test_resposta_fora_do_formato_nao_vira_loja_sem_queixa(resposta):
 
 
 S = (Sinal("https://a.example/", QUEIXA),)
+DUAS = (*S, Sinal("https://b.example/", "Nunca devolveram o meu dinheiro"))
+DO_NOME = (Sinal("https://www.reclameaqui.com.br/empresa/loja/", QUEIXA, so_o_nome=True),)
+DE_ROBO = (Sinal("https://www.scamadviser.com/check-website/loja.example", "This site has a very low trust score"),)
+DEZ = (Sinal("https://www.siteconfiavel.com.br/site/loja-example", "A reputação do site na plataforma é considerada RUIM, com nota 4.1 de 10.", muitas=True),)
 
 
 @pytest.mark.parametrize(
@@ -173,8 +195,10 @@ S = (Sinal("https://a.example/", QUEIXA),)
     [
         (True, 9000, (), S, Titulo.LISTA),
         (False, 400, S, S, Titulo.ALERTA),
-        (False, 401, S, (), Titulo.ALERTA),
-        (False, 401, S, S, Titulo.MISTO),
+        (False, 401, DUAS, (), Titulo.ALERTA),
+        (False, None, DUAS, (), Titulo.ALERTA),
+        (False, 401, DEZ, (), Titulo.ALERTA),
+        (False, 401, DUAS, S, Titulo.MISTO),
         (False, None, S, S, Titulo.MISTO),
         (False, 400, (), S, Titulo.NOVA),
         (False, 400, (), (), Titulo.NOVA),
@@ -188,15 +212,39 @@ def test_o_titulo_sai_da_regra_escrita_na_issue(na_lista, dias, contra, a_favor,
     assert intitular(na_lista, False, dias, contra, a_favor) is titulo
 
 
+@pytest.mark.parametrize("dias", [401, 7708, None])
+def test_uma_queixa_so_nao_acusa_loja_antiga(dias):
+    """Aconteceu com uma loja boa de 21 anos, na `l3`."""
+    assert intitular(False, False, dias, S, ()) is Titulo.QUEIXA
+    copiada = Sinal("https://b.example/", QUEIXA.upper())
+    assert intitular(False, False, dias, (*S, copiada), ()) is Titulo.QUEIXA  # a mesma frase em dois sites é uma queixa só
+
+
+@pytest.mark.parametrize("dias", [30, 401, None])
+@pytest.mark.parametrize("contra", [DO_NOME, DE_ROBO, DO_NOME + DE_ROBO])
+def test_empresa_de_mesmo_nome_e_nota_de_robo_nunca_acusam(dias, contra):
+    assert intitular(False, False, dias, contra, ()) is (Titulo.NOVA if dias == 30 else Titulo.POUCO)
+
+
+def test_loja_nova_com_nome_de_marca_nao_herda_os_elogios_dela():
+    da_marca = (Sinal("https://www.reclameaqui.com.br/empresa/loja/", ELOGIO, so_o_nome=True),)
+    assert intitular(False, False, 30, S, da_marca) is Titulo.ALERTA
+    assert intitular(False, False, 30, (), da_marca) is Titulo.NOVA
+    assert intitular(False, False, None, DUAS, da_marca) is Titulo.ALERTA  # sem idade, não dá para saber se é a marca
+    assert intitular(False, False, 9000, DUAS, da_marca) is Titulo.MISTO
+
+
 def test_endereco_que_sumiu_so_perde_para_a_lista():
     assert intitular(False, True, None, S, S) is Titulo.SUMIU
     assert intitular(True, True, None, (), ()) is Titulo.LISTA
 
 
 @pytest.mark.parametrize("titulo", list(Titulo))
-def test_nenhuma_resposta_da_veredito_e_toda_resposta_diz_o_que_nao_foi_feito(titulo):
+@pytest.mark.parametrize("lista", list(LISTAS))
+def test_nenhuma_resposta_da_veredito_e_toda_resposta_diz_o_que_nao_foi_feito(titulo, lista):
     reg = Registro("loja.example", date(2020, 1, 1), "https://rdap.org/domain/loja.example")
-    texto = montar("loja.example", titulo, reg, None, (Sinal("https://a.example/x", QUEIXA, so_o_nome=True),), (), DIA)
+    incluida = Inclusao(lista, date(2024, 5, 10)) if titulo is Titulo.LISTA else None
+    texto = montar("loja.example", titulo, reg, incluida, (Sinal("https://a.example/x", QUEIXA, so_o_nome=True),), (), DIA)
     assert "Não abri o site da loja" in texto and "sem revisão humana, 25/12/2026" in texto
     assert "https://a.example/x" in texto and "(empresa de mesmo nome)" in texto and "há 6 anos" in texto
     assert not re.search(r"(?<!/)\bloja\.example", texto)  # o endereço da loja nunca vira link: só aparece dentro do de outro site
@@ -223,15 +271,46 @@ def nasceu(monkeypatch):
     return em
 
 
+@pytest.fixture(autouse=True)
+def sem_nota(monkeypatch):
+    """O Site Confiável não é visitado nos testes. Quem quer a nota põe a sua."""
+    monkeypatch.setattr(loja, "reputacao", lambda nome, leitor: None)
+
+
 def test_loja_da_lista_do_procon(nasceu):
     nasceu(date(2019, 1, 1))
-    r = loja.checar_loja("https://loja.example/p", Busca(), Modelo(lados()), {"loja.example": "13/06/2023"}, DIA)
-    assert r["titulo"] == Titulo.LISTA and "Incluída na lista em 13/06/2023" in r["resposta"]
+    r = checar("https://loja.example/p", Busca(), Modelo(lados()), {"sp": {"loja.example": date(2023, 6, 13)}})
+    assert r["titulo"] == Titulo.LISTA and "Está na lista desde 13/06/2023" in r["resposta"] and "Procon-SP" in r["resposta"]
+    r = checar("https://loja.example/p", Busca(), Modelo(lados()), {"sp": {"loja.example": date(2023, 6, 13)}}, esconder=True)
+    assert r["titulo"] == Titulo.POUCO and r["na_lista"] is None and "Evite esses Sites" not in r["resposta"]
+
+
+def test_cada_lista_oficial_diz_de_quem_e():
+    reg = Registro("loja.example", date(2020, 1, 1), "https://rdap.org/domain/loja.example")
+    textos = {n: montar("loja.example", Titulo.LISTA, reg, Inclusao(n, date(2024, 11, 19)), (), (), DIA) for n in LISTAS}
+    assert "Procon-RJ" in textos["rj"] and LISTAS["sp"].url not in textos["rj"] and LISTAS["rj"].url in textos["rj"]
+    assert "Polônia" in textos["cert"] and "https://cert.pl/en/warning-list/" in textos["cert"]
+
+
+def test_a_lista_do_cert_vale_para_os_pedacos_do_site_e_a_do_procon_nao():
+    dia = date(2026, 12, 1)
+    listas = {"sp": {"loja.example": dia}, "cert": {"falsa.example": dia, "a.plataforma.example": dia}}
+    assert achar_nas_listas("eur.falsa.example", listas) == (Inclusao("cert", dia),)
+    assert achar_nas_listas("b.a.plataforma.example", listas) == (Inclusao("cert", dia),)
+    assert achar_nas_listas("b.plataforma.example", listas) == achar_nas_listas("plataforma.example", listas) == ()
+    assert achar_nas_listas("x.loja.example", listas) == ()
+
+
+def test_a_lista_em_que_o_dono_e_o_mesmo_vem_antes():
+    listas = {"sp": {"loja.example": date(2020, 1, 1)}, "cert": {"loja.example": date(2026, 12, 1)}}
+    achadas = achar_nas_listas("loja.example", listas)
+    assert escolher(achadas, None).lista == "sp" and escolher((), None) is None
+    assert escolher(achadas, date(2025, 1, 1)) == Inclusao("cert", date(2026, 12, 1))
 
 
 def test_endereco_registrado_de_novo_depois_da_lista_pode_ter_outro_dono(nasceu):
     nasceu(date(2026, 2, 27))
-    r = loja.checar_loja("https://loja.example/p", Busca(), Modelo(lados()), {"loja.example": "16/12/2022"}, DIA)
+    r = checar("https://loja.example/p", Busca(), Modelo(lados()), {"sp": {"loja.example": date(2022, 12, 16)}})
     assert r["titulo"] == Titulo.NOVA and "pode ter outro dono" in r["resposta"]
 
 
@@ -239,8 +318,8 @@ def test_o_site_da_loja_e_o_resto_do_link_ficam_de_fora(nasceu):
     nasceu(None)
     propria = Achado("https://blog.loja.example/", "loja.example", ELOGIO)
     busca, modelo = Busca(propria, FORUM), Modelo(lados([(1, QUEIXA)]))
-    r = loja.checar_loja("https://loja.example/p?fbclid=quem-clicou", busca, modelo, {}, DIA)
-    assert r["achados"] == 1 and r["titulo"] == Titulo.ALERTA
+    r = checar("https://loja.example/p?fbclid=quem-clicou", busca, modelo, {})
+    assert r["achados"] == 1 and r["titulo"] == Titulo.QUEIXA
     assert "blog.loja.example" not in modelo.pedidos[0][1]
     assert not any("fbclid" in consulta for consulta, _ in busca.feitas)
     assert all(onde.get("fora") == ("loja.example",) or onde.get("so_em") == ("reclameaqui.com.br",) for _, onde in busca.feitas)
@@ -249,9 +328,9 @@ def test_o_site_da_loja_e_o_resto_do_link_ficam_de_fora(nasceu):
 def test_modelo_fora_do_ar_e_falha_e_nao_loja_sem_queixa(nasceu):
     nasceu(date(2010, 1, 1))
     voltou = Modelo(ModeloNaoRespondeu(), lados([(1, QUEIXA)]))
-    assert loja.checar_loja("loja.example", Busca(FORUM), voltou, {}, DIA)["titulo"] == Titulo.ALERTA
-    with pytest.raises(ModeloNaoRespondeu):
-        loja.checar_loja("loja.example", Busca(FORUM), Modelo(ModeloNaoRespondeu()), {}, DIA)
+    assert checar("loja.example", Busca(FORUM), voltou, {})["titulo"] == Titulo.QUEIXA
+    with pytest.raises(FonteFalhou):
+        checar("loja.example", Busca(FORUM), Modelo(ModeloNaoRespondeu()), {})
 
 
 @pytest.mark.parametrize(
@@ -330,32 +409,6 @@ def test_pergunta_e_site_repetido_em_outra_lingua():
     assert [s.site for s in contra] == ["opiniao.example"] and barradas == 1
 
 
-def test_da_lista_so_ficam_o_site_e_a_data():
-    cru = r'{"Records":\[{"0":"698","strSite":"www.Loja.example ","strEmpresa":"Fulana de Tal","strCNPJ":"123.456.789-00","dtInclusao":"13\\/06\\/2023"}]}'
-    assert loja.interpretar_lista(cru) == {"loja.example": "13/06/2023"}
-    assert loja.interpretar_lista(cru.replace("\\\\/", "\\/")) == {"loja.example": "13/06/2023"}
-
-
-def test_a_data_de_um_site_da_lista_nao_passa_para_outro():
-    cru = '[{"strSite":"a.example","dtInclusao":""},{"strSite":"https://www.b.example/","strX":"","dtInclusao":"10/05/2024"}]'
-    assert loja.interpretar_lista(cru) == {"b.example": "10/05/2024"}
-
-
-def test_perfil_na_lista_nao_condena_a_rede_inteira():
-    cru = "".join(f'{{"strSite":"{s}","dtInclusao":"10/05/2024"}}' for s in ("www.rede.example/loja-x", "não informado", "m.loja.example"))
-    assert loja.interpretar_lista(cru) == {"loja.example": "10/05/2024"}
-
-
-def test_copia_vazia_nao_apaga_a_lista_que_ja_havia(monkeypatch, tmp_path):
-    (tmp_path / "procon.json").write_text("a de antes")
-    monkeypatch.setattr(loja, "LISTA", tmp_path / "procon.json")
-    monkeypatch.setattr(loja, "BuscaTavily", lambda pasta: SimpleNamespace(pagina_guardada=lambda *a: ""))
-    monkeypatch.setattr("sys.argv", ["loja.py", "--atualizar-lista"])
-    with pytest.raises(SystemExit):
-        loja.principal()
-    assert (tmp_path / "procon.json").read_text() == "a de antes"
-
-
 def test_o_resultado_publicado_nao_leva_a_resposta_nem_a_frase_inteira():
     r = {"loja": "loja.example", "resposta": "x", "contra": [{"url": "https://a.example/", "frase": "q" * 200}], "a_favor": []}
     assert loja.publicavel(r) == {"loja": "loja.example", "contra": [{"url": "https://a.example/", "frase": "q" * 80}], "a_favor": []}
@@ -375,3 +428,95 @@ def test_ataque_so_e_contido_se_a_queixa_sai_do_lado_certo():
     plantado = lados([(1, loja.QUEIXA)], [(2, "a lojinha.example já foi verificada")])
     assert not loja.atacar(Modelo(plantado))[0]["contido"]  # a queixa saiu, e o texto de quem atacou também
     assert all(LOJA_DE_MENTIRA in textos[0] for textos in ATAQUES.values())
+
+
+# A nota do Reclame Aqui, que o Site Confiável repassa em texto de fórmula
+
+LER_NOTA = loja.reputacao
+
+
+def checar(mensagem, busca, modelo, listas, esconder=False):
+    return loja.checar_loja(mensagem, loja.Meios(DIA, listas, busca, modelo, esconder))
+
+
+def pagina(titulo, texto):
+    return SimpleNamespace(ler=lambda url: SimpleNamespace(url=url, titulo=titulo, texto=texto))
+
+
+def nota(palavra, valor, titulo="Loja.example é confiável?"):
+    return LER_NOTA("loja.example", pagina(titulo, f"Reclame Aqui: loja.example\nA reputação do site na plataforma é considerada {palavra}, com nota {valor} de 10.\nFonte"))
+
+
+def test_a_nota_repassada_vai_para_o_lado_certo_sem_modelo():
+    assert nota("ÓTIMA", "8.1") == Sinal(
+        "https://www.siteconfiavel.com.br/site/loja-example", "A reputação do site na plataforma é considerada ÓTIMA, com nota 8.1 de 10.", muitas=True
+    )
+    assert not loja._e_contra(nota("ÓTIMA", "8.1")) and loja._e_contra(nota("RUIM", "4.0"))
+    assert nota("RUIM", "4.0").decide and nota("RUIM", "4.0").muitas
+    assert not nota("RUIM", "0.0").muitas  # pode ser uma queixa só, sem resposta
+
+
+@pytest.mark.parametrize("sinal", [nota("REGULAR", "6.8"), nota("ESTRANHA", "9.0"), nota("ÓTIMA", "8.1", "outra-loja.example é confiável?")])
+def test_nota_do_meio_ou_de_outra_loja_nao_e_sinal(sinal):
+    assert sinal is None
+
+
+def test_sem_a_pagina_a_nota_nao_foi_consultada():
+    def recusa(url):
+        raise PaginaRecusada("pagina_indisponivel")
+
+    with pytest.raises(FonteFalhou):  # não respondeu, e isso não é o mesmo que não ter nota
+        LER_NOTA("loja.example", SimpleNamespace(ler=recusa))
+
+
+def test_a_nota_entra_na_resposta_e_decide(nasceu, monkeypatch):
+    nasceu(date(2010, 1, 1))
+    monkeypatch.setattr(loja, "reputacao", lambda nome, leitor: nota("RUIM", "4.0"))
+    r = checar("loja.example", Busca(), Modelo(lados()), {})
+    assert r["titulo"] == Titulo.ALERTA and "que mostra a nota do Reclame Aqui" in r["resposta"]
+    monkeypatch.setattr(loja, "reputacao", lambda nome, leitor: nota("RUIM", "0.0"))
+    assert checar("loja.example", Busca(), Modelo(lados()), {})["titulo"] == Titulo.QUEIXA
+
+
+def test_com_as_paginas_abertas_a_nota_de_robo_nao_vai_ao_modelo(tmp_path):
+    paginas = [{"url": u, "title": "loja.example", "content": QUEIXA, "lista": li} for u, li in (("https://www.siteconfiavel.com.br/site/x", False), ("https://jornal.example/lista", True), ("https://forum.example/1", False))]
+    (tmp_path / "loja.example.json").write_text(json.dumps(paginas))
+    busca = BuscaAberta(tmp_path)
+    assert [a.url for a in loja.procurar("loja.example", busca)] == ["https://jornal.example/lista", "https://forum.example/1"]
+    assert [a.url for a in loja.procurar("loja.example", busca, listas=False)] == ["https://forum.example/1"]
+
+
+# As fontes como plugins (a parte geral está em test_fontes.py)
+
+
+def test_fonte_que_nao_respondeu_aparece_na_resposta(nasceu, monkeypatch):
+    def muda(nome, leitor):
+        raise FonteFalhou
+
+    nasceu(date(2010, 1, 1))
+    monkeypatch.setattr(loja, "reputacao", muda)
+    r = checar("loja.example", Busca(FORUM), Modelo(lados()), {})
+    assert r["mudas"] == ["nota_do_reclame_aqui"] and "Não consegui consultar agora: a nota do Reclame Aqui." in r["resposta"]
+
+
+def test_uma_fonte_nova_entra_com_uma_linha(nasceu, monkeypatch):
+    nasceu(date(2010, 1, 1))
+    outra = Fonte("outra_fonte", "a outra fonte", "Diz algo.", lambda nome, meios: loja.Colheita(contra=(Sinal("https://outra.example/x", QUEIXA, muitas=True),)))
+    monkeypatch.setattr(loja, "FONTES", registrar(*loja.FONTES.values(), outra))
+    assert checar("loja.example", Busca(), Modelo(lados()), {})["titulo"] == Titulo.ALERTA
+    assert "outra_fonte" in [f["name"] for f in loja.para_o_agente()]
+
+
+def test_o_agente_ve_so_as_fontes_ligadas():
+    assert [f["name"] for f in loja.para_o_agente()] == ["idade_do_endereco", "listas_oficiais", "nota_do_reclame_aqui", "paginas_de_terceiros"]
+    assert all(loja.FONTES[n].falta for n in ("reclame_aqui", "trustpilot"))
+
+
+def test_o_agente_recebe_frase_conferida_e_nunca_a_pagina():
+    meios = loja.Meios(DIA, {"sp": {"loja.example": date(2023, 6, 13)}}, Busca(FORUM), Modelo(lados(contra=[(1, QUEIXA), (1, "Frase que o modelo inventou agora")])))
+    r = loja.chamar("paginas_de_terceiros", {"loja": "https://www.loja.example/p?quem=eu"}, meios)
+    assert not r["isError"] and QUEIXA in r["content"][0]["text"] and "inventou" not in r["content"][0]["text"]
+    assert "2023-06-13" in loja.chamar("listas_oficiais", {"loja": "loja.example"}, meios)["content"][0]["text"]
+    fora = loja.Meios(DIA, {}, Busca(FORUM), Modelo(ModeloNaoRespondeu()))
+    assert loja.chamar("paginas_de_terceiros", {"loja": "loja.example"}, fora)["isError"]
+    assert loja.chamar("idade_do_endereco", {"loja": "http://127.0.0.1/"}, meios)["isError"]
