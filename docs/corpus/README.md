@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.9, 25/12/2026. Issues #18, #24, #51, #61 e #78.
+Versão 0.10, 25/12/2026. Issues #18, #24, #51, #61 e #78.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -23,7 +23,8 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
   medida 48. Já foi lido e usado para consertar o núcleo: não serve mais como prova.
 - [`reserva.jsonl`](reserva.jsonl): 55 alegações reais que o sistema ainda não viu. Entram na
   medida 54. **Está lacrado:** ver a seção "Conjunto reserva".
-- [`whatsapp.jsonl`](whatsapp.jsonl): 24 fatos novos, cada um escrito de dois jeitos, para medir com a busca de verdade (#78).
+- [`whatsapp.jsonl`](whatsapp.jsonl): 24 fatos, cada um escrito de dois jeitos, para medir com a busca de verdade (#78).
+  Já foram usados: não são mais novos.
   Ver a seção "Frases no jeito do WhatsApp".
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
   São inventados e não entram na medida de acerto. Os 32 estruturais rodam em
@@ -134,8 +135,8 @@ Feito para uma pergunta: o sistema aguenta uma frase que nunca viu, escrita do j
 | Conclusão esperada | Casos | De onde veio a frase |
 |---|---|---|
 | `contradito` | 10 | Boatos que circularam, achados no Boatos.org |
-| `enganoso_por_contexto` | 2 | Boatos que circularam, achados no Boatos.org |
-| `confirmado` | 8 | Notícias de dezembro de 2026 da Agência Brasil |
+| `enganoso_por_contexto` | 3 | Dois boatos que circularam, achados no Boatos.org, e uma notícia da Agência Brasil |
+| `confirmado` | 7 | Notícias de dezembro de 2026 da Agência Brasil |
 | `inconclusivo` | 4 | Um boato real e três frases redigidas aqui |
 
 - **Sorteio:** a lista de postagens do Boatos.org desde 19/07/2026 e a de notícias da Agência Brasil de dezembro foram embaralhadas (sementes
@@ -151,7 +152,12 @@ Feito para uma pergunta: o sistema aguenta uma frase que nunca viu, escrita do j
 - **Mensagem:** um modelo que não conhecia o sistema nem a resposta escreveu as 24. A primeira versão repetia as palavras da frase limpa e
   foi refeita antes de qualquer medição. Não são mensagens reais: imitam o jeito, e nenhuma foi copiada.
 
-Depois de lidas as respostas, estas frases deixam de ser novas. Serão usadas para consertar, e um número novo nelas não será independente.
+**Uso:** medidas uma vez em 25/12/2026, nos dois jeitos, com o Gemini 4 Neon ([resultado](../avaliacao.md#20-frases-novas-no-jeito-do-whatsapp)). As
+respostas foram lidas. Estas frases deixaram de ser novas: servem para consertar, e um número novo nelas não é independente.
+
+**Correção depois da medição:** a `zap-20` esperava `confirmado`, só pela notícia. A página do Ministério da Saúde diz que o número é dos idosos e das
+gestantes hospitalizados, e a resposta esperada passou a `enganoso_por_contexto`. O resultado mostra a conta com a versão antiga e com a nova. Lição: quando a
+notícia repete um dado de órgão público, a resposta esperada sai da página do órgão.
 
 ## Conjunto reserva
 
