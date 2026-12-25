@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import procurar
 import pytest
 from busca_agy import BuscaAgy, BuscaFalhou
+from modelo_pi import ModeloNaoRespondeu
 
 from sentinela.leitura import PaginaRecusada
 from sentinela.tipos import PedidoDeConclusao, RespostaDaBusca, SaidaDoModelo, Trecho
@@ -35,6 +36,11 @@ def linha(conclusao="confirmado", condicao="com_busca", trechos=(), caso="dev-x"
     estado = "respondida" if conclusao else "sem_fonte"
     base = {"caso": caso, "condicao": condicao, "repeticao": 1, "estado": estado, "causa": None, "itens": ["nova"], "checagens": checagens}
     return base | {"mostrados": mostrados, "fontes": None} | extras
+
+
+def leitura(li, conclusao, leitor="sonnet", instrucao=procurar.VERSAO_DO_LEITOR):
+    quem = {"leitor": procurar.nome_do_leitor(leitor), "instrucao": instrucao}
+    return {"chave": procurar.chave_da_leitura(li), "caso": li["caso"], "condicao": li["condicao"], "conclusao": conclusao} | quem
 
 
 def prova(palavras="passou de R$ 600 para R$ 691", numero=1, conclusao="verdadeira"):
@@ -135,6 +141,19 @@ def test_tenta_de_novo_quando_a_copia_nao_confere():
     assert procurar.ler_caso(CASO, linha(trechos=[trecho()]), modelo)["conclusao"] == "verdadeira"
 
 
+def test_leitor_fora_do_ar_para_tudo_em_vez_de_virar_prova_que_faltou():
+    def pedir(*_):
+        raise ModeloNaoRespondeu("sem cota")
+
+    with pytest.raises(SystemExit, match="não respondeu"):
+        procurar.ler_caso(CASO, linha(trechos=[trecho()]), SimpleNamespace(pedir=pedir))
+
+
+def test_resposta_que_nunca_confere_fica_sem_leitura():
+    modelo = SimpleNamespace(pedir=lambda *_: SaidaDoModelo("m", prova("inventei estas palavras aqui"), 1, 0, "v"))
+    assert procurar.ler_caso(CASO, linha(trechos=[trecho()]), modelo) is None
+
+
 def test_sem_trecho_ninguem_pergunta_ao_modelo():
     def pedir(*_):
         raise AssertionError("não devia perguntar")
@@ -180,8 +199,18 @@ def test_a_tabela_separa_o_erro_da_busca_do_erro_do_modelo():
         linha("contradito", caso="d", trechos=[trecho("Sem leitura.")]),
         linha(None, caso="o", estado="recusada", causa="opiniao", itens=[]),
     ]
-    leituras = [{"chave": procurar.chave_da_leitura(li), "conclusao": c} for li, c in zip(linhas, ("verdadeira", "verdadeira", "nao_da"), strict=False)]
+    leituras = [leitura(li, c) for li, c in zip(linhas, ("verdadeira", "verdadeira", "nao_da"), strict=False)]
     texto = procurar.relatar(linhas, leituras, corpus)
     assert "| `com_busca` | 2 de 3 (67%" in texto and "| 1 de 4 (25%" in texto and "| 1 de 4 | 1 de 1 |" in texto
     assert "| Chegou | 1 | 0 | 1 |" in texto and "| Não chegou | 0 | 0 | 1 |" in texto and "| Não lida | 0 | 1 | 0 |" in texto
     assert "| b | " in texto and "| c | " in texto and "| a | " not in texto
+
+
+def test_vale_o_primeiro_leitor_e_as_diferencas_aparecem():
+    igual, diferente, so_o_segundo = (linha(caso=c, trechos=[trecho(f"Prova de {c}.")]) for c in "abc")
+    leituras = [leitura(igual, "verdadeira"), leitura(diferente, "verdadeira"), leitura(igual, "nao_da", instrucao="p0")]
+    leituras += [leitura(li, c, "helium") for li, c in ((igual, "verdadeira"), (diferente, "nao_da"), (so_o_segundo, "verdadeira"))]
+    diferentes, comuns = procurar.concordancia(leituras)
+    assert comuns == 2 and diferentes == ["b em `com_busca`: verdadeira e nao_da"]
+    texto = procurar.relatar([igual, diferente, so_o_segundo], leituras, {i: CASO | {"id": i} for i in "abc"})
+    assert "| `com_busca` | 3 de 3 (100%" in texto and "concordam em 1 de 2 (50%" in texto

@@ -75,7 +75,8 @@ CONJUNTO = "desenvolvimento"  # os outros dois medem o produto, e aqui se procur
 CONDICOES = ("com_fonte", "com_busca", "sem_fonte")
 MOSTRADOS = CACHE / "mostrados"
 JUNTOS = 5
-LEITOR = ("agy", "claude-sonnet-5-5", "medium")
+# Vale a leitura do primeiro. O segundo entrou porque a cota do primeiro acabou no meio, e lê tudo, para se saber quanto os dois concordam.
+LEITORES = {"sonnet": ("agy", "claude-sonnet-5-5", "medium"), "helium": ("agy", "gemini-helium", "medium")}
 VERSAO_DO_LEITOR = "p1"  # mudou a instrução ou a conferência, sobe
 MIN_PALAVRAS = 3
 VERDADEIRA, FALSA, NAO_DA = "verdadeira", "falsa_ou_enganosa", "nao_da"
@@ -247,15 +248,23 @@ def ler_caso(caso: dict, linha: dict, modelo: ModeloAgy) -> dict | None:
     trechos = [mostrado(m["resumo"]) for m in linha["mostrados"]]
     if not trechos:
         return {"conclusao": NAO_DA, "provas": [], "falta": "nenhum trecho chegou"}
-    referencia = date.fromisoformat(caso["data_de_referencia"])
+    referencia, respondeu = date.fromisoformat(caso["data_de_referencia"]), False
     for _ in range(TENTATIVAS):
         try:
             saida = modelo.pedir(INSTRUCAO, pedir_leitura(caso["alegacao"], trechos, referencia))
         except Exception:  # fora do ar ou resposta sem fim: tenta de novo
             continue
+        respondeu = True
         if leitura := tirar_leitura(saida.conteudo, trechos, referencia):
             return leitura
+    if not respondeu:
+        raise SystemExit("O leitor não respondeu, talvez por falta de cota. Rode de novo para continuar.")
     return None
+
+
+def nome_do_leitor(apelido: str) -> str:
+    fornecedor, modelo, raciocinio = LEITORES[apelido]
+    return f"{fornecedor}@{modelo}:{raciocinio}"
 
 
 def chave_da_leitura(linha: dict) -> str:
@@ -265,7 +274,7 @@ def chave_da_leitura(linha: dict) -> str:
 
 def ler_todos(op: argparse.Namespace) -> int:
     corpus = {c["id"]: c for c in casos(CONJUNTO)}
-    modelo, leitor = ModeloAgy(*LEITOR), f"{LEITOR[0]}@{LEITOR[1]}:{LEITOR[2]}"
+    modelo, leitor = ModeloAgy(*LEITORES[op.leitor]), nome_do_leitor(op.leitor)
     prontas = {(j["chave"], j["leitor"], j["instrucao"]) for j in ler_linhas(op.saida)} if op.saida.exists() else set()
     fila = {chave_da_leitura(li): li for li in ler_linhas(op.resultados) if LADO.keys() & set(esperadas(corpus[li["caso"]]))}
     fila = {chave: li for chave, li in fila.items() if (chave, leitor, VERSAO_DO_LEITOR) not in prontas}
@@ -294,8 +303,26 @@ def chegou(caso: dict, leitura: dict | None) -> bool | None:
     return None if leitura is None else leitura["conclusao"] in {LADO[c] for c in esperadas(caso) if c in LADO}
 
 
-def relatar(linhas: Iterable[dict], leituras: Iterable[dict], corpus: dict[str, dict]) -> str:
-    lidas = {j["chave"]: j for j in leituras}
+def separar_leitores(leituras: Iterable[dict]) -> list[dict[str, dict]]:
+    """As leituras de cada um, na ordem de `LEITORES`. Leitura feita com outra instrução não entra."""
+    por_leitor: dict[str, dict] = {nome_do_leitor(a): {} for a in LEITORES}
+    for j in leituras:
+        if j["instrucao"] == VERSAO_DO_LEITOR:
+            por_leitor[j["leitor"]][j["chave"]] = j
+    return list(por_leitor.values())
+
+
+def concordancia(leituras: Iterable[dict]) -> tuple[list[str], int]:
+    """Onde os dois leitores discordam, e quantas vezes os dois leram os mesmos trechos."""
+    um, outro = separar_leitores(leituras)
+    comuns = sorted(um.keys() & outro.keys(), key=lambda c: (um[c]["condicao"], um[c]["caso"]))
+    diferentes = [c for c in comuns if um[c]["conclusao"] != outro[c]["conclusao"]]
+    return [f"{um[c]['caso']} em `{um[c]['condicao']}`: {um[c]['conclusao']} e {outro[c]['conclusao']}" for c in diferentes], len(comuns)
+
+
+def relatar(linhas: Iterable[dict], leituras: Sequence[dict], corpus: dict[str, dict]) -> str:
+    um, outro = separar_leitores(leituras)
+    lidas = outro | um
     por_condicao = {c: {} for c in CONDICOES}
     for li in linhas:
         por_condicao[li["condicao"]][li["caso"]] = li
@@ -332,6 +359,8 @@ def relatar(linhas: Iterable[dict], leituras: Iterable[dict], corpus: dict[str, 
     tipos = ("certa", "errada", "sem conclusão")
     partes.append(tabela(["A prova", "Resposta certa", "Resposta errada", "Sem conclusão"], [[p, *(cruzada[p, t] for t in tipos)] for p in provas]))
     partes.append(tabela(["Caso", "Frase", "Esperado", "Saiu", "A prova"], lista))
+    diferentes, comuns = concordancia(leituras)
+    partes.append(f"Os dois leitores concordam em {taxa(comuns - len(diferentes), comuns)}. Diferenças: {'; '.join(diferentes) or 'nenhuma'}.")
     return "\n\n".join(partes)
 
 
@@ -346,6 +375,7 @@ def principal() -> int:
     para_medir.add_argument("--saida", type=Path, required=True)
     para_ler = acoes.add_parser("ler")
     para_ler.add_argument("resultados", type=Path)
+    para_ler.add_argument("--leitor", choices=LEITORES, default="sonnet")
     para_ler.add_argument("--saida", type=Path, required=True)
     para_relatar = acoes.add_parser("relatar")
     para_relatar.add_argument("resultados", type=Path)
