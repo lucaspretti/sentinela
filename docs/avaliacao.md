@@ -734,6 +734,56 @@ As frases foram lidas inteiras, na hora, pelo Claude, e não por uma pessoa. O a
 - **O que falta para valer:** a lista nova do Procon-RJ e a completa do Procon-SP, pedidas aos órgãos, e acesso às reclamações. Mais regra em cima dos mesmos sinais
   dificilmente resolve.
 
+## 18. Uma entrada só: frase, link, print ou loja
+
+Pedido do operador em 25/12/2026 ([#73](https://github.com/lucaspretti/sentinela/issues/73)). Quem manda não precisa mais saber qual checagem usar.
+**O produto não mudou:** isto vive em `experimentos/`, menos a trava que impede o leitor de abrir sites da Meta, que está no núcleo.
+
+A escolha é uma regra fixa, em `entrada.py`, que só olha o endereço e as palavras. Nenhum modelo opina e nenhuma página é aberta para decidir. Quando a
+regra não basta, a resposta pergunta se é loja ou notícia. *Agentic Engineering*, de Addy Osmani (2027), capítulo 3, sustenta a escolha: achar o mais simples
+que funciona, que muitas vezes não é um agente. O risco é o que *Practical LLM Evaluation for Production Systems* aponta para esse tipo de desvio: pedidos quase iguais
+podem seguir caminhos diferentes. Por isso o erro foi medido.
+
+A prova usou 57 links que ninguém tinha visto ao escrever a regra: 30 do RSS de dez veículos e 27 de busca por dez produtos à venda, colhidos em 25/12/2026,
+com a regra já congelada. O tipo vem de como o link foi achado, e foi conferido pelo Claude, e não por uma pessoa:
+
+| Link de | Escolheu certo | Perguntou | Escolheu errado |
+|---|---|---|---|
+| Notícia | 26 de 30 (87%; 70% a 95%) | 4 de 30 (13%; 5% a 30%) | 0 de 30 (0%; 0% a 11%) |
+| Loja | 11 de 27 (41%; 25% a 59%) | 16 de 27 (59%; 41% a 75%) | 0 de 27 (0%; 0% a 12%) |
+| Os dois | 37 de 57 (65%; 52% a 76%) | 20 de 57 (35%; 24% a 48%) | 0 de 57 (0%; 0% a 6%) |
+
+Os critérios foram publicados na issue antes da prova:
+
+| Critério | Resultado |
+|---|---|
+| No máximo 2 de 60 no caminho errado | Passou: 0 de 57 |
+| No máximo 15 de 60 com pergunta | **Não passou:** 20 de 57 |
+| Nenhum link da Meta aberto | Passou, por teste: nem direto, nem quando outro site manda para lá |
+| Quatro mensagens do começo ao fim | Funcionaram, e as respostas foram lidas contra as fontes |
+
+**O que isto vale**
+
+- **Ele prefere perguntar a errar.** Quase toda dúvida é página inicial ou vitrine de loja, cujo endereço não diz o que é. A regra ficou como estava: se mudar, a
+  prova precisa ser refeita com outros links.
+- **São 57 links, e a busca trouxe mais vitrine do que página de produto.** Quem recebe um anúncio costuma mandar a página do produto, que a regra parece reconhecer
+  melhor. Essa diferença não foi medida.
+- **A prova só usou link sozinho.** O que a regra faz com as palavras em volta dele tem teste, mas não tem medida.
+- **A regra mudou depois da prova,** por causa de duas releituras do código, uma do Claude e outra do Neon, e não dos links. O Neon apontou 10 problemas, e 9 eram defeitos, um deles só em parte:
+  "é confiável esse site?" não era entendido, e "polícia apreende 500kg" no endereço virava loja. A tabela é da regra
+  [congelada antes da prova](https://github.com/lucaspretti/sentinela/commit/907c571). A regra de
+  agora leva os 57 links aos mesmos caminhos, e um teste cobra, mas isso não é uma prova nova.
+- **As quatro mensagens:** uma notícia da Agência Brasil saiu confirmada pela Fiocruz; a frase sobre taxar o Pix saiu falsa, com o que a Receita disse; a loja do anúncio, com
+  "achei pouca coisa"; e a frase copiada de um print de teste ficou "sem conclusão", embora seja verdadeira: a tabela que prova não foi achada.
+
+**Instagram, Facebook e Threads**
+
+Um navegador talvez conseguisse abrir o post, mas a regra é a mesma. A [Meta](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/)
+proíbe coletar por programa sem permissão escrita, mesmo com alguém logado. O [oEmbed](https://developers.facebook.com/docs/instagram-platform/oembed), que desde
+[junho de 2026](https://developers.facebook.com/blog/post/2026/06/15/tokenless-access-to-meta-oembed-apis/) dispensa chave, só serve para exibir o post, e proíbe analisar o conteúdo.
+Então a resposta pede um print ou o texto copiado. Se veio uma frase junto do link, a frase é checada, e a resposta avisa que o link não foi aberto.
+O link copiado de um anúncio é diferente: ele passa pela Meta, mas traz o endereço da loja escrito dentro. Esse endereço é lido do próprio texto, sem abrir nada, e a loja é checada.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só

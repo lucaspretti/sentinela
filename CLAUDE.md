@@ -31,6 +31,17 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 O `PLAN.md` é o mapa; os detalhes e os critérios de cada tarefa ficam na issue. Se
 uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo PR.
 
+## Chegou um link, uma frase ou um print na conversa
+
+Se o operador mandar isso sem outro pedido, é para testar no Sentinela (#73). Não pergunte: rode
+`uv run python experimentos/checar.py "o que chegou"`, mostre a resposta inteira e diga em poucas linhas se ela está boa, depois de conferir as fontes que ela cita.
+
+- Se o programa perguntar se é loja ou notícia, responda por ele, pondo a palavra na frente: `"loja https://..."`.
+- **Print:** leia você a imagem e mande só a frase, com `--do-print`. Tire nome, telefone e conversa de pessoa: o texto vai para um serviço de fora.
+- **Instagram, Facebook e Threads:** não abra o link de jeito nenhum, nem com navegador. A Meta proíbe programas, mesmo com alguém logado. Peça o print ou o texto.
+- Site que recusa programas fica fechado. A checagem de loja nunca abre o site dela.
+- Achou erro na resposta? Vira caso ou teste, com issue, antes do conserto.
+
 ## Código
 
 - `src/sentinela/` é o núcleo e `tests/`, os testes. Python 3.13 ou mais novo. A única

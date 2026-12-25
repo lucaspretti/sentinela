@@ -49,23 +49,32 @@ uv run python experimentos/ordem.py --repeticoes 3 --saida ordem.jsonl
 
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
-## Checar um link ou uma frase
+## Checar qualquer coisa que chegar
 
-Mostra a resposta que o Sentinela mandaria, com a internet de verdade. Não envia nada a ninguém:
+É a porta única: um link, uma frase, uma loja ou um print. Mostra a resposta que o Sentinela mandaria, com a internet de verdade, e não envia nada a ninguém:
 
 ```bash
 uv run python experimentos/checar.py "https://exemplo.gov.br/noticia"
 ```
 
-Também lê a frase escrita numa imagem, e não confere a foto:
+Uma regra fixa escolhe entre a checagem de notícia e a de loja, só pelo endereço e pelas palavras. Quando ele perguntar qual das duas é, ponha a palavra na frente:
+
+```bash
+uv run python experimentos/checar.py "loja https://exemplo.com.br/"
+```
+
+Link do Instagram, do Facebook e do Threads não é aberto, porque a Meta proíbe programas. Mande o texto do post. Se ele foi copiado de um print, use
+`--do-print`, e a resposta avisa que a foto não foi conferida. Também dá para mandar a imagem, que é lida duas vezes:
 
 ```bash
 uv run python experimentos/checar.py --imagem print.jpg
 ```
 
-O modelo é o `gpt-6-luna`, da assinatura do ChatGPT, chamado pelo Pi. Para texto, também roda com o Neon, que ainda não foi medido nisto:
-`--fornecedor agy --modelo gemini-4-neon`. A busca é a do `agy`, da assinatura do Google. As duas são contas de pessoa
-física, e guardam o que recebem: **só texto e imagem públicos, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
+O modelo é o Gemini 4 Neon e a busca é a do `agy`, os dois da assinatura do Google. A imagem é lida, e checada, pelo `gpt-6-luna`, da assinatura do ChatGPT,
+chamado pelo Pi, porque o `agy` só recebe texto. Para usar o Luna em tudo: `--fornecedor openai-codex --modelo gpt-6-luna`. São contas de pessoa física, e
+guardam o que recebem: **só texto e imagem públicos, nada de conversa de ninguém.** Servem para experiência, e não para o produto.
+
+Quantas vezes a regra erra e pergunta está na [seção 18](../docs/avaliacao.md#18-uma-entrada-só-frase-link-print-ou-loja).
 
 ## Checar uma loja de anúncio
 
@@ -186,7 +195,9 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
-| `checar.py` | Checa um link, uma frase ou uma imagem do começo ao fim, com a internet de verdade |
+| `checar.py` | A porta única: checa um link, uma frase, uma loja ou uma imagem do começo ao fim, com a internet de verdade |
+| `entrada.py` | A regra fixa que escolhe entre notícia, loja e perguntar. Não abre página nem chama modelo |
+| `provar_entrada.py` | Mede essa regra com links novos, do RSS de veículos e de busca por produtos |
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
 | `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
 | `desenhar.py` | Desenha as imagens de teste, com `uv run --with pillow`. Só no macOS, por causa das letras. As imagens não ficam no repositório |
@@ -198,7 +209,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

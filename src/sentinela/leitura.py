@@ -17,7 +17,7 @@ from datetime import date
 from urllib.parse import urljoin
 
 from .config import Limites
-from .enderecos import Alvo, EnderecoRecusado, Resolvedor, analisar, ips_aprovados
+from .enderecos import Alvo, EnderecoRecusado, Resolvedor, analisar, ips_aprovados, proibe_programas
 from .pdf import PdfRecusado, extrair_pdf
 from .texto import UTF16, extrair
 from .tipos import Pagina
@@ -79,6 +79,8 @@ class LeitorSeguro:
         try:
             for _ in range(self._limites.redirecionamentos + 1):
                 alvo = analisar(url)
+                if proibe_programas(alvo.host):
+                    raise PaginaRecusada("site_proibe_programas")
                 resposta = self._pedir(alvo, ips_aprovados(alvo, self._resolver)[0])
                 if isinstance(resposta, _Corpo):
                     return self._pagina(alvo, resposta)  # com a conexão já fechada
