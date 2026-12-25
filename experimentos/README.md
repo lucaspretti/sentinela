@@ -47,6 +47,12 @@ uv run python experimentos/refazer.py --repeticoes 3 --saida refazer.jsonl
 uv run python experimentos/ordem.py --repeticoes 3 --saida ordem.jsonl
 ```
 
+6. Ver se o modelo lê o número do ano certo numa tabela de PDF (uns 9 minutos com o Neon):
+
+```bash
+uv run python experimentos/colunas.py medir --fornecedor agy --modelo gemini-4-neon --saida colunas.jsonl
+```
+
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
 ## Checar qualquer coisa que chegar
@@ -220,6 +226,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `ordem.py` | Tira da alegação o "depois da eleição", ou força um "confirmado", e vê se a notícia velha ainda passa. Tem mensagens no jeito do WhatsApp e armadilhas |
 | `relatar.py` | Faz todas as contas do documento e confere as metas aprovadas |
 | `entregar.py` | Vê se a prova chega ao modelo, sem chamar o modelo. Leva menos de um minuto |
+| `colunas.py` | Vê se o modelo lê o número do ano certo numa tabela de PDF. Usa frases feitas a partir da própria tabela, em `colunas.jsonl` |
 | `trechos.jsonl` | Os 23 fatos desse teste, com a prova que precisa chegar e as consultas que o Qwen4 escreveu |
 | `checar.py` | A porta única: checa um link, uma frase, uma loja ou uma imagem do começo ao fim, com a internet de verdade |
 | `entrada.py` | A regra fixa que escolhe entre notícia, loja e perguntar. Não abre página nem chama modelo |
@@ -236,7 +243,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
