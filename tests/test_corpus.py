@@ -17,6 +17,7 @@ def linhas(nome):
 
 RESERVA = linhas("reserva")
 USADAS = linhas("avaliacao") + linhas("desenvolvimento")
+WHATSAPP = linhas("whatsapp")
 INDICE = json.loads((RAIZ / "experimentos/fontes.json").read_text("utf-8"))
 
 
@@ -44,6 +45,21 @@ def test_todo_caso_da_reserva_tem_agencia_fonte_que_abre_e_data_coerente(caso):
         assert lida["aberta"]
         for data in (fonte["data_da_fonte"], lida["publicada_em"], lida["criado_em"]):
             assert data is None or data <= caso["data_de_referencia"], (fonte["url"], data)
+
+
+def test_nenhuma_frase_do_whatsapp_repete_outro_conjunto():
+    outras = {norma(c["alegacao"]) for c in USADAS + RESERVA}
+    novas = [norma(c[campo]) for c in WHATSAPP for campo in ("alegacao", "mensagem")]
+    assert len(set(novas)) == len(novas) == 48 and not set(novas) & outras
+
+
+@pytest.mark.parametrize("caso", WHATSAPP, ids=lambda c: c["id"])
+def test_todo_caso_do_whatsapp_tem_os_dois_jeitos_e_fonte_que_abre(caso):
+    assert caso["conclusao_esperada"] == caso["conclusoes_aceitas"][0] and set(caso["conclusoes_aceitas"]) <= CONCLUSOES
+    assert caso["fontes"] or (caso["conclusao_esperada"] == "inconclusivo" and caso["busca"])
+    for fonte in caso["fontes"]:
+        assert INDICE[fonte["url"]]["aberta"]
+        assert fonte["data_da_fonte"] is None or fonte["data_da_fonte"] <= caso["data_de_referencia"]
 
 
 def test_a_reserva_e_equilibrada():

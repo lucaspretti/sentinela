@@ -77,7 +77,8 @@ para o sistema.
 simulados (#21, `docs/nucleo.md`), com painel interno e trilha de cada caso (#22, `docs/painel.md`).
 As conclusões foram medidas duas vezes com um modelo local e as fontes já na mão, sem busca (#24,
 `docs/avaliacao.md`): os consertos trouxeram estabilidade, não mais acerto. Com a busca de verdade, só em
-experimento e em 25 frases já usadas para ajuste, a resposta saiu certa em 20 de 23 (#75). O operador aprovou seis
+experimento, a resposta saiu certa em 20 de 23 frases já usadas para ajuste (#75) e em 20 de 24 novas, na frase
+limpa e no jeito do WhatsApp (#78). O operador aprovou seis
 metas para avançar, e hoje o sistema cumpre duas. Um conjunto novo de 54 alegações reais está
 guardado para a próxima medição (#51, `docs/corpus/README.md`). Ela será com um modelo pago, a partir
 de 16/01/2027, por decisão do operador, com o plano já publicado (#55). Nenhuma checagem foi enviada a alguém.

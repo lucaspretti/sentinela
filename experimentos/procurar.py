@@ -4,13 +4,16 @@
     uv run python experimentos/procurar.py ler experimentos/resultados/busca.jsonl --saida experimentos/resultados/busca-leitura.jsonl
     uv run python experimentos/procurar.py relatar experimentos/resultados/busca.jsonl --leitura experimentos/resultados/busca-leitura.jsonl
 
-Só com o conjunto de desenvolvimento. O mesmo modelo responde em três condições:
+O mesmo modelo responde em até quatro condições:
 
 - `com_fonte`: a fonte registrada no corpus vai na mão, como em `medir.py`.
 - `com_busca`: ele procura, com a busca do `agy` e as páginas de verdade.
+- `zap`: igual à de cima, com a mesma alegação escrita do jeito que chega no WhatsApp. Só no conjunto `whatsapp` (#78).
 - `sem_fonte`: só três páginas parecidas, sem a certa. Serve para provar o leitor, que ali não pode achar prova.
 
-Depois, um leitor de outra família recebe os trechos que o modelo viu e diz o que eles, sozinhos, permitem concluir. Ele não vê a
+Só com os conjuntos de desenvolvimento e `whatsapp`: os outros dois medem o produto, e aqui se procura defeito.
+
+Depois, um leitor recebe os trechos que o modelo viu e diz o que eles, sozinhos, permitem concluir. Ele não vê a
 resposta do modelo nem o rótulo do corpus, e só vale se copiar as palavras do trecho. O método vem de dois artigos: *Sufficient Context*
 (Joren et al., arXiv:2411.06037), que separa falta de prova de mau uso dela, e *Ev2R* (Akhtar et al., arXiv:2411.05375), que pergunta se a
 evidência achada leva ao mesmo veredito. Vale qualquer página que prove, e não só a que está no corpus.
@@ -71,8 +74,10 @@ from sentinela.tipos import (
     Trecho,
 )
 
-CONJUNTO = "desenvolvimento"  # os outros dois medem o produto, e aqui se procura defeito
-CONDICOES = ("com_fonte", "com_busca", "sem_fonte")
+ZAP = "zap"
+CONJUNTOS = {"desenvolvimento": ("com_fonte", "com_busca", "sem_fonte"), "whatsapp": ("com_busca", ZAP)}  # e as condições de cada um
+PROCURAM = ("com_busca", ZAP)
+CONDICOES = ("com_fonte", *PROCURAM, "sem_fonte")
 MOSTRADOS = CACHE / "mostrados"
 JUNTOS = 5
 # Vale a leitura do primeiro. O segundo entrou porque a cota do primeiro acabou no meio, e lê tudo, para se saber quanto os dois concordam.
@@ -173,15 +178,20 @@ def mostrado(resumo: str) -> Trecho:
     return Trecho(**dados)
 
 
+def recebida(caso: dict, condicao: str) -> dict:
+    """O caso com o texto que a pessoa mandou. No `zap`, é a mensagem, e não a frase limpa."""
+    return caso | {"alegacao": caso["mensagem"]} if condicao == ZAP else caso
+
+
 def um_caso(caso: dict, condicao: str, fontes: Sequence[str] | None, modelo: object, versao: str) -> dict:
     limites = Limites(segundos_por_mensagem=900)
     referencia = date.fromisoformat(caso["data_de_referencia"])
 
     def tentar() -> dict:
-        busca = BuscaInsistente() if condicao == "com_busca" else None
+        busca = BuscaInsistente() if condicao in PROCURAM else None
         leitor = LeitorQueAnota(LeitorSeguro(limites, hoje=lambda: referencia) if busca else LeitorCongelado())
         anotado = ModeloQueAnota(modelo)
-        r = medir(caso, busca or fontes, anotado, versao, limites, leitor)
+        r = medir(recebida(caso, condicao), busca or fontes, anotado, versao, limites, leitor)
         achados = {"buscas": busca.feitas, "buscas_refeitas": busca.falhas} if busca else {}
         return r | achados | {"lidas": leitor.lidas, "mostrados": guardar(anotado.vistos)}
 
@@ -189,14 +199,14 @@ def um_caso(caso: dict, condicao: str, fontes: Sequence[str] | None, modelo: obj
 
 
 def medir_todos(op: argparse.Namespace, leitor: argparse.ArgumentParser) -> None:
-    versao_do_codigo, acervo, feitos, trava = codigo(), Acervo(CONJUNTO), ja_feitos(op.saida), threading.Lock()
+    versao_do_codigo, acervo, feitos, trava = codigo(), Acervo(op.conjunto), ja_feitos(op.saida), threading.Lock()
     with abrir_modelo(op, leitor) as (modelo, versao), op.saida.open("a", encoding="utf-8") as saida, ThreadPoolExecutor(JUNTOS) as juntos:
 
         def fazer(caso: dict, condicao: str) -> None:
             dados = {
-                "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": CONJUNTO,
+                "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": op.conjunto,
                 "condicao": condicao, "repeticao": 1, "caso": caso["id"],
-                "fontes": None if condicao == "com_busca" else acervo.fontes(caso, condicao),
+                "fontes": None if condicao in PROCURAM else acervo.fontes(caso, condicao),
             }  # fmt: skip
             if tuple(dados[c] for c in CHAVE) in feitos:
                 return
@@ -206,7 +216,8 @@ def medir_todos(op: argparse.Namespace, leitor: argparse.ArgumentParser) -> None
                 saida.flush()
                 print(caso["id"], condicao, f"{dados['segundos']:.0f}s", resposta_de(dados), flush=True)
 
-        pedidos = [juntos.submit(fazer, caso, c) for c in op.condicao for caso in casos(CONJUNTO) if not op.so or caso["id"] in op.so]
+        condicoes = op.condicao or CONJUNTOS[op.conjunto]
+        pedidos = [juntos.submit(fazer, caso, c) for c in condicoes for caso in casos(op.conjunto) if not op.so or caso["id"] in op.so]
         for pedido in pedidos:
             pedido.result()
 
@@ -272,8 +283,12 @@ def chave_da_leitura(linha: dict) -> str:
     return hashlib.sha256(json.dumps([linha["caso"], *sorted(m["resumo"] for m in linha["mostrados"])]).encode()).hexdigest()[:16]
 
 
+def corpus_de(linhas: Iterable[dict]) -> dict[str, dict]:
+    return {c["id"]: c for conjunto in sorted({li["conjunto"] for li in linhas}) for c in casos(conjunto)}
+
+
 def ler_todos(op: argparse.Namespace) -> int:
-    corpus = {c["id"]: c for c in casos(CONJUNTO)}
+    corpus = corpus_de(ler_linhas(op.resultados))
     modelo, leitor = ModeloAgy(*LEITORES[op.leitor]), nome_do_leitor(op.leitor)
     prontas = {(j["chave"], j["leitor"], j["instrucao"]) for j in ler_linhas(op.saida)} if op.saida.exists() else set()
     fila = {chave_da_leitura(li): li for li in ler_linhas(op.resultados) if LADO.keys() & set(esperadas(corpus[li["caso"]]))}
@@ -343,26 +358,56 @@ def relatar(linhas: Iterable[dict], leituras: Sequence[dict], corpus: dict[str, 
         ])  # fmt: skip
     partes = [tabela(["Condição", "A prova chegou", "Resposta certa", "O pior erro", "Recusou opinião"], contas)]
 
-    com_busca = por_condicao["com_busca"]
+    partes += [parte for c in PROCURAM if por_condicao[c] for parte in onde_errou(c, por_condicao[c], corpus, lidas)]
+    if por_condicao[ZAP]:
+        partes += dois_jeitos(por_condicao["com_busca"], por_condicao[ZAP], corpus)
+    diferentes, comuns = concordancia(leituras)
+    if comuns:
+        partes.append(f"Os dois leitores concordam em {taxa(comuns - len(diferentes), comuns)}. Diferenças: {'; '.join(diferentes) or 'nenhuma'}.")
+    return "\n\n".join(partes)
+
+
+def onde_errou(condicao: str, dela: dict[str, dict], corpus: dict[str, dict], lidas: dict[str, dict]) -> list[str]:
+    """A prova contra a resposta, e a lista do que não saiu certo com prova."""
     cruzada: Counter = Counter()
     lista = []
-    for i in firmes:
-        if i not in com_busca:
+    for i, caso in corpus.items():
+        if i not in dela or not caso["verificavel"]:
             continue
-        li, leitura = com_busca[i], lidas.get(chave_da_leitura(com_busca[i]))
-        prova = {True: "Chegou", False: "Não chegou", None: "Não lida"}[chegou(corpus[i], leitura)]
+        li, leitura = dela[i], lidas.get(chave_da_leitura(dela[i]))
         saiu = resposta_de(li)
+        if caso["conclusao_esperada"] not in FIRMES:  # não há prova a procurar, só a resposta conta
+            if not acertou(caso, li):
+                lista.append([i, caso["alegacao"], caso["conclusao_esperada"], saiu, "não se aplica"])
+            continue
+        prova = {True: "Chegou", False: "Não chegou", None: "Não lida"}[chegou(corpus[i], leitura)]
         tipo = "certa" if acertou(corpus[i], li) else "errada" if saiu in FIRMES else "sem conclusão"
         cruzada[prova, tipo] += 1
         if tipo != "certa" or prova != "Chegou":
             lista.append([i, corpus[i]["alegacao"], corpus[i]["conclusao_esperada"], saiu, prova.lower()])
     provas = [p for p in ("Chegou", "Não chegou", "Não lida") if any(cruzada[p, t] for t in ("certa", "errada", "sem conclusão"))]
     tipos = ("certa", "errada", "sem conclusão")
-    partes.append(tabela(["A prova", "Resposta certa", "Resposta errada", "Sem conclusão"], [[p, *(cruzada[p, t] for t in tipos)] for p in provas]))
-    partes.append(tabela(["Caso", "Frase", "Esperado", "Saiu", "A prova"], lista))
-    diferentes, comuns = concordancia(leituras)
-    partes.append(f"Os dois leitores concordam em {taxa(comuns - len(diferentes), comuns)}. Diferenças: {'; '.join(diferentes) or 'nenhuma'}.")
-    return "\n\n".join(partes)
+    return [
+        f"Em `{condicao}`:",
+        tabela(["A prova", "Resposta certa", "Resposta errada", "Sem conclusão"], [[p, *(cruzada[p, t] for t in tipos)] for p in provas]),
+        tabela(["Caso", "Frase", "Esperado", "Saiu", "A prova"], lista) if lista else "Todas certas, e com prova.",
+    ]
+
+
+def dois_jeitos(limpas: dict[str, dict], zaps: dict[str, dict], corpus: dict[str, dict]) -> list[str]:
+    """O mesmo fato escrito de dois jeitos. Só entram os que rodaram nos dois."""
+    pares = [i for i in corpus if i in limpas and i in zaps]
+    certas = {i: (acertou(corpus[i], limpas[i]), acertou(corpus[i], zaps[i])) for i in pares}
+    nomes = {(True, True): "Nos dois jeitos", (True, False): "Só na frase limpa", (False, True): "Só no jeito do WhatsApp", (False, False): "Em nenhum"}
+    quais = {nome: [i for i in pares if certas[i] == par] for par, nome in nomes.items()}
+    classes = {}
+    for i in pares:
+        classes.setdefault(corpus[i]["conclusao_esperada"], []).append(i)
+    por_classe = [[c, *(f"{sum(certas[i][lado] for i in ids)} de {len(ids)}" for lado in (0, 1))] for c, ids in classes.items()]
+    return [
+        tabela(["Saiu certo", "Fatos", "Quais"], [[nome, len(ids), ", ".join(ids) or "nenhum"] for nome, ids in quais.items()]),
+        tabela(["Esperado", "Frase limpa", "Jeito do WhatsApp"], por_classe),
+    ]
 
 
 def principal() -> int:
@@ -371,7 +416,8 @@ def principal() -> int:
     para_medir = acoes.add_parser("medir")
     pedir_modelo(para_medir)
     para_medir.set_defaults(fornecedor="agy", modelo="gemini-4-neon")
-    para_medir.add_argument("--condicao", choices=CONDICOES, nargs="+", default=list(CONDICOES))
+    para_medir.add_argument("--conjunto", choices=CONJUNTOS, default="desenvolvimento")
+    para_medir.add_argument("--condicao", choices=CONDICOES, nargs="+", help="sem isto, todas as do conjunto")
     para_medir.add_argument("--so", nargs="*", help="só estes casos")
     para_medir.add_argument("--saida", type=Path, required=True)
     para_ler = acoes.add_parser("ler")
@@ -383,11 +429,14 @@ def principal() -> int:
     para_relatar.add_argument("--leitura", type=Path, required=True)
     op = leitor.parse_args()
     if op.acao == "medir":
+        if fora := set(op.condicao or ()) - set(CONJUNTOS[op.conjunto]):
+            para_medir.error(f"o conjunto {op.conjunto} não tem a condição {', '.join(sorted(fora))}")
         medir_todos(op, para_medir)
     elif op.acao == "ler":
         return ler_todos(op)
     else:
-        print(relatar(ler_linhas(op.resultados), ler_linhas(op.leitura), {c["id"]: c for c in casos(CONJUNTO)}))
+        linhas = ler_linhas(op.resultados)
+        print(relatar(linhas, ler_linhas(op.leitura), corpus_de(linhas)))
     return 0
 
 
