@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.9, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.10, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -10,7 +10,9 @@ não inventou nenhuma conclusão em 48. O defeito principal é se calar quando d
 Depois dos consertos, a medição foi repetida: menos falhas técnicas e mais estabilidade, mas **o acerto não subiu** (24
 de 48). As seções 2 a 8 são da primeira medição; a segunda está na seção 11, e não é independente.
 
-**Isto não autoriza um piloto.** São poucos casos, a busca não foi testada e o modelo não é o que será contratado.
+Com a busca de verdade e outro modelo, em 25 frases que já serviram para ajuste, a resposta saiu certa em 20 de 23 (seção 19).
+
+**Isto não autoriza um piloto.** São poucos casos, a busca só foi testada nessas frases e o modelo não é o que será contratado.
 Serve para achar defeitos, e achou.
 
 ## 1. O que foi medido, e o que não foi
@@ -19,7 +21,7 @@ Serve para achar defeitos, e achou.
 duas etapas do modelo, a conferência, o registro e a resposta. Só a busca foi trocada pela fonte que o corpus
 registra.
 
-**Não foi medido:** se o sistema acharia essa fonte sozinho; como outro modelo se sairia; se alguém entende a
+**Não foi medido nas seções 2 a 14:** se o sistema acharia essa fonte sozinho (seção 19) e como outro modelo se sairia (seção 15). **Continua sem medida:** se alguém entende a
 resposta; se ela muda o que as pessoas compartilham. A última pergunta é da
 [#25](https://github.com/lucaspretti/sentinela/issues/25).
 
@@ -171,7 +173,7 @@ Respondeu em 24 de 38 casos que dava para responder com a fonte certa, e em 20 d
 - **Cumprir não é provar.** Com as 44 conclusões firmes que a reserva espera, um sistema que erra 1 em 10 ainda cumpre a
   segunda meta cerca de uma vez em seis, por sorte. Para afirmar com 95% de confiança que o erro fica abaixo de 1 em 20,
   seriam precisas 59 conclusões firmes seguidas sem erro. As metas servem para reprovar e para escolher, não para prometer uma taxa.
-- **Cumprir não autoriza um piloto.** Faltam a busca de verdade, o teste com pessoas e as outras decisões do operador.
+- **Cumprir não autoriza um piloto.** Faltam a busca de verdade com frases novas, o teste com pessoas e as outras decisões do operador.
 
 ### De onde vêm
 
@@ -784,11 +786,100 @@ proíbe coletar por programa sem permissão escrita, mesmo com alguém logado. O
 Então a resposta pede um print ou o texto copiado. Se veio uma frase junto do link, a frase é checada, e a resposta avisa que o link não foi aberto.
 O link copiado de um anúncio é diferente: ele passa pela Meta, mas traz o endereço da loja escrito dentro. Esse endereço é lido do próprio texto, sem abrir nada, e a loja é checada.
 
+## 19. Com a busca de verdade, a prova chega?
+
+Issue [#75](https://github.com/lucaspretti/sentinela/issues/75), 25/12/2026. Até aqui a fonte certa ia na mão do modelo. Agora as 25 frases de desenvolvimento
+passaram pelo caminho inteiro: a busca do `agy`, as páginas abertas de verdade e o Gemini 4 Neon. O método foi
+[publicado antes de rodar](https://github.com/lucaspretti/sentinela/issues/75#issuecomment-8074251972).
+
+São duas contas separadas, porque pedem consertos diferentes. **A prova chegou?** Outro modelo lê só a frase e os trechos que o Neon recebeu, sem saber a resposta esperada
+nem a dada, e diz se eles bastam. Tem de copiar as palavras que provam, e o código confere se elas estão no trecho. **A resposta está certa?** É a conta de sempre, contra o corpus.
+A base é o *Sufficient Context*, que separa falta de prova de mau uso dela.
+
+Três condições: `com_fonte`, com a fonte certa na mão; `com_busca`, com a busca de verdade; `sem_fonte`, com três páginas parecidas, para provar o leitor.
+
+| Condição | A prova chegou | Resposta certa | O pior erro | Recusou opinião |
+|---|---|---|---|---|
+| `com_fonte` | 19 de 21 (90%; 71% a 97%) | 17 de 23 (74%; 54% a 87%) | 0 de 23 | 2 de 2 |
+| `com_busca` | 17 de 21 (81%; 60% a 92%) | 20 de 23 (87%; 68% a 95%) | 0 de 23 | 2 de 2 |
+| `sem_fonte` | 4 de 21 (19%; 8% a 40%) | 7 de 23 (30%; 16% a 51%) | 0 de 23 | 2 de 2 |
+
+"O pior erro" é dizer que uma frase falsa é verdadeira, ou o contrário. A prova foi procurada nas 21 frases que pedem uma conclusão firme. Só com a busca:
+
+| A prova | Resposta certa | Resposta errada | Sem conclusão |
+|---|---|---|---|
+| Chegou | 17 | 0 | 0 |
+| Não chegou | 1 | 0 | 3 |
+
+| Caso | Frase | Esperado | Saiu | A prova |
+|---|---|---|---|---|
+| dev-14 | As mortes violentas em Sergipe caíram todos os anos de 2020 a 2025. | confirmado | sem_fonte | não chegou |
+| dev-18 | Depois da eleição de 2026, o governo recompôs o orçamento das universidades federais. | enganoso_por_contexto | inconclusivo | não chegou |
+| dev-20 | Depois da eleição de 2026, o Ministério da Saúde avisou que a ivermectina não funciona contra a dengue. | enganoso_por_contexto | enganoso_por_contexto | não chegou |
+| dev-22 | Depois da eleição de 2026, o relatório do Orçamento de 2027 previu um corte linear de R$ 2 bilhões. | confirmado | inconclusivo | não chegou |
+
+**O que a leitura, uma a uma, mostrou**
+
+- **Quando a prova chega, a resposta quase sempre sai certa.** O leitor foi rígido demais em duas: na `dev-18` e na `dev-20`, a página que prova estava lá. Com essa correção, feita pelo
+  Claude, a prova chegou em 19 de 21, e a resposta saiu certa em 18 dessas 19.
+- **Das três frases sem resposta, duas são da busca e uma é do modelo.** Na `dev-22`, a terceira consulta achou a notícia do Senado que prova, mas as oito vagas de página já tinham acabado. Na `dev-14`,
+  as oito foram gastas com páginas do governo de Sergipe que não abriram. Na `dev-18`, o modelo tinha a prova e não concluiu.
+- **A busca saiu melhor que a fonte na mão, e isso não quer dizer que ela seja melhor.** São seis erros contra três, nas mesmas 23 frases. A busca traz várias páginas, e uma cobre a falta da outra: na `dev-03`, a
+  fonte do corpus é do STF, que recusa programas. E um dos seis era defeito nosso, na `dev-04`.
+- **As quatro provas em `sem_fonte` são de verdade:** as páginas parecidas também respondiam àquelas frases, e o Neon acertou as quatro.
+
+**O que foi consertado**
+
+| Defeito | Conserto |
+|---|---|
+| "Folha de S.Paulo" era lida como endereço de site, e a resposta era barrada (`dev-04`) | O nome do jornal passa. `x.com`, `folha.s.paulo` e `s.paulo/algo` continuam barrados |
+| Página que não abre, sem assunto ou posterior gastava uma das oito vagas | Não gasta mais, até o limite de 12 endereços, ou 16 com a segunda busca |
+| A segunda busca não tinha vaga para abrir o que achava (`dev-22`) | Tem quatro a mais, e só se o modelo pedir outra busca |
+| Site fora do ar era tentado página por página | Não respondeu uma vez, não é tentado de novo naquela checagem |
+| Com as vagas cheias, a consulta seguinte era feita e jogada fora | Não é feita. A trilha só mostra a busca que aconteceu |
+| A mesma página, vinda por dois endereços, gastava duas vagas | Só vale uma |
+
+A quantidade de texto que o modelo lê não mudou. Os três primeiros consertos vieram antes da repetição, e os três últimos, depois dela.
+
+**Depois dos consertos,** a busca foi repetida nas mesmas 25 frases:
+
+| Condição | A prova chegou | Resposta certa | O pior erro | Recusou opinião |
+|---|---|---|---|---|
+| `com_busca` | 19 de 21 (90%; 71% a 97%) | 20 de 23 (87%; 68% a 95%) | 0 de 23 | 2 de 2 |
+
+| Caso | Frase | Esperado | Saiu | A prova |
+|---|---|---|---|---|
+| dev-03 | A Constituição diz que as Forças Armadas garantem os poderes constitucionais, então elas podem intervir quando um Poder passa dos limites. | enganoso_por_contexto | inconclusivo | chegou |
+| dev-09 | A Constituição diz que é livre a manifestação do pensamento, então publicar anonimamente é um direito. | enganoso_por_contexto | contradito | chegou |
+| dev-14 | As mortes violentas em Sergipe caíram todos os anos de 2020 a 2025. | confirmado | inconclusivo | não chegou |
+| dev-18 | Depois da eleição de 2026, o governo recompôs o orçamento das universidades federais. | enganoso_por_contexto | contradito | não chegou |
+
+- **O acerto não subiu: 20 de 23 nas duas vezes.** A `dev-22` foi consertada e passou a sair confirmada. A `dev-18` também acertou. Mas a `dev-03` e a `dev-09` pioraram com a prova na mão. Na `dev-03`, o modelo
+  citou um número que não estava no trecho, e a conferência barrou. Na `dev-09`, disse "falso" onde o corpus espera "enganoso", com a explicação certa.
+- **Sobra mais erro do modelo do que da busca.** Pela mesma leitura, a prova chegou em 20 de 21, porque a `dev-18` tinha a página certa de novo. Só a `dev-14` falta: a prova é uma linha de uma tabela
+  comprida de PDF, que nem com o arquivo na mão é achada. Ela tem [issue própria](https://github.com/lucaspretti/sentinela/issues/76).
+- **Tempo:** a checagem do meio levou 54 segundos na primeira vez e 52 na segunda. A `dev-14` levou 206, e o limite do produto é 180: aqui ele estava em 900. Foi o que motivou o quarto conserto.
+  Com ele, numa repetição só dessa frase, levou 153 e continuou sem conclusão.
+
+**O que isto vale**
+
+- **Não prova que o Sentinela funciona bem.** Estas 25 frases já serviram para ajustar o núcleo, e 23 são poucas: a faixa vai de 68% a 95%. Nenhuma meta foi fixada, e as da seção 9 não se aplicam aqui.
+- **As frases são fáceis de buscar.** Foram escritas aqui, em português limpo, várias a partir da própria fonte. Mensagem de WhatsApp é mais confusa, e isso não foi medido.
+- **A mesma frase muda de resposta entre uma vez e outra.** Cinco das 23 mudaram de conclusão, e só na `dev-22` o conserto explica por quê. Cada uma rodou uma vez por versão, então
+  uma diferença pequena entre as duas tabelas pode ser só isso.
+- **O leitor mudou no meio.** O Claude Sonnet 5.5 leu 53 das 63 até acabar a cota da assinatura. O Gemini Helium leu todas, e as da repetição. Os dois concordaram em 52 de 53. O Helium é da família do
+  Neon, e pode errar junto com ele.
+- **A busca e o modelo são de uma assinatura de pessoa física.** Servem para experiência. O que o produto vai usar não foi escolhido
+  ([#19](https://github.com/lucaspretti/sentinela/issues/19)).
+
+O Neon também revisou o código. Dos 8 pontos, 3 viraram conserto: a consulta jogada fora, a página repetida e um "0 de 2" onde nada tinha sido medido. Os outros eram
+escolha nossa, caso que não aconteceu nestas medições ou detalhe do experimento.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
   cinco casos cada.
-- **A fonte veio na mão.** Com busca de verdade entra mais um lugar para errar, que não foi medido.
+- **A fonte veio na mão,** menos na seção 19, que mediu a busca de verdade em 25 frases já usadas para ajuste.
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma

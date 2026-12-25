@@ -173,6 +173,24 @@ def test_pagina_que_o_site_recusa_nao_fecha_o_site_inteiro(mundo):
     assert mundo.perguntar().estado == "respondida"
 
 
+def test_a_mesma_pagina_por_dois_enderecos_so_vale_uma_vaga(mundo):
+    curto, outra = "https://curto.exemplo.com/a", "https://exemplo.com/outra"
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=2)
+    mundo.usar_paginas(pagina(), pagina(outra))
+    mundo.leitor.paginas[curto] = pagina()  # o endereço curto manda para a mesma notícia
+    mundo.busca.resultados = [URL, curto, outra]
+    mundo.perguntar()
+    assert mundo.leitor.abertas == [URL, curto, outra]
+
+
+def test_o_endereco_final_de_uma_pagina_nao_e_aberto_de_novo(mundo):
+    curto = "https://curto.exemplo.com/a"
+    mundo.leitor.paginas[curto] = pagina()
+    mundo.busca.resultados = [curto, URL]
+    mundo.perguntar()
+    assert mundo.leitor.abertas == [curto]
+
+
 def test_sem_vaga_nao_se_paga_outra_busca(mundo):
     """E a trilha só mostra a busca que foi feita."""
     mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1)

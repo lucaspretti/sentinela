@@ -368,6 +368,10 @@ class Nucleo:
                 pagina = self._abrir(ex, "fonte", achado.url, medidor.mudos)
                 if not pagina:
                     continue
+                if pagina.url != achado.url and pagina.url in medidor.vistas:
+                    self._registro.evento(ex.run_id, "abrir", "pagina_repetida")
+                    continue
+                medidor.vistas.add(pagina.url)
                 if _sites([pagina.url]) & ex.sites_da_mensagem:  # chegou lá por um redirecionamento
                     self._registro.evento(ex.run_id, "abrir", "site_da_mensagem")
                     continue
