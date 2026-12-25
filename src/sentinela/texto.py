@@ -222,3 +222,17 @@ def termos(texto: str) -> set[str]:
 def tem_frase(texto: str) -> bool:
     """Sobra algo para checar depois de tirar as marcas de link? Quatro palavras já servem."""
     return len(re.findall(r"[^\W\d_]{2,}", re.sub(r"\[[^\]]*\]", " ", texto))) >= 4
+
+
+def da_noticia(titulo: str, texto: str) -> str:
+    """O título e o texto a partir da notícia. Num site de governo, o menu ocupa milhares de letras antes dela.
+
+    Ela começa onde o título aparece ou, sem isso, na primeira linha comprida, com as duas de antes.
+    """
+    manchete = re.split(r" [|—–-] ", titulo)[0].strip()
+    inicio = texto.find(manchete) if len(manchete) > 15 else -1
+    if inicio < 0:
+        linhas = texto.split("\n")
+        comprida = next((n for n, li in enumerate(linhas) if len(li) >= 80), 0)
+        inicio = sum(len(li) + 1 for li in linhas[: max(comprida - 2, 0)])
+    return f"{titulo}\n{texto[inicio:]}".strip()

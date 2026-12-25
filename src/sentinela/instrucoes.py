@@ -91,8 +91,9 @@ _PROBLEMAS = {
 # Num documento inteiro, vale a frase central, completada para ser entendida fora dali (Deng, Schlichtkrull e Vlachos, 2024, arXiv:2406.03239).
 _SO_O_LINK = (
     "A pessoa mandou só o link e quer saber se o que a página diz é verdade. Separe a afirmação principal da página, a que o título e o "
-    "começo defendem, e no máximo mais uma que seja central. Use as palavras da página e complete só o nome, o lugar ou a data que "
-    "faltar para a frase ser entendida sozinha. Se a página desmente um boato, a afirmação é o desmentido, e não o boato. "
+    "começo defendem, e no máximo mais uma que seja central, cada uma em até 200 letras. Use as palavras da página e complete o nome, o "
+    'lugar ou a data que faltar para a frase ser entendida sozinha: nada de "esse boato" ou "o decreto", sem dizer qual. '
+    "Se a página desmente um boato, a afirmação é o desmentido, e não o boato. "
     'Se é artigo de opinião, é "opiniao". Se é página inicial, lista ou aviso, sem uma afirmação principal, é "sem_alegacao".'
 )
 _QUANDO_MUDOU = "Se a alegação diz que algo mudou, conta a data em que a mudança começou a valer, e não a do anúncio."

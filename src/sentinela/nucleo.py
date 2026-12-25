@@ -36,7 +36,7 @@ from .instrucoes import cabecalho
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
-from .texto import normalizar, tem_frase
+from .texto import da_noticia, normalizar, tem_frase
 from .tipos import (
     Busca,
     Canal,
@@ -201,7 +201,7 @@ class Nucleo:
         for tipo, quantos in filtrado.removidos.items():
             self._registro.evento(ex.run_id, "filtro", f"removido:{tipo}", quantos)
         abertas = [p for link in links[: self._limites.links_por_mensagem] if (p := self._abrir(ex, "link", link))]
-        paginas = [filtrar(p.texto[: self._limites.caracteres_por_link]).texto for p in abertas]
+        paginas = [filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto for p in abertas]
         ex.sites_da_mensagem = _sites([*links, *(p.url for p in abertas)])
         if links and not paginas and not tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
@@ -227,7 +227,7 @@ class Nucleo:
         for _ in range(2):
             saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
             try:
-                entendido = conferir_entendimento(saida.conteudo)
+                entendido = conferir_entendimento(saida.conteudo, so_o_link=bool(paginas) and not tem_frase(texto))
                 if isinstance(entendido, Recusa):
                     return entendido
                 return self._com_o_quando(ex, medidor, inteirar(entendido, texto), texto, paginas)

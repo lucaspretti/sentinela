@@ -145,7 +145,8 @@ def _consultas(valor: object) -> tuple[str, ...]:
     return tuple(filtrar(_linha(c, MAX_CONSULTA)).texto for c in valor[:2])
 
 
-def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
+def conferir_entendimento(conteudo: object, *, so_o_link: bool = False) -> Recusa | list[Alegacao]:
+    """Da página de um link, uma afirmação comprida demais fica de fora se há outra. Da mensagem, não: a pessoa a escreveu."""
     campos = _campos(conteudo, {"alegacoes", "recusa"})
     if campos.get("recusa") is not None:
         try:
@@ -155,6 +156,8 @@ def conferir_entendimento(conteudo: object) -> Recusa | list[Alegacao]:
     lista = campos.get("alegacoes")
     if not isinstance(lista, list):
         raise Reprovada("formato_invalido")
+    if so_o_link:
+        lista = [i for i in lista if not isinstance(i, dict) or len(str(i.get("texto"))) <= MAX_ALEGACAO] or lista
     alegacoes = []
     for item in lista:
         item = _campos(item, {"texto", "consultas"})
