@@ -6,7 +6,8 @@
 `trechos.jsonl` tem frases escritas como uma pessoa escreveria, a página que responde e o texto que precisa
 chegar. Junto vão outras cinco páginas parecidas, como numa busca de verdade. Medir a prova entregue separa o
 erro de busca do erro de conclusão, e não muda de uma vez para outra (Shankar e Husain, *Evals for AI Engineers*,
-2026). `consultas` guarda o que o modelo local pediu para buscar em cada frase.
+2026). `consultas` guarda o que o modelo local pediu para buscar em cada frase. Os sete últimos fatos vêm de tabelas
+sorteadas de um anuário e não têm consultas: neles, só a frase conta (#76).
 """
 
 from __future__ import annotations

@@ -128,9 +128,10 @@ não existe banco em uso.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma
   frase sem espaço depois do ponto ("votar.Isso") recebe o mesmo tratamento.
 - **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
-- **Tabela comprida de PDF é o ponto fraco da escolha de trechos.** O título diz o assunto e a linha só tem o nome e
-  os números, então a linha não é achada: 2 de 3 no teste. Pontuar junto com a página, com o título ou com o começo
-  dela não resolveu ([#76](https://github.com/lucaspretti/sentinela/issues/76)). E um modelo ainda pode ler o número da coluna errada, sem que a conferência perceba.
+- **Um modelo pode ler o número da coluna errada de uma tabela,** sem que a conferência perceba: ela só vê se o número existe no trecho
+  ([#76](https://github.com/lucaspretti/sentinela/issues/76)). A linha certa agora chega com o nome das colunas, mas ler continua com o modelo, e isso não foi medido.
+- **Tabela só é reconhecida quando o texto do PDF sai em ordem:** três linhas seguidas ou mais, cada uma com um nome e pelo menos dois valores no fim.
+  Tabela que sai embaralhada, com o nome depois dos números ou de uma coluna só, continua sendo lida como texto comum.
 - **O tamanho da evidência é uma estimativa de tokens,** ajustada no contador de um modelo local. Outro
   fornecedor conta diferente. Quem barra de verdade é o limite por alegação, com o número que o modelo informa.
 - **Texto riscado é ignorado,** porque nas leis do Planalto ele é o texto revogado. Uma página que risque
@@ -146,9 +147,9 @@ não existe banco em uso.
 - Um PDF não diz quando foi publicado. A data em que o arquivo foi criado só serve para barrar o que é
   posterior à data de referência, e não aparece na resposta.
 - Página sem data conhecida é aceita. Só é barrada a que diz, ou que a busca estima, ser posterior.
-- **A escolha de trechos compara palavras,** então quase tudo depende das consultas que o modelo escreve. Em 23 fatos
-  escritos como uma pessoa escreveria, a prova chega em 21 com as consultas do Qwen4 local, e em 13 só com a frase
-  (`uv run python experimentos/entregar.py`, com `--so-a-frase` no segundo). Página em outra língua, ou que use outras
+- **A escolha de trechos compara palavras,** então quase tudo depende das consultas que o modelo escreve. Em 30 fatos
+  escritos como uma pessoa escreveria, a prova chega em 26 com as consultas do Qwen4 local, e em 21 só com a frase
+  (`uv run python experimentos/entregar.py`, com `--so-a-frase` no segundo). Sete dos 30 não têm consultas. Página em outra língua, ou que use outras
   palavras, tende a ficar de fora. A saída conhecida é somar uma busca por sentido, que precisa de mais um modelo (#19).
 - Se o sistema cair no meio de uma checagem, aquela mensagem fica sem resposta. É de propósito: a
   alternativa seria arriscar responder duas vezes.
@@ -179,7 +180,8 @@ não existe banco em uso.
 | Dizer ao modelo quanto tempo a fonte tem, e mostrar a data dela na resposta | Allein et al., [*Implicit Temporal Reasoning for Evidence-Based Fact-Checking*](https://arxiv.org/abs/2302.12569), 2023: situar alegação e fonte na mesma linha do tempo melhorou a checagem. A data na resposta é decisão do operador | O estudo treinou modelos próprios, em inglês. Aqui a conta vai por escrito no pedido, e [o ganho não foi provado](avaliacao.md#11-segunda-medição-depois-dos-consertos) |
 | Dizer a página na resposta | Shankar e Husain, *Evals for AI Engineers*, 2026: a extração costuma ser a maior fonte de erro em PDF, com tabelas quebradas e ordem trocada. Com a página, a pessoa confere no original | Alguns aplicativos ignoram o `#page=` do link |
 | Ordenar os trechos por BM25, sobre as cinco primeiras letras de cada palavra | Manning, Raghavan e Schütze, *Introduction to Information Retrieval*, cap. 11. Os parâmetros são os de costume | Não acha mais provas que o jeito anterior: entrega as mesmas com 28% menos texto na mediana, e o maior caso cai de 23 mil para 10 mil tokens |
-| Medir se a prova chega ao modelo, separado da conclusão (`experimentos/entregar.py`) | Shankar e Husain, *Evals for AI Engineers*, 2026: separar o erro de busca do erro de resposta, com perguntas reais, porque as copiadas do texto são fáceis demais | São 23 fatos: diferença de um ou dois é acaso |
+| Medir se a prova chega ao modelo, separado da conclusão (`experimentos/entregar.py`) | Shankar e Husain, *Evals for AI Engineers*, 2026: separar o erro de busca do erro de resposta, com perguntas reais, porque as copiadas do texto são fáceis demais | São 30 fatos: diferença de um ou dois é acaso |
+| Comparar cada linha de tabela junto com o título e o nome das colunas, e só a mandar com eles (#76) | Shankar e Husain, *Evals for AI Engineers*, 2026: pôr o título do documento e da seção na frente de um pedaço que só diz "Tabela 2" ajuda a achá-lo. Chip Huyen, *AI Engineering*, na parte sobre melhorar a recuperação: um pedaço cortado perde o que diz do que ele trata | Dos 30 fatos, a prova chegava em 21 e passou a chegar em 26; só com a frase, foi de 14 para 21, e nenhum se perdeu. Dez dos onze fatos de tabela vêm do mesmo anuário. Em dois deles as consultas do Qwen4 ainda atrapalham; com as que o Neon fez na #75, a linha de Sergipe foi do lugar 2.000 e tantos para o 1º ou o 2º. Pontuar o pedaço inteiro com o título já tinha falhado, porque mistura várias linhas. Juntar a ordem da frase com a das consultas e dar menos peso às consultas foram testados e saíram: perdiam provas que já chegavam |
 | Só os três primeiros trechos levam os vizinhos, e o que não tem relação não entra | Grainger, Turnbull e Irwin, *AI-Powered Search*, cap. 15: pedaço pequeno perde o contexto na borda. [*Context Length Alone Hurts*](https://arxiv.org/abs/2510.05381), 2025: texto comprido atrapalha mesmo com a prova presente | Dar contexto a todos parecia bom e tirava provas do lugar quando havia várias páginas. Reservar um espaço para cada página foi descartado antes de testar |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 
