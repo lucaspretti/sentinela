@@ -20,7 +20,7 @@ from pathlib import Path
 
 from busca_aberta import BuscaAberta
 from busca_agy import BuscaAgy
-from entrada import PERGUNTAS, Caminho, Escolha, escolher
+from entrada import PERGUNTAS, Caminho, Escolha, desembrulhar, escolher
 from ler_imagem import AVISO, ILEGIVEL, NAO_LI, VERSAO_DA_LEITURA, concordam, ler_duas_vezes
 from listas import carregar
 from loja import ABERTAS, LISTAS, OFICIAIS, Meios, achar_nas_listas, checar_loja, publicavel
@@ -57,6 +57,7 @@ def checar(mensagem: str, modelo: object, versao: str, busca: BuscaAgy, hoje: da
 
 
 def receber(mensagem: str, modelo: object, versao: str, hoje: date, listas: Listas) -> dict:
+    mensagem = desembrulhar(mensagem)
     escolha = _escolher(mensagem, listas)
     if escolha.caminho in PERGUNTAS:
         r = _sem_checar(PERGUNTAS[escolha.caminho], "perguntou")

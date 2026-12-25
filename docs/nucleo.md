@@ -24,7 +24,7 @@ PDF, e os testes usam o `pytest`.
 | Aviso do canal | `avisos.py` | Só entra aviso com assinatura certa |
 | Entrada | `nucleo.py` | Uma resposta por mensagem, limite por pessoa, tamanho e idade máximos |
 | Filtro | `filtro.py` | Telefone, e-mail, documento, endereço, conta e chave saem antes do modelo |
-| Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado |
+| Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado. Instagram, Facebook e Threads não são abertos: a Meta [proíbe programas](avaliacao.md#18-uma-entrada-só-frase-link-print-ou-loja) |
 | Leitura de PDF | `pdf.py`, `pdf_isolado.py` | Em processo separado, com tempo, memória e páginas contados, sem as chaves do projeto |
 | Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados. Página só de números não vale como fonte |
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |

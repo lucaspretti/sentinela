@@ -1,18 +1,22 @@
 """Que checagem a mensagem recebe. Regra fixa, sem modelo e sem abrir página. Nada sai para a internet (#73)."""
 
+import json
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import checar
 import pytest
-from entrada import PERGUNTAS, Caminho, escolher
+from entrada import PERGUNTAS, Caminho, desembrulhar, escolher
 from ler_imagem import AVISO
+from provar_entrada import relatar
 from rede import HTML, Rede
 
 from sentinela.enderecos import proibe_programas
 from sentinela.leitura import PaginaRecusada
 
 DIA = date(2026, 12, 25)
+RAIZ = Path(__file__).resolve().parent.parent
 NOTICIA, LOJA, FECHADO, SEM_ENDERECO, DUVIDA = Caminho.NOTICIA, Caminho.LOJA, Caminho.SEM_PROGRAMAS, Caminho.SEM_ENDERECO, Caminho.DUVIDA
 
 
@@ -28,6 +32,15 @@ def _escolher(mensagem: str, *na_lista: str):
         ("Loja vende celular falso no centro de São Paulo, diz Procon", NOTICIA),
         ("A vacina da dengue é segura?", NOTICIA),
         ("A loja Tal Coisa é confiável?", SEM_ENDERECO),
+        ("Posso comprar nessa loja nova do shopping?", SEM_ENDERECO),
+        ("Posso comprar arma sem registro em 2027?", NOTICIA),
+        ("É verdade que a loja Tal Coisa deu golpe em mil clientes?", NOTICIA),
+        ("Loja vende celular falso, diz Procon https://jornal.example/loja-celular", NOTICIA),
+        ("essa loja é golpe? https://marca.example/", LOJA),
+        ("olha esse produto que eu comprei ontem https://marca.example/pato", DUVIDA),
+        ("https://bit.ly/3xyz", DUVIDA),
+        ("loja https://bit.ly/3xyz", SEM_ENDERECO),  # o encurtador não é a loja
+        ("Tênis com 50% OFF, compre já https://bit.ly/3xyz", SEM_ENDERECO),
         ("https://www.gov.br/mds/pt-br/noticias/bolsa-familia", NOTICIA),
         ("https://www.gov.br/loja/produtos/x", NOTICIA),  # órgão público, seja qual for a pasta
         ("https://jornal.example/2026/12/25/governo-anuncia", NOTICIA),
@@ -88,6 +101,14 @@ def test_link_da_meta_pede_o_print_e_a_frase_que_veio_junto_e_checada(link):
     assert (com_frase.caminho, com_frase.fechado) == (NOTICIA, True)
 
 
+@pytest.mark.parametrize("embrulho", ["https://l.instagram.com/?u={}&e=AT0", "https://l.facebook.com/l.php?h=x&u={}", "https://lm.facebook.com/l.php?u={}"])
+def test_o_link_copiado_de_um_anuncio_traz_o_da_loja_dentro(embrulho, checagens):
+    link = embrulho.format("https%3A%2F%2Fmarca.example%2Fproducts%2Fpato%3Ffbclid%3Dx")
+    assert desembrulhar(link) == "https://marca.example/products/pato?fbclid=x"
+    assert checar.receber(link, None, "v", DIA, {})["loja"] == "marca.example"
+    assert desembrulhar("https://l.instagram.com/?u=javascript%3Aalert") == "https://l.instagram.com/?u=javascript%3Aalert"
+
+
 @pytest.mark.parametrize(
     ("host", "proibe"),
     [("instagram.com", True), ("www.instagram.com", True), ("naoinstagram.com", False), ("instagram.com.golpe.example", False), ("about.fb.com", False)],
@@ -105,6 +126,13 @@ def test_o_leitor_nao_abre_a_meta_nem_quando_outro_site_manda_para_la():
                 rede.leitor().ler(url)
             assert recusa.value.motivo == "site_proibe_programas"
             assert rede.tentativas == tentativas
+
+
+def test_a_tabela_publicada_sai_dos_links_guardados_e_a_regra_ainda_escolhe_igual():
+    """Se a regra mudou, estes links viraram ajuste: a prova é refeita com outros (`provar_entrada.py --colher`)."""
+    linhas = [json.loads(li) for li in (RAIZ / "experimentos/resultados/entrada.jsonl").read_text("utf-8").splitlines()]
+    assert relatar(linhas) in (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+    assert [_escolher(li["link"]).caminho for li in linhas] == [li["caminho"] for li in linhas]
 
 
 @pytest.fixture
