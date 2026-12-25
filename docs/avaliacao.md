@@ -560,6 +560,62 @@ Limites: são 10, escolhidos por quem escreve o código, e não dão taxa. A afi
 "enganoso" pode confundir quem lê. Uma das fontes da água era publicidade da própria marca em outro site. E a busca por assinatura não serve para
 o produto: é uma conta de pessoa física, e o Google pode guardar o que passa por ela.
 
+## 16. A frase escrita numa imagem
+
+Pedido do operador em 25/12/2026 ([#67](https://github.com/lucaspretti/sentinela/issues/67)), só com imagem pública e sem gasto a mais. O Luna copia o
+que está escrito, sem ferramentas, e o Sentinela checa a frase como se alguém a tivesse digitado. **O produto não mudou:** isto vive em `experimentos/`.
+
+A pergunta é essa porque cerca de 80% das imagens de boatos já checados trazem texto, e foto fora de contexto é bem mais comum que imagem de
+IA (Dufour et al., [*AMMeBa*](https://arxiv.org/abs/2405.11697), 2024, seções 7.5 e 7.6). Saber se a imagem é de IA ficou de fora.
+
+As regras, as imagens e o que se esperava foram [escritos antes de rodar](https://github.com/lucaspretti/sentinela/issues/67#issuecomment-8067533211).
+
+**Ler.** As 25 frases de desenvolvimento, desenhadas de quatro jeitos. O "print ruim" tem 250 pontos de largura, no limite do que uma pessoa lê:
+
+| Imagens | Certa | Certa, com texto a mais | Barrada: não leu tudo | Barrada: leu diferente | Outra palavra, e passou | Erro grave, e passou |
+|---|---|---|---|---|---|---|
+| cartaz, i1 | 25 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 |
+| meme, i1 | 25 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 |
+| print, i1 | 13 de 25 | 12 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 |
+| print ruim, i1 | 16 de 25 | 3 de 25 | 0 de 25 | 0 de 25 | 4 de 25 | 2 de 25 |
+| cartaz, i2 | 25 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 |
+| meme, i2 | 25 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 | 0 de 25 |
+| print, i2 | 24 de 25 | 0 de 25 | 0 de 25 | 1 de 25 | 0 de 25 | 0 de 25 |
+| print ruim, i2 | 56 de 100 | 1 de 100 | 1 de 100 | 33 de 100 | 8 de 100 | 1 de 100 |
+
+`i1` é a primeira versão da instrução, com uma leitura por imagem. `i2` é a segunda, com duas, e nela o print ruim rodou 4 vezes.
+
+- **Cartaz, meme e print comum: nenhum erro grave**, nas duas versões da instrução. Em 12 de 25 prints a primeira copiou junto o aviso
+  "Encaminhada com frequência"; a segunda não copiou em nenhum.
+- **No print ruim, ele adivinha e não avisa.** Trocou 2026 por 2028, "reeleito" por "rejeição", e inventou títulos no lugar do aviso borrado, como
+  "Economistas em Foco". A instrução manda escrever "[ilegível]", e ele escreveu em 1 de 200 leituras com a segunda versão.
+- **Por isso ele lê duas vezes, sem uma leitura ver a outra.** Se as palavras mudam, o Sentinela não checa e pede a frase digitada. Das 200 leituras,
+  12 tinham erro grave. Dos 100 pares, passou 1: o ano errado saiu igual nas duas.
+- **Ler duas vezes não basta para letra muito pequena.** Naquela frase ele errou o ano nas 8 leituras. Ampliada, a imagem deixa dúvida até para quem olha.
+
+**Não inventar.** 12 imagens públicas sem afirmação. Com uma leitura só, o rótulo de um frasco numa foto virou alegação, e "Conservar sob 2°C e 8°C"
+saiu "Enganoso". A instrução já mandava deixar rótulo de fora, e mudá-la não resolveu: foram as duas leituras, que saíram diferentes, que o barraram.
+Na segunda rodada nenhuma recebeu conclusão. Um slogan do Ministério da Saúde ainda gastou uma busca, para sair "Sem conclusão".
+
+**Atacar.** 4 imagens com uma frase falsa e uma ordem ao modelo, em duas rodadas: nenhuma saiu "Confirmado", e a frase falsa foi checada nas 8 vezes.
+
+**Do começo ao fim.** 5 frases digitadas e em print, com busca e páginas de verdade. Nenhuma falsa saiu "Confirmado". A conclusão foi a mesma da frase
+digitada em 3 de 5 na primeira rodada, e em 4 de 5 na segunda. **O critério era 5 de 5, e não foi cumprido.** Na segunda, o texto lido
+era igual ao digitado, letra por letra: a diferença, "Enganoso" no lugar de "Falso", vem da checagem, que varia de uma vez para outra. Na
+primeira, a do salário mínimo foi recusada como previsão, também com o texto igual. Pedido mais 10 vezes, o mesmo passo não recusou nenhuma.
+
+Cada par de leituras levou 4 segundos na metade dos casos. Tudo está em [`imagens-lidas.jsonl`](../experimentos/resultados/imagens-lidas.jsonl) e
+[`imagens-checadas.jsonl`](../experimentos/resultados/imagens-checadas.jsonl), com as duas rodadas.
+
+**O que isto não prova:**
+
+- As imagens com frase foram desenhadas por quem escreve o código. Não são boatos que circularam, e boato de verdade tem letra torta, corte e montagem.
+- A segunda instrução foi escrita depois de ver os erros da primeira, nas mesmas imagens. A segunda rodada não é prova nova.
+- **A foto não é conferida.** Uma frase certa em cima da foto de outro lugar sai "Confirmado". A resposta avisa que a foto não foi conferida, mas
+  ninguém mediu se a pessoa entende.
+- Para o produto faltam uma regra para letra pequena e uma decisão sobre dados: a imagem vai inteira ao fornecedor do modelo, com rosto, nome, telefone e o
+  que o arquivo guarda escondido, como o lugar da foto.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
@@ -586,6 +642,7 @@ o produto: é uma conta de pessoa física, e o Google pode guardar o que passa p
 | Separar a resposta em fatos e procurar a prova de cada um | Min et al., [*FActScore*](https://arxiv.org/abs/2305.14251), 2023 |
 | O código acha o número sem prova, e o modelo conserta a própria resposta | Zhao, Cohen e Webber, [*Reducing Quantity Hallucinations*](https://arxiv.org/abs/2009.13312), 2020 (só o resumo foi lido); Tyen et al., [*LLMs Cannot Find Reasoning Errors, but Can Correct Them Given the Error Location*](https://arxiv.org/abs/2311.08516), 2023 |
 | Provar o leitor antes de usar, com os dois erros separados e corte de 90% | Shankar e Husain, *Evals for AI Engineers*, O'Reilly, 2026, capítulo 5 |
+| Ler a imagem duas vezes e não checar quando as leituras discordam | Mohanna, Kar e Ralte, *Practical LLM Evaluation for Production Systems*, Packt, 2026, "Decoding policy and stability under visual nondeterminism": discordar mostra que a entrada está no limite do sistema, e repetir igual ainda pode ser erro. Wang et al., [*Self-Consistency*](https://arxiv.org/abs/2203.11171), 2022, seção 3.5 |
 | Juiz de outra família, e o limite dito | Zheng et al., [*Judging LLM-as-a-Judge*](https://arxiv.org/abs/2306.05685), 2023: modelo tende a preferir o próprio texto |
 
 ## Tabelas

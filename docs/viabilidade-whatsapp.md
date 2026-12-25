@@ -155,7 +155,8 @@ em grupos públicos, na eleição indiana de 2019.
 - Os autores recomendam filtrar spam e limitar pedidos por pessoa.
 
 **Para o Sentinela:** começar só com texto e links deixa de fora a parte que o canal mais
-recebe, que é imagem. Não muda o recorte aprovado, mas pesa na ordem da #27.
+recebe, que é imagem. Não muda o recorte aprovado, mas pesa na ordem da #27. Um experimento com a frase
+escrita na imagem está em [`avaliacao.md`, seção 16](avaliacao.md#16-a-frase-escrita-numa-imagem).
 
 **Limites:** um país, uma eleição, sem medir efeito da resposta sobre quem perguntou. Lidos
 resumo, implicações e boa parte dos resultados; métodos e apêndices não.

@@ -10,6 +10,7 @@ import json
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from sentinela import instrucoes
 from sentinela.tipos import PedidoDeConclusao, SaidaDoModelo
@@ -40,12 +41,13 @@ class ModeloPi:
     def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:
         return self.pedir(instrucoes.CONCLUIR, instrucoes.pedir_conclusao(pedido))
 
-    def pedir(self, sistema: str, pedido: str) -> SaidaDoModelo:
+    def pedir(self, sistema: str, pedido: str, imagem: Path | None = None) -> SaidaDoModelo:
         with tempfile.TemporaryDirectory(prefix="vazia-") as vazia:
             processo = subprocess.run(
                 ["pi", "--print", "--mode", "json", *SEM_NADA_MAIS]
                 + ["--model", f"{self.fornecedor}/{self.modelo}", "--thinking", self.raciocinio]
-                + ["--system-prompt", sistema],
+                + ["--system-prompt", sistema]
+                + ([f"@{imagem}"] if imagem else []),
                 input=pedido.encode(),
                 capture_output=True,
                 timeout=self.prazo,
