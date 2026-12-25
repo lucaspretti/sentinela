@@ -1,11 +1,12 @@
 # O núcleo de checagem
 
-Versão 0.6, 25/12/2026. Issues #21, #24, #59, #61 e #64. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.7, 25/12/2026. Issues #21, #24, #59, #61, #64 e #75. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
 com uma busca e com o WhatsApp. Essas três peças são simuladas nos testes. As conclusões foram medidas
-com um modelo local e as fontes já na mão ([`avaliacao.md`](avaliacao.md)). Nenhuma pessoa de fora usou.
+com um modelo local e as fontes já na mão ([`avaliacao.md`](avaliacao.md)), e uma vez com a busca de verdade,
+em 25 frases de desenvolvimento ([seção 19](avaliacao.md#19-com-a-busca-de-verdade-a-prova-chega)). Nenhuma pessoa de fora usou.
 
 ## Como rodar
 
@@ -129,7 +130,7 @@ não existe banco em uso.
 - **PDF escaneado não é lido:** é imagem, e exigiria reconhecer o texto. O sistema recusa e registra.
 - **Tabela comprida de PDF é o ponto fraco da escolha de trechos.** O título diz o assunto e a linha só tem o nome e
   os números, então a linha não é achada: 2 de 3 no teste. Pontuar junto com a página, com o título ou com o começo
-  dela não resolveu. E um modelo ainda pode ler o número da coluna errada, sem que a conferência perceba.
+  dela não resolveu ([#76](https://github.com/lucaspretti/sentinela/issues/76)). E um modelo ainda pode ler o número da coluna errada, sem que a conferência perceba.
 - **O tamanho da evidência é uma estimativa de tokens,** ajustada no contador de um modelo local. Outro
   fornecedor conta diferente. Quem barra de verdade é o limite por alegação, com o número que o modelo informa.
 - **Texto riscado é ignorado,** porque nas leis do Planalto ele é o texto revogado. Uma página que risque

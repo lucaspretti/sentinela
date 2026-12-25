@@ -9,6 +9,7 @@ from sentinela.conferencia import (
     conferir_conclusao,
     conferir_entendimento,
     conferir_texto,
+    desarmar,
     inteirar,
 )
 from sentinela.tipos import Conclusao, Recusa, Trecho
@@ -49,6 +50,9 @@ def test_aceita():
         ({"motivo": "Veja em gov.br.golpe.zip"}, "endereco_no_texto", False),
         ({"motivo": "Veja em golpe.zip/premio"}, "endereco_no_texto", False),
         ({"motivo": "Veja premio.vip"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em s.paulo/premio"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em folha.s.paulo agora"}, "endereco_no_texto", False),
+        ({"motivo": "Veja em x.com agora"}, "endereco_no_texto", False),
         ({"limite": "Mais em premio.pt."}, "endereco_no_texto", False),
         ({"motivo": "Ligue para (11) 98765-4321"}, "dado_pessoal_no_texto", False),
         ({"limite": "Revisado por humanos."}, "nega_automacao", False),
@@ -77,6 +81,8 @@ def test_nao_e_objeto(conteudo):
         "A proposta foi aprovada por deputados e revisada pelo Senado.",
         "O decreto não é automático: depende de regulamento.",
         "O TSE conferiu os votos em 2022.",
+        "A Folha de S.Paulo cita um estudo de 2014.",
+        "O dado é da FOLHA DE S.PAULO.",
     ],
 )
 def test_motivo_legitimo_passa(motivo):
@@ -249,3 +255,7 @@ def test_texto_que_ninguem_le_e_reprovado(motivo):
 @pytest.mark.parametrize("motivo", ["Decisão anticonstitucionalissimamente tomada.", "Art. 5º, 1ª parte: 3 µg de α-tocoferol, ação não vã."])
 def test_palavra_rara_e_simbolo_de_medida_passam(motivo):
     assert conferir_texto(motivo, 400) == motivo
+
+
+def test_o_nome_do_jornal_na_mensagem_nao_e_tratado_como_link():
+    assert desarmar("Deu na Folha de S.Paulo, em golpe.com") == "Deu na Folha de S.Paulo, em golpe[.]com"

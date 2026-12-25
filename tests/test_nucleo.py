@@ -8,6 +8,7 @@ from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, pagina
 from sentinela import instrucoes, resposta
 from sentinela.conferencia import Reprovada, conferir_entendimento
 from sentinela.config import Limites
+from sentinela.leitura import PaginaRecusada
 from sentinela.parada import Nivel
 from sentinela.texto import da_noticia, tokens_estimados
 
@@ -73,7 +74,7 @@ def test_limites_de_busca_e_pagina(mundo):
     mundo.usar_paginas(*(pagina(f"https://exemplo.com/{n}") for n in range(30)))
     mundo.modelo.conclusoes = [INCERTA]
     mundo.perguntar()
-    assert len(mundo.leitor.abertas) == 8
+    assert len(mundo.leitor.abertas) == 12  # oito, e mais quatro porque o modelo pediu outra busca
     mundo.limites = Limites(teto_diario=1_000_000, buscas_por_alegacao=1)
     mundo.busca.consultas.clear()
     mundo.perguntar()
@@ -127,6 +128,92 @@ def _duas_rodadas(mundo, *conclusoes):
     mundo.modelo.ao_concluir = lambda: setattr(mundo.busca, "resultados", [outra])
     mundo.modelo.conclusoes = list(conclusoes)
     return mundo.perguntar()
+
+
+@pytest.mark.parametrize("inutil", ["não abriu", "sem assunto", "posterior"])
+def test_pagina_que_nao_serve_nao_gasta_a_vaga_da_que_prova(mundo, inutil):
+    """As oito vagas foram gastas com páginas que não abriram, e a que provava ficou na fila (dev-14, na #75)."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, enderecos_sem_uso=2)
+    ruins = [f"https://exemplo.com/{n}" for n in range(3)]
+    mundo.usar_paginas(pagina(), *{
+        "não abriu": [],
+        "sem assunto": [pagina(u, NUMEROS, titulo="") for u in ruins],
+        "posterior": [pagina(u, publicada_em=date(2027, 1, 1)) for u in ruins],
+    }[inutil])  # fmt: skip
+    mundo.busca.resultados = [*ruins[:2], URL]
+    assert mundo.perguntar().estado == "respondida"
+    mundo.leitor.abertas.clear()
+    mundo.busca.resultados = [*ruins, URL]
+    assert mundo.perguntar().estado == "sem_fonte"
+    assert mundo.leitor.abertas == ruins  # mas há um limite: não se abre página para sempre
+
+
+def test_a_segunda_busca_tem_vaga_para_abrir_o_que_achou(mundo):
+    """A terceira busca achou a notícia do Senado que prova, e ela não foi aberta: as vagas tinham acabado (dev-22, na #75)."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, paginas_da_segunda_busca=1)
+    assert _duas_rodadas(mundo, INCERTA, BOA).estado == "respondida"
+    assert len(mundo.leitor.abertas) == 2 and "✅ Confirmado" in mundo.canal.textos[0]
+
+
+@pytest.mark.parametrize("motivo", ["conexao_falhou", "tempo_esgotado"])
+def test_site_que_nao_respondeu_nao_e_tentado_de_novo(mundo, motivo):
+    """Seis páginas do mesmo site fora do ar levaram a checagem a 206 segundos, e o limite é 180 (dev-14, na #75)."""
+    mudo = [f"https://mudo.exemplo.com/{n}" for n in range(3)]
+    mundo.leitor.paginas[mudo[0]] = PaginaRecusada(motivo)
+    mundo.busca.resultados = [*mudo, URL]
+    assert mundo.perguntar().estado == "respondida"
+    assert mundo.leitor.abertas == [mudo[0], URL]
+
+
+def test_pagina_que_o_site_recusa_nao_fecha_o_site_inteiro(mundo):
+    uma = "https://exemplo.com/recusada"
+    mundo.usar_paginas(pagina("https://exemplo.com/outra"))
+    mundo.leitor.paginas[uma] = PaginaRecusada("pagina_indisponivel")
+    mundo.busca.resultados = [uma, "https://exemplo.com/outra"]
+    assert mundo.perguntar().estado == "respondida"
+
+
+def test_a_mesma_pagina_por_dois_enderecos_so_vale_uma_vaga(mundo):
+    curto, outra = "https://curto.exemplo.com/a", "https://exemplo.com/outra"
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=2)
+    mundo.usar_paginas(pagina(), pagina(outra))
+    mundo.leitor.paginas[curto] = pagina()  # o endereço curto manda para a mesma notícia
+    mundo.busca.resultados = [URL, curto, outra]
+    mundo.perguntar()
+    assert mundo.leitor.abertas == [URL, curto, outra]
+
+
+def test_o_endereco_final_de_uma_pagina_nao_e_aberto_de_novo(mundo):
+    curto = "https://curto.exemplo.com/a"
+    mundo.leitor.paginas[curto] = pagina()
+    mundo.busca.resultados = [curto, URL]
+    mundo.perguntar()
+    assert mundo.leitor.abertas == [curto]
+
+
+def test_sem_vaga_nao_se_paga_outra_busca(mundo):
+    """E a trilha só mostra a busca que foi feita."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1)
+    mundo.modelo.entendimentos = [{"alegacoes": [{"texto": ALEGACAO, "consultas": ["uma", "duas"]}], "recusa": None}]
+    r = mundo.perguntar()
+    assert mundo.busca.consultas == ["uma"]
+    assert mundo.registro.versao_vigente(r.check_ids[0]).buscas == ("uma",)
+
+
+def test_nunca_mais_de_dezesseis_enderecos_por_alegacao(mundo):
+    boas = [pagina(f"https://exemplo.com/{n}") for n in range(30)]
+    mundo.usar_paginas(*boas)
+    mundo.busca.resultados = [u for n, p in enumerate(boas) for u in (p.url, f"https://exemplo.com/nada{n}")]
+    mundo.modelo.conclusoes = [INCERTA]
+    mundo.perguntar()
+    assert len(mundo.leitor.abertas) == 16
+
+
+def test_a_primeira_busca_nao_usa_as_vagas_da_segunda(mundo):
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_por_alegacao=1, paginas_da_segunda_busca=1)
+    mundo.usar_paginas(pagina(), pagina("https://exemplo.com/outra"))
+    mundo.perguntar()
+    assert mundo.leitor.abertas == [URL]
 
 
 def test_leitura_que_nao_cabe_nao_e_paga_e_a_resposta_anterior_vale(mundo):

@@ -76,6 +76,25 @@ guardam o que recebem: **só texto e imagem públicos, nada de conversa de ningu
 
 Quantas vezes a regra erra e pergunta está na [seção 18](../docs/avaliacao.md#18-uma-entrada-só-frase-link-print-ou-loja).
 
+## Ver se a busca acha a prova
+
+Passa as frases de desenvolvimento pelo caminho inteiro, com a busca de verdade, e outro modelo lê se a prova chegou. As três condições levam uns 8 minutos
+e gastam cota da assinatura do Google. Rode de novo o comando `ler` se faltar alguma leitura: ele só lê o que falta.
+
+```bash
+uv run python experimentos/procurar.py medir --saida busca.jsonl
+```
+
+```bash
+uv run python experimentos/procurar.py ler busca.jsonl --leitor helium --saida leitura.jsonl
+```
+
+```bash
+uv run python experimentos/procurar.py relatar busca.jsonl --leitura leitura.jsonl
+```
+
+O que saiu está na [seção 19](../docs/avaliacao.md#19-com-a-busca-de-verdade-a-prova-chega). Os trechos inteiros ficam em `experimentos/cache/mostrados/`, fora do Git.
+
 ## Checar uma loja de anúncio
 
 Mostra a idade do endereço, se a loja está numa lista oficial, a nota dela no Reclame Aqui e o que terceiros escreveram. Não abre o site da loja, e não
@@ -198,6 +217,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `checar.py` | A porta única: checa um link, uma frase, uma loja ou uma imagem do começo ao fim, com a internet de verdade |
 | `entrada.py` | A regra fixa que escolhe entre notícia, loja e perguntar. Não abre página nem chama modelo |
 | `provar_entrada.py` | Mede essa regra com links novos, do RSS de veículos e de busca por produtos |
+| `procurar.py` | Mede se a busca de verdade leva a prova até o modelo, separado de a resposta sair certa |
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
 | `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
 | `desenhar.py` | Desenha as imagens de teste, com `uv run --with pillow`. Só no macOS, por causa das letras. As imagens não ficam no repositório |
@@ -209,7 +229,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

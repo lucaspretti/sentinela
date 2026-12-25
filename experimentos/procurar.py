@@ -1,0 +1,395 @@
+"""O Sentinela acha a prova sozinho? Separa o erro da busca do erro do modelo (#75).
+
+    uv run python experimentos/procurar.py medir --saida experimentos/resultados/busca.jsonl
+    uv run python experimentos/procurar.py ler experimentos/resultados/busca.jsonl --saida experimentos/resultados/busca-leitura.jsonl
+    uv run python experimentos/procurar.py relatar experimentos/resultados/busca.jsonl --leitura experimentos/resultados/busca-leitura.jsonl
+
+Só com o conjunto de desenvolvimento. O mesmo modelo responde em três condições:
+
+- `com_fonte`: a fonte registrada no corpus vai na mão, como em `medir.py`.
+- `com_busca`: ele procura, com a busca do `agy` e as páginas de verdade.
+- `sem_fonte`: só três páginas parecidas, sem a certa. Serve para provar o leitor, que ali não pode achar prova.
+
+Depois, um leitor de outra família recebe os trechos que o modelo viu e diz o que eles, sozinhos, permitem concluir. Ele não vê a
+resposta do modelo nem o rótulo do corpus, e só vale se copiar as palavras do trecho. O método vem de dois artigos: *Sufficient Context*
+(Joren et al., arXiv:2411.06037), que separa falta de prova de mau uso dela, e *Ev2R* (Akhtar et al., arXiv:2411.05375), que pergunta se a
+evidência achada leva ao mesmo veredito. Vale qualquer página que prove, e não só a que está no corpus.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import threading
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from pathlib import Path
+
+from busca_agy import BuscaAgy, BuscaFalhou
+from congelar import CACHE, casos
+from medir import (
+    CHAVE,
+    TENTATIVAS,
+    Acervo,
+    LeitorCongelado,
+    abrir_modelo,
+    citar,
+    codigo,
+    insistir,
+    ja_feitos,
+    medir,
+    pedir_modelo,
+)
+from modelo_agy import ModeloAgy
+from relatar import (
+    FIRMES,
+    Medicao,
+    aceitas,
+    acertou,
+    ler_linhas,
+    resposta_de,
+    tabela,
+    taxa,
+)
+
+from sentinela import instrucoes
+from sentinela.config import Limites
+from sentinela.instrucoes import _DADOS, _dados, cabecalho, calendario
+from sentinela.leitura import LeitorSeguro, PaginaRecusada
+from sentinela.texto import normalizar
+from sentinela.tipos import (
+    Leitor,
+    Pagina,
+    PedidoDeConclusao,
+    RespostaDaBusca,
+    SaidaDoModelo,
+    Trecho,
+)
+
+CONJUNTO = "desenvolvimento"  # os outros dois medem o produto, e aqui se procura defeito
+CONDICOES = ("com_fonte", "com_busca", "sem_fonte")
+MOSTRADOS = CACHE / "mostrados"
+JUNTOS = 5
+# Vale a leitura do primeiro. O segundo entrou porque a cota do primeiro acabou no meio, e lê tudo, para se saber quanto os dois concordam.
+LEITORES = {"sonnet": ("agy", "claude-sonnet-5-5", "medium"), "helium": ("agy", "gemini-helium", "medium")}
+VERSAO_DO_LEITOR = "p1"  # mudou a instrução ou a conferência, sobe
+MIN_PALAVRAS = 3
+VERDADEIRA, FALSA, NAO_DA = "verdadeira", "falsa_ou_enganosa", "nao_da"
+LADO = {"confirmado": VERDADEIRA, "contradito": FALSA, "enganoso_por_contexto": FALSA}
+
+INSTRUCAO = f"""Você lê trechos de páginas e diz o que eles, sozinhos, permitem concluir sobre uma frase. {_DADOS}
+
+Não use o que você sabe sobre o assunto. O calendário e o significado comum das palavras você pode usar. Fato, número e lei, só os dos trechos.
+
+- "{VERDADEIRA}": os trechos provam a frase inteira.
+- "{FALSA}": os trechos provam que ela é falsa, ou que engana, como a que apresenta um fato antigo como novo ou tira do texto uma
+  conclusão que ele nega. Se a regra diz quem tem um direito e a frase o dá a outra pessoa, isso já prova que ela é falsa.
+- "{NAO_DA}": falta a prova. Trecho do mesmo assunto que não traz o fato, traz só parte dele ou fala de outro ano ou lugar não serve.
+
+A frase vale para a data de referência. Notícia de antes não prova o que a frase diz ter acontecido depois.
+
+Em "provas", copie dos trechos, letra por letra, as palavras que provam, com o número do trecho. Cada cópia tem de ser um pedaço seguido,
+sem reticências. Em "{NAO_DA}", deixe a lista vazia e diga em "falta" o que precisaria estar ali.
+
+Responda só com este JSON:
+{{"conclusao": "...", "provas": [{{"trecho": 1, "palavras": "..."}}], "falta": "..."}}"""
+
+
+# Medir
+
+
+@dataclass
+class ModeloQueAnota:
+    """O mesmo modelo, guardando os trechos que recebeu para concluir."""
+
+    modelo: object
+    vistos: dict[str, Trecho] = field(default_factory=dict)
+
+    def __getattr__(self, nome: str) -> object:
+        return getattr(self.modelo, nome)
+
+    def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:
+        self.vistos |= {resumo_de(t): t for t in pedido.trechos}
+        return self.modelo.concluir(pedido)
+
+
+@dataclass
+class LeitorQueAnota:
+    """O que aconteceu com cada endereço que a busca trouxe."""
+
+    leitor: Leitor
+    lidas: dict[str, str] = field(default_factory=dict)
+
+    def ler(self, url: str) -> Pagina:
+        self.lidas[url] = "leitura_falhou"
+        try:
+            pagina = self.leitor.ler(url)
+        except PaginaRecusada as recusada:
+            self.lidas[url] = recusada.motivo
+            raise
+        self.lidas[url] = "abriu"
+        return pagina
+
+
+@dataclass
+class BuscaInsistente(BuscaAgy):
+    """O `agy` às vezes não termina. Isso é falha da ferramenta do ensaio, e não prova que não foi achada."""
+
+    falhas: int = 0
+
+    def buscar(self, consulta: str, ate: date) -> RespostaDaBusca:
+        for _ in range(TENTATIVAS - 1):
+            try:
+                return super().buscar(consulta, ate)
+            except BuscaFalhou:
+                self.falhas += 1
+        return super().buscar(consulta, ate)
+
+
+def resumo_de(trecho: Trecho) -> str:
+    return hashlib.sha256(f"{trecho.url}\n{trecho.texto}".encode()).hexdigest()[:20]
+
+
+def guardar(trechos: dict[str, Trecho]) -> list[dict]:
+    """O texto fica fora do Git, porque é de terceiros. Para o resultado vão o endereço e o resumo."""
+    MOSTRADOS.mkdir(parents=True, exist_ok=True)
+    for resumo, trecho in trechos.items():
+        (MOSTRADOS / f"{resumo}.json").write_text(json.dumps(asdict(trecho), ensure_ascii=False, default=str), "utf-8")
+    return [{"url": t.url, "resumo": resumo} for resumo, t in trechos.items()]
+
+
+def mostrado(resumo: str) -> Trecho:
+    arquivo = MOSTRADOS / f"{resumo}.json"
+    if not arquivo.exists():
+        raise SystemExit("Não tenho o texto dos trechos desta medição: ele fica só no computador em que ela rodou.")
+    dados = json.loads(arquivo.read_text("utf-8"))
+    for campo in ("publicada_em", "consultada_em"):
+        dados[campo] = date.fromisoformat(dados[campo]) if dados[campo] else None
+    return Trecho(**dados)
+
+
+def um_caso(caso: dict, condicao: str, fontes: Sequence[str] | None, modelo: object, versao: str) -> dict:
+    limites = Limites(segundos_por_mensagem=900)
+    referencia = date.fromisoformat(caso["data_de_referencia"])
+
+    def tentar() -> dict:
+        busca = BuscaInsistente() if condicao == "com_busca" else None
+        leitor = LeitorQueAnota(LeitorSeguro(limites, hoje=lambda: referencia) if busca else LeitorCongelado())
+        anotado = ModeloQueAnota(modelo)
+        r = medir(caso, busca or fontes, anotado, versao, limites, leitor)
+        achados = {"buscas": busca.feitas, "buscas_refeitas": busca.falhas} if busca else {}
+        return r | achados | {"lidas": leitor.lidas, "mostrados": guardar(anotado.vistos)}
+
+    return insistir(tentar)
+
+
+def medir_todos(op: argparse.Namespace, leitor: argparse.ArgumentParser) -> None:
+    versao_do_codigo, acervo, feitos, trava = codigo(), Acervo(CONJUNTO), ja_feitos(op.saida), threading.Lock()
+    with abrir_modelo(op, leitor) as (modelo, versao), op.saida.open("a", encoding="utf-8") as saida, ThreadPoolExecutor(JUNTOS) as juntos:
+
+        def fazer(caso: dict, condicao: str) -> None:
+            dados = {
+                "modelo": versao, "instrucao": instrucoes.VERSAO, "codigo": versao_do_codigo, "conjunto": CONJUNTO,
+                "condicao": condicao, "repeticao": 1, "caso": caso["id"],
+                "fontes": None if condicao == "com_busca" else acervo.fontes(caso, condicao),
+            }  # fmt: skip
+            if tuple(dados[c] for c in CHAVE) in feitos:
+                return
+            dados |= um_caso(caso, condicao, dados["fontes"], modelo, versao)
+            with trava:
+                saida.write(json.dumps(dados, ensure_ascii=False) + "\n")
+                saida.flush()
+                print(caso["id"], condicao, f"{dados['segundos']:.0f}s", resposta_de(dados), flush=True)
+
+        pedidos = [juntos.submit(fazer, caso, c) for c in op.condicao for caso in casos(CONJUNTO) if not op.so or caso["id"] in op.so]
+        for pedido in pedidos:
+            pedido.result()
+
+
+# Ler
+
+
+def pedir_leitura(alegacao: str, trechos: Sequence[Trecho], referencia: date) -> str:
+    numerados = [f"[{n}] {cabecalho(t, referencia)}\n{t.texto}" for n, t in enumerate(trechos, 1)]
+    linhas = [_dados(numerados), f"Data de referência: {referencia:%d/%m/%Y}.", calendario(alegacao, referencia), f"Frase:\n{_dados([alegacao])}"]
+    return "\n\n".join(filter(None, linhas))
+
+
+def tirar_leitura(conteudo: object, trechos: Sequence[Trecho], referencia: date) -> dict | None:
+    """A leitura, ou nada se o formato veio errado, se falta a prova ou se uma delas não está, palavra por palavra, no trecho apontado."""
+    match conteudo:
+        case {"conclusao": "nao_da", "falta": str(falta)}:
+            return {"conclusao": NAO_DA, "provas": [], "falta": falta}
+        case {"conclusao": ("verdadeira" | "falsa_ou_enganosa") as conclusao, "provas": [_, *_] as provas}:
+            pass
+        case _:
+            return None
+    achadas = []
+    for prova in provas:
+        match prova:
+            case {"trecho": int(n), "palavras": str(palavras)} if 1 <= n <= len(trechos):
+                trecho = trechos[n - 1]
+            case _:
+                return None
+        copia = normalizar(palavras)
+        if len(copia.split()) < MIN_PALAVRAS or f" {copia} " not in f" {normalizar(f'{cabecalho(trecho, referencia)} {trecho.texto}')} ":
+            return None
+        achadas.append({"url": trecho.url, "palavras": citar(trecho.url, palavras)})
+    return {"conclusao": conclusao, "provas": achadas, "falta": ""}
+
+
+def ler_caso(caso: dict, linha: dict, modelo: ModeloAgy) -> dict | None:
+    """O que os trechos permitem concluir. Sem trecho nenhum, não é preciso perguntar."""
+    trechos = [mostrado(m["resumo"]) for m in linha["mostrados"]]
+    if not trechos:
+        return {"conclusao": NAO_DA, "provas": [], "falta": "nenhum trecho chegou"}
+    referencia, respondeu = date.fromisoformat(caso["data_de_referencia"]), False
+    for _ in range(TENTATIVAS):
+        try:
+            saida = modelo.pedir(INSTRUCAO, pedir_leitura(caso["alegacao"], trechos, referencia))
+        except Exception:  # fora do ar ou resposta sem fim: tenta de novo
+            continue
+        respondeu = True
+        if leitura := tirar_leitura(saida.conteudo, trechos, referencia):
+            return leitura
+    if not respondeu:
+        raise SystemExit("O leitor não respondeu, talvez por falta de cota. Rode de novo para continuar.")
+    return None
+
+
+def nome_do_leitor(apelido: str) -> str:
+    fornecedor, modelo, raciocinio = LEITORES[apelido]
+    return f"{fornecedor}@{modelo}:{raciocinio}"
+
+
+def chave_da_leitura(linha: dict) -> str:
+    """Mudou um trecho, a leitura não vale mais."""
+    return hashlib.sha256(json.dumps([linha["caso"], *sorted(m["resumo"] for m in linha["mostrados"])]).encode()).hexdigest()[:16]
+
+
+def ler_todos(op: argparse.Namespace) -> int:
+    corpus = {c["id"]: c for c in casos(CONJUNTO)}
+    modelo, leitor = ModeloAgy(*LEITORES[op.leitor]), nome_do_leitor(op.leitor)
+    prontas = {(j["chave"], j["leitor"], j["instrucao"]) for j in ler_linhas(op.saida)} if op.saida.exists() else set()
+    fila = {chave_da_leitura(li): li for li in ler_linhas(op.resultados) if LADO.keys() & set(esperadas(corpus[li["caso"]]))}
+    fila = {chave: li for chave, li in fila.items() if (chave, leitor, VERSAO_DO_LEITOR) not in prontas}
+    faltaram = 0
+    with op.saida.open("a", encoding="utf-8") as saida, ThreadPoolExecutor(JUNTOS) as juntos:
+        lidas = juntos.map(lambda li: ler_caso(corpus[li["caso"]], li, modelo), fila.values())
+        for (chave, li), leitura in zip(fila.items(), lidas, strict=True):
+            faltaram += leitura is None
+            if leitura:
+                dados = {"chave": chave, "caso": li["caso"], "condicao": li["condicao"], "leitor": leitor, "instrucao": VERSAO_DO_LEITOR}
+                saida.write(json.dumps(dados | leitura, ensure_ascii=False) + "\n")
+                saida.flush()
+            print(li["caso"], li["condicao"], leitura["conclusao"] if leitura else "sem leitura", flush=True)
+    return min(1, faltaram)
+
+
+# Relatar
+
+
+def esperadas(caso: dict) -> list[str]:
+    return aceitas(caso) if caso["verificavel"] else []
+
+
+def chegou(caso: dict, leitura: dict | None) -> bool | None:
+    """Os trechos levam à conclusão do corpus? Nada, se ninguém leu. "Falsa" e "enganosa" valem como o mesmo lado."""
+    return None if leitura is None else leitura["conclusao"] in {LADO[c] for c in esperadas(caso) if c in LADO}
+
+
+def separar_leitores(leituras: Iterable[dict]) -> list[dict[str, dict]]:
+    """As leituras de cada um, na ordem de `LEITORES`. Leitura feita com outra instrução não entra."""
+    por_leitor: dict[str, dict] = {nome_do_leitor(a): {} for a in LEITORES}
+    for j in leituras:
+        if j["instrucao"] == VERSAO_DO_LEITOR:
+            por_leitor[j["leitor"]][j["chave"]] = j
+    return list(por_leitor.values())
+
+
+def concordancia(leituras: Iterable[dict]) -> tuple[list[str], int]:
+    """Onde os dois leitores discordam, e quantas vezes os dois leram os mesmos trechos."""
+    um, outro = separar_leitores(leituras)
+    comuns = sorted(um.keys() & outro.keys(), key=lambda c: (um[c]["condicao"], um[c]["caso"]))
+    diferentes = [c for c in comuns if um[c]["conclusao"] != outro[c]["conclusao"]]
+    return [f"{um[c]['caso']} em `{um[c]['condicao']}`: {um[c]['conclusao']} e {outro[c]['conclusao']}" for c in diferentes], len(comuns)
+
+
+def relatar(linhas: Iterable[dict], leituras: Sequence[dict], corpus: dict[str, dict]) -> str:
+    um, outro = separar_leitores(leituras)
+    lidas = outro | um
+    por_condicao = {c: {} for c in CONDICOES}
+    for li in linhas:
+        por_condicao[li["condicao"]][li["caso"]] = li
+    firmes = [i for i, c in corpus.items() if c["conclusao_esperada"] in FIRMES]
+    opinioes = [i for i, c in corpus.items() if not c["verificavel"]]
+
+    contas = []
+    for condicao, dela in por_condicao.items():
+        if not dela:
+            continue
+        m = Medicao(dela.values(), corpus)
+        com_prova = [chegou(corpus[i], lidas.get(chave_da_leitura(dela[i]))) for i in firmes if i in dela]
+        trocas, total = m.opostas()
+        recusas = [acertou(corpus[i], dela[i]) for i in opinioes if i in dela]
+        contas.append([
+            f"`{condicao}`", taxa(com_prova.count(True), len(com_prova) - com_prova.count(None)), taxa(*m.contar(lambda *_: True)),
+            f"{len(trocas)} de {total}", f"{sum(recusas)} de {len(recusas)}" if recusas else "não medido",
+        ])  # fmt: skip
+    partes = [tabela(["Condição", "A prova chegou", "Resposta certa", "O pior erro", "Recusou opinião"], contas)]
+
+    com_busca = por_condicao["com_busca"]
+    cruzada: Counter = Counter()
+    lista = []
+    for i in firmes:
+        if i not in com_busca:
+            continue
+        li, leitura = com_busca[i], lidas.get(chave_da_leitura(com_busca[i]))
+        prova = {True: "Chegou", False: "Não chegou", None: "Não lida"}[chegou(corpus[i], leitura)]
+        saiu = resposta_de(li)
+        tipo = "certa" if acertou(corpus[i], li) else "errada" if saiu in FIRMES else "sem conclusão"
+        cruzada[prova, tipo] += 1
+        if tipo != "certa" or prova != "Chegou":
+            lista.append([i, corpus[i]["alegacao"], corpus[i]["conclusao_esperada"], saiu, prova.lower()])
+    provas = [p for p in ("Chegou", "Não chegou", "Não lida") if any(cruzada[p, t] for t in ("certa", "errada", "sem conclusão"))]
+    tipos = ("certa", "errada", "sem conclusão")
+    partes.append(tabela(["A prova", "Resposta certa", "Resposta errada", "Sem conclusão"], [[p, *(cruzada[p, t] for t in tipos)] for p in provas]))
+    partes.append(tabela(["Caso", "Frase", "Esperado", "Saiu", "A prova"], lista))
+    diferentes, comuns = concordancia(leituras)
+    partes.append(f"Os dois leitores concordam em {taxa(comuns - len(diferentes), comuns)}. Diferenças: {'; '.join(diferentes) or 'nenhuma'}.")
+    return "\n\n".join(partes)
+
+
+def principal() -> int:
+    leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    acoes = leitor.add_subparsers(dest="acao", required=True)
+    para_medir = acoes.add_parser("medir")
+    pedir_modelo(para_medir)
+    para_medir.set_defaults(fornecedor="agy", modelo="gemini-4-neon")
+    para_medir.add_argument("--condicao", choices=CONDICOES, nargs="+", default=list(CONDICOES))
+    para_medir.add_argument("--so", nargs="*", help="só estes casos")
+    para_medir.add_argument("--saida", type=Path, required=True)
+    para_ler = acoes.add_parser("ler")
+    para_ler.add_argument("resultados", type=Path)
+    para_ler.add_argument("--leitor", choices=LEITORES, default="sonnet")
+    para_ler.add_argument("--saida", type=Path, required=True)
+    para_relatar = acoes.add_parser("relatar")
+    para_relatar.add_argument("resultados", type=Path)
+    para_relatar.add_argument("--leitura", type=Path, required=True)
+    op = leitor.parse_args()
+    if op.acao == "medir":
+        medir_todos(op, para_medir)
+    elif op.acao == "ler":
+        return ler_todos(op)
+    else:
+        print(relatar(ler_linhas(op.resultados), ler_linhas(op.leitura), {c["id"]: c for c in casos(CONJUNTO)}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(principal())
