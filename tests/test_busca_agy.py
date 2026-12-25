@@ -42,7 +42,7 @@ def agy(monkeypatch):
 
 def test_so_saem_enderecos_e_os_bloqueados_ficam_fora(agy):
     enderecos = ["https://www.gov.br/a", "https://www.gov.br/a", "http://sem-cadeado.br/", "https://github.com/lucaspretti/sentinela", 7]
-    enderecos += ["https://lupa.uol.com.br/x"]
+    enderecos += ["https://lupa.uol.com.br/x", "https://www.boatos.org/x", "https://g1.globo.com/fato-ou-fake/x"]
     agy(f"```json\n{json.dumps({'enderecos': enderecos, 'resumo': 'é falso'})}\n```", "search_web")
     busca = BuscaAgy()
     achados = busca.buscar("piso", DIA)
