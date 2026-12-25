@@ -1,0 +1,120 @@
+"""Escolhe a checagem pelo que chegou: frase, notícia ou loja. Só para experiência (#73).
+
+A regra é fixa e só olha o endereço e as palavras da mensagem: nenhum modelo opina, e nenhuma página é aberta. Na dúvida, pergunta.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import StrEnum
+from urllib.parse import parse_qs, urlsplit
+
+from listas import sem_www
+
+from sentinela.enderecos import FINAIS_OFICIAIS, EnderecoRecusado, host_de, proibe_programas, separar_links
+from sentinela.texto import normalizar, tem_frase
+
+
+class Caminho(StrEnum):
+    NOTICIA = "noticia"  # frase, com link ou sem
+    LOJA = "loja"
+    SEM_PROGRAMAS = "sem_programas"
+    SEM_ENDERECO = "sem_endereco"
+    DUVIDA = "duvida"
+
+
+_AUTOMATICA = "Resposta automática do Sentinela."
+PERGUNTAS = {
+    Caminho.SEM_PROGRAMAS: (
+        "Não abro link do Instagram, do Facebook nem do Threads, porque a regra deles não deixa programas. "
+        f"Mande um print do post, ou copie o texto. Se for anúncio de loja, mande o endereço do site dela. {_AUTOMATICA}"
+    ),
+    Caminho.SEM_ENDERECO: f"Para olhar uma loja, preciso do endereço do site dela, como loja.com.br. {_AUTOMATICA}",
+    Caminho.DUVIDA: (
+        "Não sei se isto é uma loja ou uma notícia. Mande de novo, um link por vez, "
+        f"com a palavra loja ou a palavra notícia na frente. {_AUTOMATICA}"
+    ),
+}
+
+# Endereço escrito sem `https://`. Só conta quando a mensagem é só ele ou fala de compra: "acabou.com isso" não é um site
+_SOLTO = re.compile(r"(?<![\w@./-])(?:[a-z0-9-]{1,63}\.){1,5}(?:com|net|org|shop|store|online|site|br)(?![\w-])(?:/\S*)?", re.I)
+
+# As palavras, já sem acento nem pontuação
+_PERGUNTA_DE_LOJA = re.compile(
+    r"\b(?:loja|site)\b.{0,60}\b(?:confiavel|confianca|segur[oa]|golpe|fraude|fals[oa])\b"
+    r"|\b(?:posso|da pra|da para|vale a pena|seguro|alguem ja) compr(?:ar|ou)\b"
+)
+_ANUNCIO = re.compile(r"\b(?:frete gratis|compre (?:ja|agora|aqui)|ultimas unidades|cupom de desconto)\b|\d% off\b")
+
+# O endereço. Vem antes o que é de loja, porque loja também tem pasta de esporte ou de tecnologia
+_PASTAS_DE_LOJA = {
+    "product", "products", "produto", "produtos", "collections", "categoria-produto", "cart", "carrinho", "checkout", "sacola",
+    "shop", "store", "loja", "dp",
+}  # fmt: skip
+_CAMPOS_DE_LOJA = {"variant", "sku", "skuid", "idsku", "product_id"}
+_NOME_DE_LOJA = re.compile(r"loja|(?<!work)shop|(?<!re)store")
+_PASTAS_DE_NOTICIA = {
+    "noticia", "noticias", "news", "materia", "materias", "reportagem", "reportagens", "article", "articles", "artigo", "artigos",
+    "coluna", "colunas", "opiniao", "blog", "blogs", "politica", "economia", "brasil", "mundo", "internacional", "eleicoes", "poder",
+    "cotidiano", "justica", "ultimas-noticias",
+}  # fmt: skip
+_DATA = re.compile(r"/(?:19|20)\d{2}[/-](?:0?[1-9]|1[0-2]|[a-z]{3,9})(?:[/-]|$)")
+
+
+@dataclass(frozen=True)
+class Escolha:
+    caminho: Caminho
+    loja: str = ""
+    fechado: bool = False  # veio um link que não se abre junto do que será checado
+
+
+def escolher(mensagem: str, na_lista: Callable[[str], bool]) -> Escolha:
+    """`na_lista` diz se o site está numa lista oficial de sites a evitar."""
+    texto, links = separar_links(mensagem)
+    soltos, resto = _SOLTO.findall(texto), _SOLTO.sub(" ", texto)
+    dito = normalizar(re.sub(r"\[link \d+\]", " ", resto))
+    de_compra = bool(_PERGUNTA_DE_LOJA.search(dito) or _ANUNCIO.search(dito))
+    com_frase = tem_frase(resto)
+    if de_compra or not com_frase:
+        links += [f"https://{s}" for s in soltos]
+    abertos = [link for link in links if not proibe_programas(_host(link))]
+    if links and not abertos:
+        return Escolha(Caminho.NOTICIA, fechado=True) if com_frase and not de_compra else Escolha(Caminho.SEM_PROGRAMAS)
+    if not abertos:
+        return Escolha(Caminho.SEM_ENDERECO if _PERGUNTA_DE_LOJA.search(dito) and "?" in mensagem else Caminho.NOTICIA)
+
+    fechado = len(abertos) < len(links)
+    respondido = None if com_frase else next((c for c in (Caminho.LOJA, Caminho.NOTICIA) if c in dito.split()), None)
+    palpite = Caminho.LOJA if de_compra else Caminho.NOTICIA if com_frase else Caminho.DUVIDA
+    caminhos = {respondido or _pelo_endereco(link, na_lista) or palpite for link in abertos}
+    lojas = {sem_www(_host(link)) for link in abertos}
+    if caminhos == {Caminho.LOJA} and len(lojas) == 1:
+        return Escolha(Caminho.LOJA, lojas.pop(), fechado)
+    return Escolha(Caminho.NOTICIA, fechado=fechado) if caminhos == {Caminho.NOTICIA} else Escolha(Caminho.DUVIDA)
+
+
+def _host(link: str) -> str:
+    try:
+        return host_de(link)
+    except EnderecoRecusado:
+        return ""
+
+
+def _pelo_endereco(link: str, na_lista: Callable[[str], bool]) -> Caminho | None:
+    host = _host(link)
+    if not host:
+        return Caminho.NOTICIA  # endereço torto: o núcleo recusa e explica
+    if na_lista(sem_www(host)):
+        return Caminho.LOJA
+    if host.endswith(FINAIS_OFICIAIS):
+        return Caminho.NOTICIA
+    partes = urlsplit(link.lower())
+    pastas = [p for p in partes.path.split("/") if p]
+    codigo = "p" in pastas and (pastas[-1] == "p" or any(c.isdigit() for c in pastas[pastas.index("p") + 1]))
+    if codigo or _PASTAS_DE_LOJA.intersection(pastas) or _CAMPOS_DE_LOJA.intersection(parse_qs(partes.query, keep_blank_values=True)):
+        return Caminho.LOJA
+    if _DATA.search(partes.path) or _PASTAS_DE_NOTICIA.intersection([*pastas, *host.split(".")]):
+        return Caminho.NOTICIA
+    return Caminho.LOJA if _NOME_DE_LOJA.search(host) else None

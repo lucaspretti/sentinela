@@ -110,7 +110,7 @@ def test_se_as_duas_leituras_discordam_nada_e_checado(monkeypatch):
     leituras = iter(["O valor mínimo passou para R$ 691.", "O valor mínimo passou para R$ 961."])
     monkeypatch.setattr(ler_imagem, "ler", lambda *_: next(leituras))
     monkeypatch.setattr(checar, "medir", lambda *_: pytest.fail("checou uma leitura incerta"))
-    r = checar.checar_imagem(JPEG, None, "v", None, DIA)
+    r = checar.receber_imagem(JPEG, None, "v", DIA, {})
     assert r["resposta"] == NAO_LI
     assert r["mensagem"] != r["de_novo"]
 
@@ -119,7 +119,7 @@ def test_se_as_duas_leituras_discordam_nada_e_checado(monkeypatch):
 def test_sem_frase_ou_com_trecho_ilegivel_nada_e_checado(lido, monkeypatch, pi):
     pi(json.dumps({"texto": lido}))
     monkeypatch.setattr(checar, "medir", lambda *_: pytest.fail("checou o que não foi lido"))
-    r = checar.checar_imagem(JPEG, ModeloPi("f", "m"), "v", None, DIA)
+    r = checar.receber_imagem(JPEG, ModeloPi("f", "m"), "v", DIA, {})
     assert (r["resposta"] == NAO_LI) == ("ilegível" in lido)
     assert r["resposta"].endswith("Resposta automática do Sentinela.")
 
@@ -133,7 +133,7 @@ def test_a_frase_lida_segue_o_caminho_normal_e_a_resposta_avisa_que_a_foto_nao_f
         return {"estado": "respondida", "causa": "", "eventos": [], "segundos": 1, "resposta": "Confirmado."}
 
     monkeypatch.setattr(checar, "medir", medir)
-    r = checar.checar_imagem(JPEG, ModeloPi("f", "m"), "v", SimpleNamespace(feitas=[]), DIA)
+    r = checar.receber_imagem(JPEG, ModeloPi("f", "m"), "v", DIA, {})
     assert vistos["alegacao"] == "O valor mínimo passou para R$ 691."
     assert r["resposta"] == f"Confirmado.\n{AVISO}"
 
