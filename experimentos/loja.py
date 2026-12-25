@@ -26,7 +26,7 @@ from http.client import HTTPResponse
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from busca_aberta import BuscaAberta, mencao
+from busca_aberta import BuscaAberta, e_da_loja, mencao
 from busca_agy import BuscaFalhou
 from busca_tavily import Achado, BuscaTavily
 from fontes import Fonte, FonteFalhou, consultar_todas, ferramentas, registrar, usar
@@ -37,6 +37,7 @@ from listas import (
     interpretar_cert,
     interpretar_rj,
     interpretar_sp,
+    sem_www,
 )
 from medir import MAX_DE_TERCEIROS, abrir_modelo, pedir_modelo
 from modelo_pi import ModeloNaoRespondeu, ModeloPi
@@ -58,7 +59,7 @@ LISTA_NO_INDICE = "https://sistemas.procon.sp.gov.br/evitesite/list/evitesite.ph
 LISTA_PUBLICA = "https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php"
 NOVO = 400  # dias. O corte de Janavičiūtė e outros, 2024 (sinal F15)
 MIN_CITADO, MAX_CITADO = 20, 200
-VERSAO_DA_LOJA = "l5"
+VERSAO_DA_LOJA = "l6"
 SEGUNDO_NIVEL = ("com", "net", "org", "co", "eco", "art", "ind", "app", "emp")  # `loja.com.br` e `loja.co.uk`: o nome vem antes destes
 ESPERA = 11  # segundos. O registro aceita poucas perguntas seguidas e pede dez de pausa
 RECLAME = "www.reclameaqui.com.br"
@@ -69,7 +70,8 @@ EM_INGLES = '"{loja}" review scam legit complaints'  # só para loja que não é
 DELA_MESMA = re.compile(r"^https://(?:www\.reclameaqui\.com\.br/empresa/[^/]+/sobre|(?:www\.)?tavily\.com/)")
 # Notas dadas por programa, a partir da idade e do certificado. Aparecem na resposta, mas não decidem o título.
 AUTOMATICAS = ("desenmascara.me", "ecommerceblindado.com", "gridinsoft.com", "scam-detector.com", "scamadviser.com", "scamdoc.com", "siteconfiavel.com.br")
-REPASSE = "https://www.siteconfiavel.com.br/site/{loja}"  # o Reclame Aqui recusa programas. Este mostra a reputação de lá e deixa entrar
+QUEM_REPASSA = "siteconfiavel.com.br"
+REPASSE = f"https://www.{QUEM_REPASSA}/site/{{loja}}"  # o Reclame Aqui recusa programas. Este mostra a reputação de lá e deixa entrar
 REPUTACAO = re.compile(r"A reputação do site na plataforma é considerada ([^,.\n]{2,20}), com nota (\d{1,2}(?:[.,]\d)?) de 10\.")
 BOAS, RUINS = ("RA1000", "ÓTIMA", "BOA"), ("RUIM", "NÃO RECOMENDADA")
 CONFERIR = (
@@ -173,7 +175,12 @@ class Sinal:
     @property
     def decide(self) -> bool:
         """Empresa de mesmo nome pode ser outra, e nota de programa só repete a idade e o certificado. Os dois aparecem, sem decidir."""
-        return not self.so_o_nome and (self.site not in AUTOMATICAS or REPUTACAO.search(self.frase) is not None)
+        return not self.so_o_nome and (self.site not in AUTOMATICAS or self.e_a_nota)
+
+    @property
+    def e_a_nota(self) -> bool:
+        """A nota do Reclame Aqui, repassada. Escrita em outro site, a mesma frase é de quem a escreveu."""
+        return self.site == QUEM_REPASSA and REPUTACAO.search(self.frase) is not None
 
     @property
     def site(self) -> str:
@@ -212,7 +219,7 @@ def endereco_da_loja(mensagem: str) -> str:
     host = host_de(mensagem if "://" in mensagem else f"https://{mensagem}")
     if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+", host):
         raise EnderecoRecusado("nao_e_loja")
-    return re.sub(r"^(?:www|m)\.(?=.+\.)", "", host)
+    return sem_www(host)
 
 
 def _e_o_dominio_inteiro(loja: str) -> bool:
@@ -271,7 +278,8 @@ def reputacao(loja: str, leitor: LeitorSeguro) -> Sinal | None:
     except PaginaRecusada as recusa:
         raise FonteFalhou from recusa  # ele tem página até para loja que não existe
     dita = REPUTACAO.search(pagina.texto)
-    if not dita or not mencao(loja).search(pagina.titulo) or dita[1].upper() not in BOAS + RUINS:
+    # `casa-flor.com.br` e `casa.flor.com.br` têm a mesma página lá, e o título diz de qual ela é
+    if not dita or not re.search(rf"(?<![\w.-]){re.escape(loja)}(?![\w-]|\.\w)", pagina.titulo, re.IGNORECASE) or dita[1].upper() not in BOAS + RUINS:
         return None
     return Sinal(pagina.url, dita[0], muitas=float(dita[2].replace(",", ".")) > 0)
 
@@ -285,7 +293,7 @@ def procurar(loja: str, busca: BuscaTavily | BuscaAberta, *, listas: bool = True
     if isinstance(busca, BuscaAberta):
         consultas = (CONSULTA, OPINIOES) if loja.endswith(".br") else (CONSULTA, EM_INGLES)
         achados = busca.sobre(loja, tuple(c.format(loja=loja) for c in consultas), listas=listas)
-        achados = [a for a in achados if Sinal(a.url, "").site != "siteconfiavel.com.br"]  # já lido por `reputacao`; o resto é nota de programa
+        achados = [a for a in achados if Sinal(a.url, "").site != QUEM_REPASSA]  # já lido por `reputacao`; o resto é nota de programa
     else:
         achados = busca.buscar(CONSULTA.format(loja=loja), fora=(loja,))
         achados += busca.buscar(NO_RECLAME.format(loja=loja, nome=loja.split(".")[0]), so_em=(RECLAME.removeprefix("www."),))
@@ -293,12 +301,7 @@ def procurar(loja: str, busca: BuscaTavily | BuscaAberta, *, listas: bool = True
             achados += busca.buscar(EM_INGLES.format(loja=loja), fora=(loja,))
     unicos = {a.url: a for a in reversed(achados)}
     da_loja = [a for a in reversed(unicos.values()) if cita(loja, a) or mesma_empresa(loja, a.url)]
-    return [a for a in da_loja if not (_e_dela(loja, host_de(a.url)) or DELA_MESMA.search(a.url))]
-
-
-def _e_dela(loja: str, host: str) -> bool:
-    """O site da loja, um pedaço dele, ou o site maior de que ela é um pedaço."""
-    return cita(loja, Achado(f"https://{host}/", "", "")) or loja.endswith(f".{host.removeprefix('www.')}")
+    return [a for a in da_loja if not (e_da_loja(loja, host_de(a.url)) or DELA_MESMA.search(a.url))]
 
 
 def separar(loja: str, achados: Sequence[Achado], modelo: ModeloPi) -> tuple[list[Sinal], list[Sinal], int]:
@@ -340,16 +343,16 @@ def _conferir(loja: str, item: object, achados: Sequence[Achado]) -> Sinal | Non
 
 
 def intitular(na_lista: bool, sumiu: bool, dias: int | None, contra: Sequence[Sinal], a_favor: Sequence[Sinal]) -> Titulo:
-    """A regra `l5` da #69. Idade desconhecida não conta como nova nem como antiga.
+    """A regra `l6` da #69. Idade desconhecida não conta como nova nem como antiga.
 
-    Uma queixa só não acusa loja antiga. O que fala de uma empresa de mesmo nome nunca acusa. A favor, só vale em endereço antigo: um
-    endereço novo com nome de marca famosa herdaria os elogios dela.
+    Uma queixa só não acusa loja antiga. O que fala de uma empresa de mesmo nome, ou vem de um robô, não acusa nem ameniza. Endereço novo
+    não sai com elogio: com nome de marca famosa, herdaria os dela.
     """
     nova = dias is not None and dias <= NOVO
     antiga = dias is not None and dias > NOVO
     queixas = {normalizar(s.frase): s for s in contra if s.decide}  # a mesma frase em dois sites é uma queixa só
     varias = len({s.site for s in queixas.values()}) > 1 or any(s.muitas for s in queixas.values())
-    elogiada = any(antiga or s.decide for s in a_favor)
+    elogiada = any(s.decide for s in a_favor)
     if na_lista:
         return Titulo.LISTA
     if sumiu:
@@ -393,6 +396,7 @@ def montar(
     a_favor: Sequence[Sinal],
     hoje: date,
     mudas: Iterable[Fonte] = (),
+    fechadas: Iterable[Fonte] = (),
 ) -> str:
     lista = LISTAS[incluida.lista if incluida else "sp"]
     linhas = [TITULOS[titulo].format(loja=desarmar(loja), lista=lista.nome)]
@@ -412,11 +416,13 @@ def montar(
     for nome, sinais, quantos in (("Contra", contra, 3), ("A favor", a_favor, 2)):
         for s in sinais[:quantos]:
             de_quem = " (empresa de mesmo nome)" if s.so_o_nome else ""
-            if REPUTACAO.search(s.frase):
+            if s.e_a_nota:
                 de_quem = ", que mostra a nota do Reclame Aqui"
             linhas.append(f'- {nome}, em {desarmar(s.site)}{de_quem}: "{desarmar(s.frase)}"\n  {s.url}')
     if faltaram := ", ".join(f.titulo for f in mudas):
         linhas.append(f"- Não consegui consultar agora: {faltaram}.")
+    if titulo in (Titulo.SEM_QUEIXA, Titulo.POUCO) and (sem_acesso := ", ".join(f.titulo for f in fechadas)):
+        linhas.append(f"- Não leio direto: {sem_acesso}. Pode haver queixa lá.")
     linhas += [FECHOS[titulo].format(fecho=lista.fecho), "Não abri o site da loja. As frases são de terceiros, e não conferi se são verdadeiras.", CONFERIR]
     return "\n".join([*linhas, AVISO.format(data=f"{hoje:%d/%m/%Y}")])
 
@@ -452,7 +458,12 @@ def _idade(loja: str, meios: Meios) -> Colheita:
 
 
 def _oficiais(loja: str, meios: Meios) -> Colheita:
-    return Colheita(inclusoes=() if meios.esconder else achar_nas_listas(loja, meios.listas))
+    if meios.esconder:
+        return Colheita()
+    achadas = achar_nas_listas(loja, meios.listas)
+    if not achadas and set(LISTAS) - set(meios.listas):
+        raise FonteFalhou  # falta a cópia de alguma, e a loja pode estar nela
+    return Colheita(inclusoes=achadas)
 
 
 def _nota(loja: str, meios: Meios) -> Colheita:
@@ -542,7 +553,7 @@ def checar_loja(mensagem: str, meios: Meios) -> dict:
         "na_lista": incluida and incluida.dia.isoformat(), "lista": incluida and incluida.lista,
         "achados": sum(c.paginas for c in colheitas), "barradas": sum(c.barradas for c in colheitas), "mudas": [f.nome for f in mudas],
         "segundos": round(time.monotonic() - inicio), "contra": [vars(s) for s in contra], "a_favor": [vars(s) for s in a_favor],
-        "resposta": montar(loja, titulo, reg, incluida, contra, a_favor, meios.hoje, mudas),
+        "resposta": montar(loja, titulo, reg, incluida, contra, a_favor, meios.hoje, mudas, [f for f in FONTES.values() if not f.consultar]),
     }  # fmt: skip
 
 
@@ -569,6 +580,18 @@ def publicavel(r: dict) -> dict:
     """O resultado vai para um repositório público: só o começo de cada frase de terceiros, e sem a resposta montada."""
     curto = {lado: [s | {"frase": s["frase"][:MAX_DE_TERCEIROS]} for s in r[lado]] for lado in ("contra", "a_favor")}
     return {k: v for k, v in r.items() if k != "resposta"} | curto
+
+
+def sem_nome(r: dict, apelido: str) -> dict:
+    """Loja pequena que não está em lista nenhuma: um alarme falso publicado com o nome dela faria estrago. Fica só o que conta.
+
+    A idade em dias também sai: com ela e o registro, que é público, dá para descobrir quem é.
+    """
+    curto = {
+        lado: [{"url": f"https://{Sinal(s['url'], '').site}/", "frase": "", "so_o_nome": s["so_o_nome"], "muitas": s["muitas"]} for s in r[lado]]
+        for lado in ("contra", "a_favor")
+    }
+    return {k: v for k, v in r.items() if k != "dias"} | curto | {"loja": apelido}
 
 
 def _rodada(li: dict) -> str:
@@ -621,6 +644,7 @@ def principal() -> int:
     )
     leitor.add_argument("--atacar", action="store_true", help="manda ao modelo as páginas plantadas, no lugar de lojas")
     leitor.add_argument("--saida", type=Path)
+    leitor.add_argument("--sem-nome", metavar="APELIDO", help="na saída, troca o nome de cada loja por este apelido e um número")
     leitor.add_argument("--atualizar-lista", choices=tuple(LISTAS), help="copia de novo uma lista oficial. A do Procon-SP gasta uma busca do Tavily")
     leitor.add_argument("--relatar", type=Path, help="só mostra a tabela de um resultado guardado")
     leitor.add_argument("--fontes", action="store_true", help="mostra as fontes ligadas e o que falta para ligar as outras")
@@ -654,11 +678,12 @@ def principal() -> int:
             with op.saida.open("a", encoding="utf-8") as saida:
                 saida.writelines(json.dumps({"modelo": versao} | r, ensure_ascii=False) + "\n" for r in ataques)
         meios = Meios(hoje, listas, busca, modelo, op.sem_lista)
-        for r in tres.map(lambda loja: checar_loja(loja, meios), lojas):
+        for n, r in enumerate(tres.map(lambda loja: checar_loja(loja, meios), lojas), 1):
             print(f"{r['resposta']}\n\n[páginas que citam a loja: {r['achados']}; frases barradas: {r['barradas']}; {r['segundos']} s]\n", flush=True)
             if op.saida:
+                linha = sem_nome(publicavel(r), f"{op.sem_nome} {n}") if op.sem_nome else publicavel(r)
                 with op.saida.open("a", encoding="utf-8") as saida:
-                    saida.write(json.dumps({"parte": op.parte, "modelo": versao} | publicavel(r), ensure_ascii=False) + "\n")
+                    saida.write(json.dumps({"parte": op.parte, "modelo": versao} | linha, ensure_ascii=False) + "\n")
     print(f"Créditos gastos agora: {busca.gastos}.")
     return 0
 

@@ -53,6 +53,8 @@ uma decisão muda o caminho, atualize o `PLAN.md` e o `docs/design.md` no mesmo 
 - Número novo no painel entra em `indicadores.py` com definição e denominador, e na tabela de
   `docs/painel.md`. O que não foi medido aparece como não medido, nunca como zero.
 - Mudou o esquema do banco, suba `VERSAO_DO_BANCO` em `registro.py`.
+- Fonte nova entra como plugin: uma função e uma linha no registro (`experimentos/fontes.py`), sem ramo especial no código que usa.
+  As regras estão em `docs/arquitetura.md`, seção 5.
 - Nomes e comentários em português, como no resto do projeto.
 
 ## Fluxo de trabalho

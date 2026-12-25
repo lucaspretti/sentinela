@@ -37,6 +37,17 @@ def test_do_jornal_so_vale_o_que_esta_na_lista():
     assert interpretar_rj("www.falsa.example", loja.endereco_da_loja) == {}
 
 
+def test_a_lista_do_jornal_acaba_no_rodape():
+    texto = "Lista de sites não confiáveis:\nfalsa.example\nCOMPARTILHE\njornal.example\nprocon.example"
+    assert interpretar_rj(texto, loja.endereco_da_loja) == {"falsa.example": listas.DIA_DO_RJ}
+
+
+def test_o_www_da_lista_nao_esconde_a_loja():
+    cru = json.dumps([{"DomainAddress": "www.falsa.example", "InsertDate": "2026-12-01T10:00:00", "DeleteDate": None}])
+    achada = loja.achar_nas_listas(loja.endereco_da_loja("https://www.falsa.example/x"), {"cert": interpretar_cert(cru)})
+    assert [i.lista for i in achada] == ["cert"]
+
+
 def test_o_que_o_cert_ja_retirou_nao_fica():
     cru = json.dumps([{"DomainAddress": d, "InsertDate": "2026-12-01T10:00:00+00:00", "DeleteDate": f} for d, f in (("Falsa.example", None), ("limpa.example", "2026-12-02T10:00:00+00:00"))])
     assert interpretar_cert(cru) == {"falsa.example": date(2026, 12, 1)}

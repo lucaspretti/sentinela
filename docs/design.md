@@ -28,6 +28,9 @@ a denominação da associação e não estabelece um órgão editorial externo.
   A associação conserva responsabilidade; modelos não são sujeitos responsáveis.
 - A medição faz parte do produto desde o começo, com dashboard operacional e
   futura divulgação pública de dados agregados.
+- As fontes são modulares: cada uma entra como plugin e pode ser oferecida a um agente
+  como ferramenta (25/12/2026, [#69](https://github.com/lucaspretti/sentinela/issues/69)). As regras de cada fonte estão na
+  [arquitetura](arquitetura.md#fontes-como-plugins).
 
 ### Regras preservadas
 

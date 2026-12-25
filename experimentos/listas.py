@@ -24,6 +24,10 @@ CERT = ("hole.cert.pl", "/domains/v2/domains.json")
 MAXIMO = 80_000_000  # bytes. Em 25/12/2026 eram 130 mil endereços
 
 
+def sem_www(host: str) -> str:
+    return re.sub(r"^(?:www|m)\.(?=.+\.)", "", host)
+
+
 def interpretar_sp(cru: str, endereco: Callable[[str], str]) -> dict[str, date]:
     """Do que veio, só o site e a data da inclusão. Nome, CNPJ e CPF não saem daqui.
 
@@ -42,14 +46,15 @@ def interpretar_sp(cru: str, endereco: Callable[[str], str]) -> dict[str, date]:
 
 
 def interpretar_rj(texto: str, endereco: Callable[[str], str]) -> dict[str, date]:
-    """Os endereços que estão sozinhos na linha, depois do título da lista. O resto da página é do jornal."""
+    """Os endereços que estão sozinhos na linha, entre o título da lista e o rodapé. O resto da página é do jornal."""
     _, achei, lista = texto.partition("Lista de sites não confiáveis:")
+    lista = re.split(r"(?m)^\s*(?:COMPARTILHE|Leia Também)\s*$", lista)[0]
     return {endereco(site): DIA_DO_RJ for site in SITE_SOZINHO.findall(lista)} if achei else {}
 
 
 def interpretar_cert(cru: str) -> dict[str, date]:
     """Só o que ainda está na lista: o CERT Polska pede que o endereço retirado deixe de ser bloqueado."""
-    return {i["DomainAddress"].lower(): datetime.fromisoformat(i["InsertDate"]).date() for i in json.loads(cru) if i["DeleteDate"] is None}
+    return {sem_www(i["DomainAddress"].lower()): datetime.fromisoformat(i["InsertDate"]).date() for i in json.loads(cru) if i["DeleteDate"] is None}
 
 
 def baixar_cert() -> str:

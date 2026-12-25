@@ -1,6 +1,6 @@
 # Arquitetura, orçamento e modelos do protótipo
 
-Versão 0.2, 23/12/2026. Issue #19.
+Versão 0.3, 25/12/2026. Issue #19.
 
 **O fluxo da seção 2 está aprovado e programado** (#21), em Python, com o código neste
 repositório: ver [`nucleo.md`](nucleo.md). **Modelos, busca e orçamento não estão aprovados**
@@ -124,9 +124,47 @@ Sentinela (#28). Volta à mesa se a conferência de suporte da etapa 7 precisar 
 data na própria página.
 
 **Em experimento** ([#69](https://github.com/lucaspretti/sentinela/issues/69)), ele já é usado com a conta grátis do operador, que é
-dividida com outro uso: o programa para quando restam 200 créditos no mês. Decisão do operador em 25/12/2026: quando a
+dividida com outro uso: o programa para quando restam 200 créditos no mês. Desde a `l5`, o padrão da loja é outra busca, a do Google pela
+assinatura do operador, que só aponta endereços. Decisão do operador em 25/12/2026: quando a
 associação estiver formalizada, ela terá a própria conta. Até lá, nenhuma conta é criada, e a escolha da busca do produto
 continua aberta (#19).
+
+### Fontes como plugins
+
+Decisão do operador em 25/12/2026 ([#69](https://github.com/lucaspretti/sentinela/issues/69)): a arquitetura tem de aceitar fontes novas como plugins, que viram
+ferramentas para um agente usar. Já funciona assim no experimento da loja. No núcleo, ainda não.
+
+Cada fonte é **uma função e uma linha num registro**. A linha diz o nome, o que a fonte responde e, se ainda não há acesso, o que falta. Quem usa não
+muda quando entra uma fonte nova. O encaixe está em `experimentos/fontes.py`, e as fontes da loja, em `FONTES`, no `experimentos/loja.py`.
+
+A mesma linha serve a dois usos:
+
+| Uso | Como | Estado |
+|---|---|---|
+| Caminho fixo | O código consulta todas as fontes ligadas, sempre na mesma ordem | É o que roda hoje |
+| Ferramenta de um agente | A linha sai no formato do [MCP](https://modelcontextprotocol.io/specification/2025-06-18/server/tools), que não prende a um fornecedor de modelo | Pronto e testado com chamadas simuladas. Nenhum agente usa ainda |
+
+Regras de toda fonte:
+
+- **Não respondeu é diferente de nada consta.** A fonte que falha aparece na resposta como não consultada. Se ela é indispensável, a checagem para.
+  Defeito no código da fonte não passa por silêncio: o erro sobe, para alguém consertar.
+- **A página crua não sai da fonte.** Volta só dado conferido pelo código: data, lista, nota, ou frase curta copiada. Assim, um agente com ferramentas não lê
+  a página de um desconhecido, e a regra da seção 2 continua valendo.
+- **A descrição da ferramenta é escrita aqui,** e nunca vem do serviço, porque o modelo confia nela.
+- **O pedido do agente é conferido:** nome da ferramenta, campo e endereço. O erro diz o que houve.
+- **Fonte sem acesso não vira ferramenta.** Hoje são o Reclame Aqui e o Trustpilot, que têm API oficial, mas pedem conta ou contrato ([#71](https://github.com/lucaspretti/sentinela/issues/71)).
+
+**Base e contrapontos**
+- *Learning Domain-Driven Design* (Khononov, 2021), cap. 8: portas e adaptadores separam a regra do negócio da tecnologia. O núcleo já faz isso com modelo,
+  busca e canal ([nucleo.md](nucleo.md)).
+- *Building Applications with AI Agents* (Albada, 2025): ferramentas de encaixe estendem um agente com pouco código próprio. O cap. 1 traz o contraponto: se dá
+  para enumerar os passos antes, o caminho fixo é mais fácil de controlar. Por isso a loja segue no caminho fixo.
+- *MCP Engineering Handbook* (Pedersen, 2026), cap. 6: quanto mais ferramentas, maior o estrago possível; e a falha da ferramenta deve voltar como erro claro.
+- *Agentic Engineering* (Osmani, 2027), cap. 3: dez ferramentas focadas valem mais que cinquenta sobrepostas. As três listas oficiais são uma ferramenta só.
+- *Enterprise AI Agent Security* (De Vos, 2026): o MCP padroniza a interface e não protege nada. A proteção está no código em volta.
+- [ToolChoiceConfusion](https://arxiv.org/abs/2606.06284): mostrar a um agente ferramentas que não servem ao passo atual piora a escolha.
+
+Trocar o caminho fixo por um agente é a alternativa C da seção 3. Pede medição própria, com os mesmos casos, antes de qualquer mudança.
 
 ## 6. Custo por checagem
 

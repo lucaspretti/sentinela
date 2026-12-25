@@ -19,6 +19,7 @@ from busca_agy import BuscaAgy, BuscaFalhou
 from busca_tavily import Achado, _limpar, _serve
 
 from sentinela.config import Limites
+from sentinela.enderecos import Alvo
 from sentinela.leitura import LeitorSeguro, PaginaRecusada
 
 NOSSO_NOME = "sentinela"
@@ -36,6 +37,19 @@ class LeitorDeRegras(LeitorSeguro):
         if resposta.status in (404, 410):
             raise PaginaRecusada("sem_regras")
         return super()._interpretar(resposta)
+
+
+class LeitorDePaginas(LeitorSeguro):
+    """Pergunta se pode entrar antes de cada pedido, também quando uma página manda para outra."""
+
+    def __init__(self, pode: Callable[[str], bool], hoje: Callable[[], date]):
+        super().__init__(Limites(), hoje=hoje)
+        self._pode = pode
+
+    def _pedir(self, alvo: Alvo, ip: str):
+        if not self._pode(alvo.url):
+            raise PaginaRecusada("fechada")
+        return super()._pedir(alvo, ip)
 
 
 def regras(robots: str) -> list[tuple[int, bool, re.Pattern]]:
@@ -67,6 +81,11 @@ def permite(ditas: list[tuple[int, bool, re.Pattern]], caminho: str) -> bool:
 def mencao(loja: str) -> re.Pattern:
     """`petz.com` dentro de `petz.com.br`, ou de `outra-petz.com`, não conta."""
     return re.compile(rf"(?<![\w-]){'[._-]'.join(map(re.escape, loja.split('.')))}(?![\w-]|\.\w)", re.IGNORECASE)
+
+
+def e_da_loja(loja: str, host: str) -> bool:
+    """O site da loja, um pedaço dele, ou o site maior de que ela é um pedaço."""
+    return host == loja or host.endswith(f".{loja}") or loja.endswith(f".{host.removeprefix('www.')}")
 
 
 def recortar(loja: str, titulo: str, texto: str) -> str:
@@ -114,15 +133,16 @@ class BuscaAberta:
 
     def _abrir(self, loja: str, url: str) -> dict | None:
         try:
-            if not _serve(url) or SEM_TEXTO_UTIL.search(urlsplit(url).hostname or "") or not self.pode(url):
-                return None
-            pagina = LeitorSeguro(Limites(), hoje=self.hoje).ler(url)
+            pagina = LeitorDePaginas(lambda u: self._entra(loja, u), self.hoje).ler(url)
         except PaginaRecusada:
-            return None
-        if not _serve(pagina.url) or not self.pode(pagina.url):  # ela pode ter mandado para outro site
             return None
         limpa = _limpar({"url": pagina.url, "title": pagina.titulo, "content": recortar(loja, pagina.titulo, pagina.texto)})
         return limpa | {"lista": e_lista(pagina.texto)}
+
+    def _entra(self, loja: str, url: str) -> bool:
+        """O site da loja não é aberto, nem para perguntar se pode."""
+        host = urlsplit(url).hostname or ""
+        return _serve(url) and not e_da_loja(loja, host) and not SEM_TEXTO_UTIL.search(host) and self.pode(url)
 
     def pode(self, url: str) -> bool:
         partes = urlsplit(url)
@@ -133,4 +153,4 @@ class BuscaAberta:
             except PaginaRecusada as recusa:
                 self._regras[casa] = [] if recusa.motivo == "sem_regras" else None
         ditas = self._regras[casa]
-        return ditas is not None and permite(ditas, partes.path + (f"?{partes.query}" if partes.query else "") or "/")
+        return ditas is not None and permite(ditas, (partes.path or "/") + (f"?{partes.query}" if partes.query else ""))

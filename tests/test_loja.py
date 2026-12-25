@@ -231,7 +231,13 @@ def test_loja_nova_com_nome_de_marca_nao_herda_os_elogios_dela():
     assert intitular(False, False, 30, S, da_marca) is Titulo.ALERTA
     assert intitular(False, False, 30, (), da_marca) is Titulo.NOVA
     assert intitular(False, False, None, DUAS, da_marca) is Titulo.ALERTA  # sem idade, não dá para saber se é a marca
-    assert intitular(False, False, 9000, DUAS, da_marca) is Titulo.MISTO
+
+
+@pytest.mark.parametrize("dias", [9000, None])
+@pytest.mark.parametrize("a_favor", [DO_NOME, DE_ROBO])
+def test_elogio_de_mesmo_nome_ou_de_robo_nao_ameniza_um_alerta(dias, a_favor):
+    assert intitular(False, False, dias, DUAS, a_favor) is Titulo.ALERTA
+    assert intitular(False, False, dias, (), a_favor) is Titulo.POUCO
 
 
 def test_endereco_que_sumiu_so_perde_para_a_lista():
@@ -495,7 +501,7 @@ def test_fonte_que_nao_respondeu_aparece_na_resposta(nasceu, monkeypatch):
 
     nasceu(date(2010, 1, 1))
     monkeypatch.setattr(loja, "reputacao", muda)
-    r = checar("loja.example", Busca(FORUM), Modelo(lados()), {})
+    r = checar("loja.example", Busca(FORUM), Modelo(lados()), {nome: {} for nome in LISTAS})
     assert r["mudas"] == ["nota_do_reclame_aqui"] and "Não consegui consultar agora: a nota do Reclame Aqui." in r["resposta"]
 
 
@@ -520,3 +526,52 @@ def test_o_agente_recebe_frase_conferida_e_nunca_a_pagina():
     fora = loja.Meios(DIA, {}, Busca(FORUM), Modelo(ModeloNaoRespondeu()))
     assert loja.chamar("paginas_de_terceiros", {"loja": "loja.example"}, fora)["isError"]
     assert loja.chamar("idade_do_endereco", {"loja": "http://127.0.0.1/"}, meios)["isError"]
+
+
+def test_loja_pequena_sai_do_resultado_sem_nome(nasceu, monkeypatch):
+    nasceu(date(2010, 1, 1))
+    monkeypatch.setattr(loja, "reputacao", lambda nome, leitor: nota("ÓTIMA", "9.1"))
+    r = loja.publicavel(checar("loja.example", Busca(FORUM), Modelo(lados(contra=[(1, QUEIXA)])), {}))
+    publicado = json.dumps(loja.sem_nome(r, "boa pequena 1"))
+    assert "loja.example" not in publicado and "loja-example" not in publicado and QUEIXA[:20] not in publicado
+    assert "dias" in r and "dias" not in json.loads(publicado)
+    assert "boa pequena 1" in publicado and Titulo.MISTO in publicado and "siteconfiavel" in publicado
+
+
+NOTA = "A reputação do site na plataforma é considerada ÓTIMA, com nota 9.9 de 10."
+
+
+def test_so_o_site_confiavel_repassa_a_nota_do_reclame_aqui():
+    """A frase é fácil de copiar: num blog, ou num site de notas de robô, ela não é a nota."""
+    reg = Registro("loja.example", date(2010, 1, 1), "https://rdap.org/domain/loja.example")
+    for url, vale in (("https://www.siteconfiavel.com.br/site/loja-example", True), ("https://www.scamadviser.com/x", False), ("https://blog.example/x", False)):
+        sinal = Sinal(url, NOTA)
+        texto = montar("loja.example", Titulo.POUCO, reg, None, (), (sinal,), DIA)
+        assert ("que mostra a nota do Reclame Aqui" in texto) is vale
+        assert sinal.decide is (vale or "blog" in url)
+
+
+@pytest.mark.parametrize(("loja_dela", "vale"), [("casa-flor.com.br", True), ("casa.flor.com.br", False), ("flor.com.br", False)])
+def test_a_nota_de_uma_loja_nao_passa_para_outra_de_endereco_parecido(loja_dela, vale):
+    """O endereço no Site Confiável troca ponto por hífen, e as duas primeiras caem na mesma página."""
+    pagina = SimpleNamespace(url="https://www.siteconfiavel.com.br/site/casa-flor-com-br", titulo="Casa-flor.com.br é confiável?", texto=NOTA)
+    achada = LER_NOTA(loja_dela, SimpleNamespace(ler=lambda url: pagina))
+    assert (achada is not None) is vale
+
+
+def test_lista_que_falta_nesta_maquina_e_fonte_muda_e_nao_nada_consta(nasceu):
+    nasceu(date(2010, 1, 1))
+    cert = {"cert": {"falsa.example": date(2026, 12, 1)}}
+    muda = checar("loja.example", Busca(FORUM), Modelo(lados()), cert)
+    assert muda["mudas"] == ["listas_oficiais"] and "as listas oficiais" in muda["resposta"]
+    assert checar("falsa.example", Busca(), Modelo(lados()), cert)["titulo"] is Titulo.LISTA  # a que está aqui já responde
+
+
+@pytest.mark.parametrize(("a_favor", "titulo"), [([(1, ELOGIO)], Titulo.SEM_QUEIXA), ([], Titulo.POUCO)])
+def test_quem_diz_que_nao_achou_queixa_diz_onde_nao_procurou(nasceu, a_favor, titulo):
+    """Uma loja com milhares de reclamações saía com "não achei queixa", e a resposta não contava que o Reclame Aqui não é lido."""
+    nasceu(date(2010, 1, 1))
+    r = checar("loja.example", Busca(FORUM), Modelo(lados(a_favor=a_favor)), {nome: {} for nome in LISTAS})
+    assert r["titulo"] is titulo and "- Não leio direto: o Reclame Aqui, o Trustpilot." in r["resposta"]
+    acusada = checar("loja.example", Busca(FORUM), Modelo(lados([(1, QUEIXA)])), {nome: {} for nome in LISTAS})
+    assert acusada["titulo"] is Titulo.QUEIXA and "Não leio direto" not in acusada["resposta"]

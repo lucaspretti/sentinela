@@ -4,13 +4,13 @@ import json
 from datetime import date
 from types import SimpleNamespace
 
-import busca_aberta
 import pytest
 from busca_aberta import BuscaAberta, LeitorDeRegras, e_lista, permite, recortar, regras
 from busca_agy import BuscaFalhou
 
+from sentinela import leitura
 from sentinela.config import Limites
-from sentinela.leitura import PaginaRecusada
+from sentinela.leitura import LeitorSeguro, PaginaRecusada, _Corpo
 
 DIA = date(2026, 12, 25)
 ROBOTS = """
@@ -59,23 +59,18 @@ def test_so_a_falta_do_robots_txt_deixa_entrar(status, motivo):
 
 @pytest.fixture
 def web(monkeypatch):
-    """Sites de mentira: endereço para texto, ou para o motivo da recusa. Guarda o que foi pedido."""
+    """Sites de mentira: endereço para texto, para o motivo da recusa ou, com `->`, para onde ele manda ir. Guarda o que foi pedido."""
     pedidos, paginas = [], {}
 
-    class Leitor:
-        def __init__(self, limites, *, hoje):
-            pass
+    def pedir(leitor, alvo, ip):
+        pedidos.append(alvo.url)
+        achada = paginas.get(alvo.url, PaginaRecusada("sem_regras" if alvo.url.endswith("/robots.txt") else "pagina_indisponivel"))
+        if isinstance(achada, Exception):
+            raise achada
+        return achada.removeprefix("->") if achada.startswith("->") else _Corpo("text/plain", "utf-8", achada.encode())
 
-        def ler(self, url):
-            pedidos.append(url)
-            achada = paginas.get(url, PaginaRecusada("sem_regras" if url.endswith("/robots.txt") else "pagina_indisponivel"))
-            if isinstance(achada, Exception):
-                raise achada
-            destino, texto = achada if isinstance(achada, tuple) else (url, achada)
-            return SimpleNamespace(url=destino, titulo="Título", texto=texto)
-
-    monkeypatch.setattr(busca_aberta, "LeitorSeguro", Leitor)
-    monkeypatch.setattr(busca_aberta, "LeitorDeRegras", Leitor)
+    monkeypatch.setattr(leitura, "ips_aprovados", lambda alvo, resolver: ("203.0.113.1",))
+    monkeypatch.setattr(LeitorSeguro, "_pedir", pedir)
     return SimpleNamespace(pedidos=pedidos, paginas=paginas)
 
 
@@ -101,8 +96,30 @@ def test_pagina_que_nao_aceita_programa_nao_e_aberta(web, tmp_path):
 
 
 def test_pagina_que_manda_para_um_site_fechado_nao_vale(web, tmp_path):
-    web.paginas |= {"https://ponte.example/x": ("https://fechado.example/x", "loja.example"), "https://fechado.example/robots.txt": "User-agent: *\nDisallow: /"}
+    web.paginas |= {"https://ponte.example/x": "->https://fechado.example/x", "https://fechado.example/robots.txt": "User-agent: *\nDisallow: /"}
+    web.paginas["https://fechado.example/x"] = "A loja.example não entregou."
     assert BuscaAberta(tmp_path, lambda: DIA, Aponta("https://ponte.example/x")).sobre("loja.example", ("q",)) == []
+    assert "https://ponte.example/x" in web.pedidos and "https://fechado.example/x" not in web.pedidos
+
+
+def test_o_site_da_loja_nunca_e_aberto(web, tmp_path):
+    """Aconteceu em 25 das 55 lojas da segunda prova: a página era aberta, descartada, e a resposta dizia que não."""
+    da_loja = ("https://loja.example/quem-somos", "https://www.loja.example/", "https://ajuda.loja.example/x")
+    web.paginas |= {u: "A loja.example é ótima." for u in da_loja} | {"https://ponte.example/x": "->https://loja.example/oferta"}
+    assert BuscaAberta(tmp_path, lambda: DIA, Aponta(*da_loja, "https://ponte.example/x")).sobre("loja.example", ("q",)) == []
+    assert web.pedidos == ["https://ponte.example/robots.txt", "https://ponte.example/x"]  # nem o robots.txt dela
+    assert BuscaAberta(tmp_path, lambda: DIA, Aponta("https://marca.example/x")).sobre("loja.marca.example", ("q",)) == []
+    assert not any("marca.example" in u for u in web.pedidos)
+
+
+def test_endereco_sem_caminho_tambem_segue_o_robots_txt(web, tmp_path):
+    web.paginas["https://fechado.example/robots.txt"] = "User-agent: *\nDisallow: /"
+    assert not BuscaAberta(tmp_path, lambda: DIA, Aponta()).pode("https://fechado.example?busca=loja")
+
+
+def test_linha_que_nao_e_regra_nao_separa_os_grupos():
+    """RFC 9309, 2.2.4. O Google lê igual: https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec"""
+    assert not permite(regras("User-agent: *\nCrawl-delay: 10\n\nUser-agent: outro\nDisallow: /"), "/x")
 
 
 def test_a_segunda_vez_sai_do_que_foi_guardado_e_sem_dado_pessoal(web, tmp_path):

@@ -61,7 +61,7 @@ falha.
 **Chaves:** fora do repositório e dos registros, uma por serviço, com troca documentada. Nenhuma
 chave aparece no texto enviado a um modelo.
 
-Exceção, só em experimento: a checagem de loja ([#69](https://github.com/lucaspretti/sentinela/issues/69)) usa a chave do Tavily do operador, que serve
+Exceção, só em experimento: a checagem de loja ([#69](https://github.com/lucaspretti/sentinela/issues/69)), quando a busca é a do Tavily, usa a chave do Tavily do operador, que serve
 também a outro uso dele. Ela é lida do cofre na hora, fica só na memória do programa e não passa para os outros que ele chama. Acaba
 quando a associação tiver a própria conta.
 

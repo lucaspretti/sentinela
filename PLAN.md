@@ -1,7 +1,7 @@
 # Sentinela: plano do produto (v4)
 
 Status: direção de produto definida; eficácia e integrações ainda por validar.
-Atualizado em 26/10/2026. Roadmap: [issue #16](https://github.com/lucaspretti/sentinela/issues/16).
+Atualizado em 25/12/2026. Roadmap: [issue #16](https://github.com/lucaspretti/sentinela/issues/16).
 Direção e pesquisa: [issue #6](https://github.com/lucaspretti/sentinela/issues/6).
 Design e fontes: [`docs/design.md`](docs/design.md).
 
@@ -23,6 +23,8 @@ software e medição, não altera os estatutos nem resolve sua governança.
   checagens automatizadas como se tivessem revisão humana.
 - Rastreabilidade, observabilidade e dashboard fazem parte do produto desde o
   início. Uma página pública poderá futuramente mostrar resultados agregados.
+- Fontes entram como plugins, que viram ferramentas para um agente (25/12/2026, #69).
+  O encaixe está em `docs/arquitetura.md`, seção 5.
 - Uma identidade assumida por plataforma; pseudônimo sem pessoa inventada;
   nenhuma conta falsa, nenhum engajamento fabricado; fontes e correções públicas.
 

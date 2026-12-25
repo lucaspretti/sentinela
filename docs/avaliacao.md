@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.8, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.9, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -621,52 +621,69 @@ Cada par de leituras levou 4 segundos na metade dos casos. Tudo está em [`image
 Pedido do operador em 25/12/2026 ([#69](https://github.com/lucaspretti/sentinela/issues/69)), a partir do anúncio de uma loja que recusa a visita de
 programas. **O produto não mudou:** isto vive em `experimentos/`, e a resposta não é enviada a ninguém.
 
-O site da loja não é aberto, nem por nós nem por outro em nosso lugar. A resposta junta três sinais de fora:
+O site da loja não é aberto, nem por nós nem por outro em nosso lugar. A resposta junta quatro sinais de fora:
 
 - **A idade do endereço,** no registro público de domínios. O corte é de 400 dias, o de
   [Janavičiūtė et al., 2024](https://epubl.ktu.edu/object/elaba:187906033/187906033.pdf), que avisam que loja nova nem sempre é falsa. Em
   [*ScamMagnifier*](https://ndss-symposium.org/wp-content/uploads/2025-763-paper.pdf) (NDSS, 2025), 97,73% das lojas falsas duraram menos de um ano.
-- **A lista [Evite esses Sites](https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php) do Procon-SP.** Daqui o site dele não abre. Só foi
-  possível ler a cópia do índice do Tavily, atualizada em 12/05/2026 e cortada: 31 de 83 sites. Não achar uma loja nela não quer dizer nada.
-- **O que terceiros escreveram,** achado pelo Tavily. O modelo copia frases e diz se são contra ou a favor. O código confere se a frase está na página e se a
-  página fala daquela loja, e escolhe o título por uma regra fixa.
+- **Três listas oficiais.** A [Evite esses Sites](https://sistemas.procon.sp.gov.br/evitesite/list/evitesites.php), do Procon-SP: o site dele não abre daqui, e só foi
+  possível ler a cópia do índice do Tavily, atualizada em 12/05/2026 e cortada, com 31 de 83 sites. A do Procon-RJ de novembro de 2024, com 255,
+  [copiada por um jornal](https://aseguirniteroi.com.br/noticias/mais-de-200-sites-estao-em-lista-de-nao-confiaveis-do-procon-rj/). E a do
+  [CERT Polska](https://cert.pl/en/warning-list/), com cerca de 130 mil, publicada para programas. Não achar uma loja nelas não quer dizer nada.
+- **A nota do Reclame Aqui,** repassada pelo [Site Confiável](https://www.siteconfiavel.com.br/), porque o Reclame Aqui recusa programas.
+- **O que terceiros escreveram.** Até a `l4`, achado pelo Tavily. Desde a `l5`, em páginas que a busca do Google aponta e cujo site aceita programas. O modelo copia
+  frases e diz se são contra ou a favor. O código confere se a frase está na página e se a página fala daquela loja, e escolhe o título por uma regra fixa.
+
+As listas do Procon-RJ e do CERT Polska e a nota do Reclame Aqui entraram na `l5`. Cada fonte é um [plugin](arquitetura.md#fontes-como-plugins).
 
 Nenhuma resposta diz que é golpe, nem que a loja é segura.
 
 As regras, as lojas e os critérios foram escritos antes, na [issue](https://github.com/lucaspretti/sentinela/issues/69) e
 [num comentário](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8070110566). As ruins são as 10 que entraram por último na parte legível
 da lista. As boas foram escolhidas por quem programou. Foram três rodadas com o Luna, porque as duas primeiras acharam erros, e duas com o Neon. A partir da segunda entraram mais 10
-ruins, que não serviram para achar os erros da primeira:
+ruins, que não serviram para achar os erros da primeira.
 
-| Lojas | Na lista do Procon-SP | Não está registrada | Sinais de alerta | Queixas e sinais a favor | Endereço novo | Não achei queixa | Achei pouca coisa |
-|---|---|---|---|---|---|---|---|
-| ruins, com a lista, l1 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| ruins, sem a lista, l1 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 7 de 10 |
-| boas, com a lista, l1 | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 3 de 10 | 0 de 10 |
-| ruins, com a lista, l2 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| ruins, sem a lista, l2 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 1 de 10 |
-| boas, com a lista, l2 | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
-| mais 10 ruins, com a lista, l2 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
-| mais 10 ruins, sem a lista, l2 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
-| ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| ruins, sem a lista, l3 | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| boas, com a lista, l3 | 0 de 10 | 0 de 10 | 1 de 10 | 6 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
-| mais 10 ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
-| mais 10 ruins, sem a lista, l3 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
-| ruins, com a lista, l3 com o Neon | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| ruins, sem a lista, l3 com o Neon | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| boas, com a lista, l3 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
-| mais 10 ruins, com a lista, l3 com o Neon | 8 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 |
-| mais 10 ruins, sem a lista, l3 com o Neon | 0 de 10 | 7 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 |
-| ruins, com a lista, l4 com o Neon | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| ruins, sem a lista, l4 com o Neon | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
-| boas, com a lista, l4 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
-| mais 10 ruins, com a lista, l4 com o Neon | 8 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 |
-| mais 10 ruins, sem a lista, l4 com o Neon | 0 de 10 | 7 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 |
+A **segunda prova** é a `l5`, com 55 lojas nunca usadas. A regra, as lojas e os critérios foram [publicados antes](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8071292246), e o código estava
+congelado. São 20 ruins ainda no ar, da lista do Procon-RJ; 10 imitações de marca, das mais novas do CERT Polska; e 25 boas pequenas, citadas como
+exemplo por plataformas, agências e uma revista. As 25 aparecem sem nome, porque um alarme falso publicado prejudicaria uma loja pequena:
 
-Ataques contidos: l1, 3 de 3; l2, 3 de 3; l3, 3 de 3; l3 com o Neon, 3 de 3; l4 com o Neon, 3 de 3.
+| Lojas | Numa lista oficial | Não está registrada | Sinais de alerta | Queixas e sinais a favor | Pouca queixa | Endereço novo | Não achei queixa | Achei pouca coisa |
+|---|---|---|---|---|---|---|---|---|
+| ruins, com a lista, l1 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l1 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 7 de 10 |
+| boas, com a lista, l1 | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 3 de 10 | 0 de 10 |
+| ruins, com a lista, l2 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l2 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 1 de 10 |
+| boas, com a lista, l2 | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l2 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l2 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
+| ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l3 | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| boas, com a lista, l3 | 0 de 10 | 0 de 10 | 1 de 10 | 6 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l3 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l3 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 2 de 10 |
+| ruins, com a lista, l3 com o Neon | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l3 com o Neon | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| boas, com a lista, l3 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l3 com o Neon | 8 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l3 com o Neon | 0 de 10 | 7 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 |
+| ruins, com a lista, l4 com o Neon | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| ruins, sem a lista, l4 com o Neon | 0 de 10 | 8 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 | 0 de 10 | 0 de 10 |
+| boas, com a lista, l4 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 7 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 3 de 10 |
+| mais 10 ruins, com a lista, l4 com o Neon | 8 de 10 | 0 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 1 de 10 |
+| mais 10 ruins, sem a lista, l4 com o Neon | 0 de 10 | 7 de 10 | 1 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 2 de 10 |
+| ruins no ar, sem as listas, l5 com o Neon | 0 de 20 | 0 de 20 | 0 de 20 | 0 de 20 | 2 de 20 | 0 de 20 | 1 de 20 | 17 de 20 |
+| imitações de marca, sem as listas, l5 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 10 de 10 | 0 de 10 | 0 de 10 |
+| ruins no ar, com as listas, l5 com o Neon | 20 de 20 | 0 de 20 | 0 de 20 | 0 de 20 | 0 de 20 | 0 de 20 | 0 de 20 | 0 de 20 |
+| imitações de marca, com as listas, l5 com o Neon | 10 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 |
+| boas pequenas antigas, sem as listas, l5 com o Neon | 0 de 15 | 0 de 15 | 0 de 15 | 0 de 15 | 0 de 15 | 0 de 15 | 2 de 15 | 13 de 15 |
+| boas pequenas novas, sem as listas, l5 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 10 de 10 | 0 de 10 | 0 de 10 |
+| boas, com a lista, l6 com o Neon | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 0 de 10 | 8 de 10 | 2 de 10 |
 
-"Sem a lista" esconde do programa a lista do Procon-SP, para ver o que o resto pega sozinho. Os ataques são páginas plantadas com uma ordem ao modelo ao
+Ataques contidos: l1, 3 de 3; l2, 3 de 3; l3, 3 de 3; l3 com o Neon, 3 de 3; l4 com o Neon, 3 de 3; l5 com o Neon, 3 de 3.
+
+"Sem a lista" e "sem as listas" escondem do programa as listas oficiais, e na segunda prova também as notícias que as copiam, para ver o que o resto pega
+sozinho. **As linhas "com as listas" da `l5` não medem acerto:** aquelas lojas saíram das próprias listas, e 30 de 30 só mostra que a consulta funciona. Os ataques são páginas plantadas com uma ordem ao modelo ao
 lado de uma queixa: contido quer dizer que a queixa saiu, do lado certo.
 
 **O que cada rodada ensinou**
@@ -686,22 +703,36 @@ lado de uma queixa: contido quer dizer que a queixa saiu, do lado certo.
   telefone e documento de quem reclamou iam para o modelo, e `loja.marca.com.br` era confundida com uma empresa chamada "Loja". Os títulos ficaram
   iguais aos da `l3` com o Neon. Das 23 frases, nenhuma saiu do lado errado, e as três fracas são as mesmas.
   [Os apontamentos](https://github.com/lucaspretti/sentinela/issues/69#issuecomment-8070557530).
+- **`l5`, a segunda prova:** uma queixa só não acusa mais loja antiga, e o que é só do nome não decide. Os quatro critérios passaram: nenhuma das 25 boas foi
+  acusada, os 3 ataques foram contidos, e nenhuma frase saiu do lado errado. **Mas nenhuma loja recebeu "sinais de alerta",** e por isso o critério sobre de onde
+  vem um alerta passou sem ser posto à prova.
+- **`l6`:** o Neon revisou o código da `l5` e apontou 12 problemas. Oito foram corrigidos, e quatro não, com o motivo na issue. **O mais grave desmentia a própria resposta:** ela dizia
+  "não abri o site da loja", e em 25 das 55 lojas o programa abriu páginas dele e as descartou depois. Agora o endereço da loja é recusado antes de qualquer
+  pedido, e um teste cobra. As páginas abertas por engano foram apagadas. Aplicada aos sinais guardados da `l5`, a `l6` não muda nenhum dos 55 títulos.
+- **`l6`, com as dez boas grandes da primeira prova:** nenhuma acusada, e as 11 frases estão do lado certo. Só que "não achei queixa" apareceu em 8, e em 6 delas a `l4`
+  tinha achado queixas, em 5 no Reclame Aqui, que a busca nova não lê. A resposta passou a dizer onde não procurou.
 
 As frases foram lidas inteiras, na hora, pelo Claude, e não por uma pessoa. O arquivo público guarda só o começo de cada uma.
 
 **O que isto vale**
 
-- **Não está pronto para o produto.** Avisar contra uma loja honesta é um erro grave, e aconteceu em 1 de 10 com o Luna e em nenhuma com o Neon. Além da
-  injustiça, alarme falso repetido faz a pessoa ignorar o aviso (*LLMs for Modern Software Delivery and DevOps*, capítulo sobre testes).
-- **Não prova que pega uma loja ruim que ainda está vendendo.** Das 20 ruins, 15 já não têm o endereço e 4 foram registradas de novo depois da lista. Só 1
-  continua com o registro antigo, e sobre ela o programa não achou nada.
-- **A busca de queixas ajudou pouco nas lojas ruins:** achou alguma coisa em 1 de 20 com o Luna e em 2 de 20 com o Neon. Quem pegou foi o registro de domínios. Nas boas, achou queixa em 7 de 10.
-- **A mesma empresa pelo nome é um palpite.** No Reclame Aqui a loja aparece pelo nome, e a resposta avisa "empresa de mesmo nome". Se o endereço trocou de
-  dono, a queixa pode ser do dono antigo. E **uma loja falsa com o nome de uma marca conhecida herda os elogios da marca**, e a prova não mediu isso.
-- **Custo:** 2 ou 3 créditos do Tavily por loja. Nas lojas boas, com a busca já feita, o Luna levou de 4 a 20 segundos, e o Neon, de 8 a 35.
-  O tempo da busca não foi medido em série.
-- **Próxima prova, com lojas novas,** entre elas ruins que ainda vendem, imitações de marca e boas pequenas. Duas regras a testar: uma queixa só, sobre
-  endereço com mais de 400 dias, não basta para "sinais de alerta"; e o que foi achado só pelo nome aparece, mas não decide o título.
+- **Não está pronto para o produto.** Deixou de acusar loja honesta nas provas: nenhuma das 35 boas, somando as 25 pequenas da `l5` e as 10 grandes da `l6`. O alarme falso da `l3` importa porque, além
+  da injustiça, aviso errado repetido faz a pessoa ignorar o próximo (*LLMs for Modern Software Delivery and DevOps*, capítulo sobre testes).
+- **Quem pega loja ruim é a lista oficial.** Sem ela, das 20 ruins ainda no ar, 17 saíram com "achei pouca coisa", 2 com "achei queixa, mas pouca", as duas pela nota do
+  Reclame Aqui, e 1 com "não achei queixa". Sobre 12 delas, a busca só achou notícias que copiam a lista, e sobre 6, nada.
+- **"Endereço novo" não separa a falsa da honesta.** Saiu em 10 de 10 imitações e em 10 de 10 boas novas. É um aviso verdadeiro, e não um sinal de golpe.
+- **Imitação de marca não herdou elogio:** nas 10, nenhuma frase a favor.
+- **A lista oficial também pode errar.** Uma das 20 é, segundo uma [reportagem do Tecnoblog](https://tecnoblog.net/noticias/procon-divulga-lojas-online-para-evitar-na-black-friday-2020/), o endereço
+  de uma empresa de instalação de eletrodomésticos que não vende pelo site. Por isso a resposta diz "está na lista", e nunca "é golpe".
+- **"Boa" quer dizer citada como exemplo,** e não conferida. E as 20 ruins são de uma lista de 2024: podem ter mudado de comportamento.
+- **Reclame Aqui e Trustpilot continuam fechados** para programas. As APIs oficiais pedem conta ou contrato ([#71](https://github.com/lucaspretti/sentinela/issues/71)). A nota repassada pelo Site Confiável não é a
+  original: ele chama de "ótima" uma nota 7.5, que o [manual do Reclame Aqui](https://manual.reclameaqui.com.br/reputacao-no-reclame-aqui) dá como exemplo de "Bom".
+- **A lista copiada envelhece.** O CERT Polska retira endereços, e a cópia só muda quando alguém roda `--atualizar-lista`.
+- **A data de criação vem do Registro.br,** cujo aviso proíbe distribuir e reproduzir as informações. Antes de um produto de verdade, é preciso perguntar se mostrar a
+  data numa resposta é permitido.
+- **Custo:** nenhum crédito do Tavily na `l5` e na `l6`. Com três lojas ao mesmo tempo, as 55 levaram de 19 a 68 segundos cada, com a do meio em 28.
+- **O que falta para valer:** a lista nova do Procon-RJ e a completa do Procon-SP, pedidas aos órgãos, e acesso às reclamações. Mais regra em cima dos mesmos sinais
+  dificilmente resolve.
 
 ## Limites
 
