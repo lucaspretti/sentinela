@@ -15,9 +15,10 @@ from datetime import date
 
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO, sem_acento
 from .tempo import diz_quando, eleicoes
+from .texto import tem_frase
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v14"
+VERSAO = "v15"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -87,6 +88,14 @@ _PROBLEMAS = {
     "texto_ilegivel": "tem palavras grudadas ou de outra língua",
     "tamanho_invalido": "passou do tamanho ou deixou um campo vazio",
 }
+# Num documento inteiro, vale a frase central, completada para ser entendida fora dali (Deng, Schlichtkrull e Vlachos, 2024, arXiv:2406.03239).
+_SO_O_LINK = (
+    "A pessoa mandou só o link e quer saber se o que a página diz é verdade. Separe a afirmação principal da página, a que o título e o "
+    "começo defendem, e no máximo mais uma que seja central, cada uma em até 200 letras. Use as palavras da página e complete o nome, o "
+    'lugar ou a data que faltar para a frase ser entendida sozinha: nada de "esse boato" ou "o decreto", sem dizer qual. '
+    "Se a página desmente um boato, a afirmação é o desmentido, e não o boato. "
+    'Se é artigo de opinião, é "opiniao". Se é página inicial, lista ou aviso, sem uma afirmação principal, é "sem_alegacao".'
+)
 _QUANDO_MUDOU = "Se a alegação diz que algo mudou, conta a data em que a mudança começou a valer, e não a do anúncio."
 _CONSERTO_DO_QUANDO = (
     "Nenhuma das alegações traz essas palavras, e a ordem dos fatos muda o que se checa. Se elas dizem quando aconteceu o que "
@@ -116,6 +125,8 @@ def _dados(partes: Sequence[str]) -> str:
 def pedir_entendimento(texto: str, paginas: Sequence[str], referencia: date, sem_quando: SemQuando | None = None) -> str:
     partes = [f"Mensagem:\n{texto}", *(f"Página do link {n}:\n{p}" for n, p in enumerate(paginas, 1))]
     pedido = f"{_dados(partes)}\n\nData de referência: {referencia:%d/%m/%Y}."
+    if paginas and not tem_frase(texto):
+        pedido += f"\n\n{_SO_O_LINK}"
     if not sem_quando:
         return pedido
     separadas = _dados([f"- {a}" for a in sem_quando.alegacoes])

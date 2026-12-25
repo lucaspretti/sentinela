@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.7, 24/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.8, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -513,6 +513,46 @@ Modelo `strata-qwen4@qwen4-35b-a3b-iq4_xs:low`, instruções v14, código `77c73
 Armadilhas: 15. A alegação ganhou a data errada em 1, e 0 não terminaram. Mensagens ao todo: 161. Em que não deu para provocar o defeito: 0.
 
 <!-- fim de ordem -->
+
+## 15. Um modelo pequeno por assinatura, e um link do começo ao fim
+
+Pedido do operador em 25/12/2026 ([#63](https://github.com/lucaspretti/sentinela/issues/63)): testar o `gpt-6-luna`, da assinatura do ChatGPT,
+chamado pelo Pi, e ver o caminho que o produto vai ter. A pessoa manda um link, e o Sentinela diz se é falso e escreve a resposta. Não houve
+gasto a mais: é cota já paga.
+
+**Luna, com a fonte na mão.** Os casos de desenvolvimento, uma vez, sem ferramentas e com raciocínio baixo:
+
+| | Certas | Verdadeiro trocado por falso, ou o contrário | Tempo, metade até |
+|---|---|---|---|
+| Com a fonte | 20 de 23 | 0 | 10 s |
+| Com páginas parecidas junto | 19 de 22 | 0 | 11 s |
+
+Os seis erros: duas vezes "falso" onde se esperava "enganoso" (`dev-09`), duas vezes calou sobre a tabela comprida de Sergipe (`dev-14`), uma
+fonte que não chegou (`dev-03`) e a frase do Bolsa Família (`dev-24`, seção 14). **Isto não escolhe modelo:** as instruções foram ajustadas nesses
+casos, a escolha é da [#55](https://github.com/lucaspretti/sentinela/issues/55), e a medida do Qwen4 nas mesmas frases ainda não terminou.
+
+**O link.** Com a busca do `agy`, da assinatura do Google, e a leitura de páginas do núcleo. O `agy` só devolve endereços. Dez links e
+mensagens públicas, [escolhidos antes](https://github.com/lucaspretti/sentinela/issues/64#issuecomment-8066562619), com o que se esperava de cada um:
+
+| Mandado | Esperado | Saiu |
+|---|---|---|
+| Notícia do MDS sobre o Bolsa Família | Confirmado | Confirmado, mas sobre o reajuste de 15,04% e o Mapa da Fome, e não sobre o título |
+| Notícia do salário mínimo de 2027 | Confirmado, com outra fonte | Confirmado, com o decreto |
+| "O Pix não vai ser taxado" | Confirmado | **Enganoso:** achou "não existe tarifa" amplo demais |
+| Água alcalina e doença | Nunca confirmado | Enganoso e Falso |
+| "Voto nulo não anula a eleição" | Confirma o desmentido | Confirmado, com o TSE |
+| Artigo de opinião | Sem selo | Disse que é opinião |
+| Página inicial de um site de humor | Nada a checar | Não abriu: certificado recusado |
+| Página que não existe | Não abriu | Não abriu |
+| "Vão cobrar imposto em todo Pix" | Falso | Falso |
+| "Salário mínimo de 2027 vai ser R$ 1.743" | Confirmado | Confirmado, com o decreto |
+
+É a segunda rodada. Na primeira, a notícia do MDS saiu "não achei uma afirmação", porque o menu do site ocupa mais do que o Sentinela lia, e a do
+Pix deu falha técnica. As duas estão em [`links.jsonl`](../experimentos/resultados/links.jsonl). Cada resposta levou de 36 a 124 segundos.
+
+Limites: são 10, escolhidos por quem escreve o código, e não dão taxa. A afirmação central nem sempre é a do título. Chamar um desmentido de
+"enganoso" pode confundir quem lê. Uma das fontes da água era publicidade da própria marca em outro site. E a busca por assinatura não serve para
+o produto: é uma conta de pessoa física, e o Google pode guardar o que passa por ela.
 
 ## Limites
 

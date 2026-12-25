@@ -29,14 +29,14 @@ from .conferencia import (
     so_acrescenta,
 )
 from .config import Config
-from .enderecos import EnderecoRecusado, host_de, separar_links
+from .enderecos import EnderecoRecusado, host_de, orgao_oficial, separar_links
 from .evidencia import escolher
 from .filtro import filtrar, tem_dado_pessoal
 from .instrucoes import cabecalho
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
-from .texto import normalizar
+from .texto import da_noticia, normalizar, tem_frase
 from .tipos import (
     Busca,
     Canal,
@@ -89,6 +89,7 @@ class _Execucao:
     referencia: date
     ultima_falha: str = ""
     tentou_enviar: bool = False
+    sites_da_mensagem: frozenset[str] = frozenset()  # não servem de fonte, a não ser os oficiais
 
 
 @dataclass
@@ -199,12 +200,10 @@ class Nucleo:
         filtrado = filtrar(texto)
         for tipo, quantos in filtrado.removidos.items():
             self._registro.evento(ex.run_id, "filtro", f"removido:{tipo}", quantos)
-        paginas = [
-            filtrar(p.texto[: self._limites.caracteres_por_link]).texto
-            for link in links[: self._limites.links_por_mensagem]
-            if (p := self._abrir(ex, "link", link))
-        ]
-        if links and not paginas and not _tem_frase(filtrado.texto):
+        abertas = [p for link in links[: self._limites.links_por_mensagem] if (p := self._abrir(ex, "link", link))]
+        paginas = [filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto for p in abertas]
+        ex.sites_da_mensagem = _sites([*links, *(p.url for p in abertas)])
+        if links and not paginas and not tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
 
         entendido = self._entender(ex, filtrado.texto, paginas)
@@ -228,7 +227,7 @@ class Nucleo:
         for _ in range(2):
             saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia)
             try:
-                entendido = conferir_entendimento(saida.conteudo)
+                entendido = conferir_entendimento(saida.conteudo, so_o_link=bool(paginas) and not tem_frase(texto))
                 if isinstance(entendido, Recusa):
                     return entendido
                 return self._com_o_quando(ex, medidor, inteirar(entendido, texto), texto, paginas)
@@ -343,9 +342,15 @@ class Nucleo:
                 if suspensa:
                     self._registro.evento(ex.run_id, "buscar", "fonte_suspensa")
                     continue
+                if _sites([achado.url]) & ex.sites_da_mensagem:  # um boato não é prova dele mesmo
+                    self._registro.evento(ex.run_id, "buscar", "site_da_mensagem")
+                    continue
                 medidor.paginas += 1
                 pagina = self._abrir(ex, "fonte", achado.url)
                 if not pagina:
+                    continue
+                if _sites([pagina.url]) & ex.sites_da_mensagem:  # chegou lá por um redirecionamento
+                    self._registro.evento(ex.run_id, "abrir", "site_da_mensagem")
                     continue
                 if self._suspensa(pagina.url):  # chegou lá por um redirecionamento
                     self._registro.evento(ex.run_id, "abrir", "fonte_suspensa")
@@ -585,9 +590,15 @@ class Nucleo:
         return self._agora().astimezone(self._fuso).date()
 
 
-def _tem_frase(texto: str) -> bool:
-    """Sobra algo para checar depois de tirar as marcas de link? Quatro palavras já servem."""
-    return len(re.findall(r"[^\W\d_]{2,}", re.sub(r"\[[^\]]*\]", " ", texto))) >= 4
+def _sites(urls: Sequence[str]) -> frozenset[str]:
+    """Os sites destes endereços, fora os oficiais. O que não se consegue ler não conta: ele também não vira fonte."""
+    sites = set()
+    for url in urls:
+        try:
+            sites |= set() if orgao_oficial(url) else {host_de(url).removeprefix("www.")}
+        except EnderecoRecusado:
+            continue
+    return frozenset(sites)
 
 
 def _titulo_seguro(pagina: Pagina) -> str:

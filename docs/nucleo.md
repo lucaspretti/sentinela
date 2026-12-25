@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.5, 24/12/2026. Issues #21, #24, #59 e #61. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.6, 25/12/2026. Issues #21, #24, #59, #61 e #64. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -39,6 +39,10 @@ PDF, e os testes usam o `pytest`.
 **Resposta recusada na conferência volta uma vez ao modelo,** com o motivo da recusa. Se for um número sem trecho, ele vê a resposta que deu
 e qual número falta (59 de 61 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)).
 Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a resposta à fonte, ou falha técnica nos outros casos.
+
+**Quando a pessoa manda só um link,** o pedido manda separar a afirmação principal da página, no máximo mais uma, e completar o que falta para
+a frase ser entendida sozinha. A leitura começa na notícia, e não no menu do site. O site mandado não serve de fonte, a não ser que seja
+oficial: um boato não prova a si mesmo.
 
 **Se a alegação fala de eleição, o pedido de conclusão traz as datas dos turnos:** da última eleição geral, da última municipal e das que ela
 cita. O modelo foi treinado antes e não sabe quando foi, e a página quase nunca diz. É conta de calendário (`tempo.py`). O motivo pode repetir
@@ -112,6 +116,8 @@ não existe banco em uso.
 - **A conferência de números só compara.** Aceita o número se ele estiver em qualquer lugar do trecho citado, mesmo falando de outra coisa.
   Não confere o número do artigo de uma lei, porque o trecho pode começar no meio do artigo, nem número por extenso até dez. E uma
   conta certa do modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
+- **Num link sozinho, o modelo escolhe o que checar.** Nem sempre é o título. A data da página ainda não vai para esse pedido: uma notícia velha
+  mandada de novo é checada como se fosse de hoje.
 - **A ordem dos fatos é um aviso, não uma trava.** Se o modelo insistir, a notícia velha ainda sai confirmada. O código só reconhece algumas
   formas de dizer, como "depois de", "após", "ontem" e "acaba de". O aviso pede uma fonte velha com data: página sem data, sozinha, não é
   conferida, e uma página antiga reescrita depois conta como antiga. Se o modelo já respondeu perto do limite de tokens, não há aviso. Os
@@ -160,6 +166,7 @@ não existe banco em uso.
 | Quem acha o número sem trecho é o código, e o modelo refaz uma vez sabendo qual é | Huang et al., [*Large Language Models Cannot Self-Correct Reasoning Yet*](https://arxiv.org/abs/2310.01798), 2023: sozinho, o modelo troca certo por errado. Tyen et al., [*LLMs Cannot Find Reasoning Errors, but Can Correct Them Given the Error Location*](https://arxiv.org/abs/2311.08516), 2023. Gou et al., [*CRITIC*](https://arxiv.org/abs/2305.11738), 2023: o ganho vem quase todo em 2 ou 3 rodadas | Shankar e Husain, *Evals for AI Engineers*, 2026, cap. 9: trava que dispara demais é pior do que nenhuma; pede menos de 1% de alarme falso, e o nosso está no limite |
 | O código aponta a ordem dos fatos que se perdeu e a fonte que é de antes, e quem reescreve é o modelo | Barik, Hsu e Lee, [*ChronoFact*](https://arxiv.org/abs/2410.14964), 2024: conferir os fatos sem a ordem deles dá a frase como verdadeira por engano. Tyen et al., acima | Shankar e Husain, acima: trava só com pouco alarme falso. A primeira versão colava as palavras de volta sozinha, e criaria frases falsas: "Vi ontem que o governo cortou a verba" viraria "Ontem, o governo cortou a verba". A segunda barrava, e calaria verdades. As [revisões independentes](https://github.com/lucaspretti/sentinela/issues/61#issuecomment-8037397859), de outros agentes de IA, acharam as duas coisas. Sem trava, o erro que o modelo repetir passa |
 | O código diz ao modelo as datas das eleições | [Constituição](https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm), art. 28, 29 e 77: primeiro e último domingo de outubro. [Emenda 107, de 2020](https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc107.htm): naquele ano foi em novembro. No teste, sem as datas o modelo respondia "nenhum trecho informa a data do primeiro turno" | Só eleição brasileira, de 1998 em diante. Se outra emenda mudar uma data, o código precisa mudar |
+| De um link, checar a afirmação central, completada para ser entendida fora da página | Deng, Schlichtkrull e Vlachos, [*Document-level Claim Extraction and Decontextualisation for Fact-Checking*](https://arxiv.org/abs/2406.03239), 2024: pegar qualquer frase que afirme algo traz detalhes que ninguém queria checar | O método deles usa modelos treinados para isso. Aqui é só instrução, e não foi medido se escolhe a frase certa |
 | O núcleo depende só de interfaces próprias, e modelo, busca e canal entram por elas | Aniche, *Effective Software Testing*, 2022, cap. 7: se o domínio depende só de portas, dá para exercitar todo o comportamento simulando as portas. Cap. 6: simular a interface própria, não a peça de terceiros | O cap. 6 também diz que realismo vence isolamento. Por isso banco, arquivos e leitor de páginas são os de verdade nos testes |
 | Banco de verdade nos testes | Khorikov, *Unit Testing Principles, Practices, and Patterns*, 2020, cap. 8: simular um banco que é só seu tira a proteção do teste | Testes um pouco mais lentos: a suíte leva entre 5 e 20 segundos, conforme a máquina |
 | Resolver o nome uma vez, conferir o IP e conectar nesse IP; repetir a cada redirecionamento | Satheesh Kumar e Sekar, *Breaking the Model Context Protocol*, 2026, cap. 9: devolver o IP validado, e não um sim ou não, é o que fecha a brecha | A função pronta do Python que diz se um IP é público aceita endereços que levam para dentro, como NAT64 e multicast. Foi preciso restringir mais |

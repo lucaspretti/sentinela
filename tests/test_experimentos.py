@@ -707,3 +707,20 @@ def test_fatos_do_teste_de_entrega_estao_completos():
     fatos = relatar.ler_linhas(entregar.FATOS)
     assert len({f["id"] for f in fatos}) == len(fatos) == 23
     assert all(f["provas"] and f["consultas"] and f["url"].startswith("http") for f in fatos)
+
+
+@pytest.mark.parametrize(
+    ("opcoes", "erro"),
+    [
+        (("--fornecedor", "openai-codex"), "nesta assinatura, só gpt-6-luna"),  # o modelo padrão é o local
+        (("--fornecedor", "openai-codex", "--modelo", "gpt-6-astra"), "nesta assinatura, só gpt-6-luna"),
+        (("--fornecedor", "azure-adlc", "--modelo", "gpt-6-luna"), "invalid choice"),  # cobra crédito
+        (("--fornecedor", "github-copilot", "--modelo", "gpt-6-luna"), "invalid choice"),
+    ],
+)
+def test_assinatura_so_com_o_modelo_combinado(opcoes, erro, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(medir, "medir", lambda *_: pytest.fail("chamou o modelo"))
+    monkeypatch.setattr("sys.argv", ["medir.py", "--conjunto", "desenvolvimento", "--saida", str(tmp_path / "r.jsonl"), *opcoes])
+    with pytest.raises(SystemExit):
+        medir.principal()
+    assert erro in capsys.readouterr().err

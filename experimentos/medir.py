@@ -47,7 +47,7 @@ from sentinela.parada import ChaveDeParada
 from sentinela.registro import Registro
 from sentinela.segredos import Segredo
 from sentinela.texto import cortar, termos
-from sentinela.tipos import Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
+from sentinela.tipos import Busca, Leitor, Mensagem, Pagina, RespostaDaBusca, ResultadoDeBusca
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 LACRADO = "reserva"  # só se mede com protocolo publicado antes (docs/corpus/README.md)
@@ -59,6 +59,8 @@ MAX_DE_TERCEIROS = 80  # de jornal e associação, só o começo, para achar o t
 CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
 TENTATIVAS = 3  # quando o modelo não responde
 LOCAIS = ("strata-qwen4",)  # o Pi também sabe chamar modelos pagos, e ali o gasto não seria contado
+# Cota de assinatura que o operador já paga e autorizou (#63). Só os modelos daqui: um maior gastaria a cota dele. Só texto público.
+ASSINATURAS = {"openai-codex": ("gpt-6-luna",)}
 PAGO = "anthropic"
 
 
@@ -146,7 +148,7 @@ class Acervo:
 
 def medir(
     caso: dict,
-    urls: Sequence[str],
+    fontes: Sequence[str] | Busca,
     modelo: ModeloPi | ModeloClaude,
     versao: str,
     limites: Limites,
@@ -160,7 +162,7 @@ def medir(
         registro = Registro(Path(pasta) / "medicao.db", Segredo("medicao-sem-pessoa-nenhuma"))
         canal = CanalDeTeste()
         nucleo = Nucleo(
-            entendem=[modelo], concluem=[modelo], busca=BuscaPronta(urls),
+            entendem=[modelo], concluem=[modelo], busca=BuscaPronta(fontes) if isinstance(fontes, Sequence) else fontes,
             leitor=leitor or LeitorCongelado(), canal=canal,
             registro=registro, parada=ChaveDeParada(chave), agora=lambda: datetime.now(UTC),
             config=Config(versoes_aprovadas=frozenset({versao}), limites=replace(limites, teto_diario=modelo.verba)),
@@ -239,7 +241,7 @@ def insistir(tentar: Callable[[], dict]) -> dict:
 
 
 def pedir_modelo(leitor: argparse.ArgumentParser) -> None:
-    leitor.add_argument("--fornecedor", choices=(*LOCAIS, PAGO), default=LOCAIS[0])
+    leitor.add_argument("--fornecedor", choices=(*LOCAIS, *ASSINATURAS, PAGO), default=LOCAIS[0])
     leitor.add_argument("--modelo", default="qwen4-35b-a3b-iq4_xs")
     leitor.add_argument("--raciocinio", default="low")
     leitor.add_argument("--teto", type=float, default=0, help="dólares autorizados pelo operador, somando tudo o que já está na caixa")
@@ -249,6 +251,8 @@ def pedir_modelo(leitor: argparse.ArgumentParser) -> None:
 def abrir_modelo(op: argparse.Namespace, leitor: argparse.ArgumentParser) -> Iterator[tuple[ModeloPi | ModeloClaude, str]]:
     """O modelo pedido e o nome da versão. Modelo pago só depois da data, com preço conhecido e com teto."""
     versao = f"{op.fornecedor}@{op.modelo}:{op.raciocinio}"
+    if op.modelo not in ASSINATURAS.get(op.fornecedor, (op.modelo,)):
+        leitor.error(f"nesta assinatura, só {', '.join(ASSINATURAS[op.fornecedor])}")
     if op.fornecedor != PAGO:
         yield ModeloPi(op.fornecedor, op.modelo, op.raciocinio), versao
         return
