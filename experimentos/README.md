@@ -148,7 +148,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna (`modelos-luna`, só desenvolvimento), os links checados (`links`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

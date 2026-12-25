@@ -520,16 +520,22 @@ Pedido do operador em 25/12/2026 ([#63](https://github.com/lucaspretti/sentinela
 chamado pelo Pi, e ver o caminho que o produto vai ter. A pessoa manda um link, e o Sentinela diz se é falso e escreve a resposta. Não houve
 gasto a mais: é cota já paga.
 
-**Luna, com a fonte na mão.** Os casos de desenvolvimento, uma vez, sem ferramentas e com raciocínio baixo:
+**Luna e Qwen4, nas mesmas frases.** Os casos de desenvolvimento, uma vez, sem ferramentas e com raciocínio baixo:
 
 | | Certas | Verdadeiro trocado por falso, ou o contrário | Tempo, metade até |
 |---|---|---|---|
-| Com a fonte | 20 de 23 | 0 | 10 s |
-| Com páginas parecidas junto | 19 de 22 | 0 | 11 s |
+| Luna, com a fonte | 20 de 23 | 0 | 10 s |
+| Qwen4, com a fonte | 18 de 23 | 0 | 76 s |
+| Luna, com páginas parecidas junto | 19 de 22 | 0 | 11 s |
 
-Os seis erros: duas vezes "falso" onde se esperava "enganoso" (`dev-09`), duas vezes calou sobre a tabela comprida de Sergipe (`dev-14`), uma
-fonte que não chegou (`dev-03`) e a frase do Bolsa Família (`dev-24`, seção 14). **Isto não escolhe modelo:** as instruções foram ajustadas nesses
-casos, a escolha é da [#55](https://github.com/lucaspretti/sentinela/issues/55), e a medida do Qwen4 nas mesmas frases ainda não terminou.
+O Qwen4 só fez a primeira parte: estava lento naquele dia, e o operador dispensou o resto em 25/12/2026. Duas frases de diferença em 23 não
+provam que um acerta mais que o outro. A diferença de tempo é clara, mas mede o computador do projeto naquele dia, e não o modelo.
+
+**Dos seis erros do Luna, três não são do modelo:** a prova não chegou a ele. A tabela comprida de Sergipe (`dev-14`, duas vezes) e uma fonte que não
+abriu (`dev-03`) falharam igual no Qwen4. Os outros três são "falso" onde se esperava "enganoso" (`dev-09`, duas vezes) e a frase do Bolsa Família
+(`dev-24`, seção 14). Um modelo mais forte só pode ajudar nestes.
+
+**Isto não escolhe modelo:** as instruções foram ajustadas nesses casos, e a escolha é da [#55](https://github.com/lucaspretti/sentinela/issues/55).
 
 **O link.** Com a busca do `agy`, da assinatura do Google, e a leitura de páginas do núcleo. O `agy` só devolve endereços. Dez links e
 mensagens públicas, [escolhidos antes](https://github.com/lucaspretti/sentinela/issues/64#issuecomment-8066562619), com o que se esperava de cada um:
