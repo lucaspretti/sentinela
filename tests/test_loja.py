@@ -111,6 +111,12 @@ def test_cada_site_fala_uma_vez():
     assert len(contra) == 1 and not barradas
 
 
+def test_a_mesma_frase_dos_dois_lados_nao_vale_para_nenhum():
+    ditos = lados([(1, ELOGIO), (1, QUEIXA)], [(1, ELOGIO)])
+    contra, a_favor, barradas = separar("loja.example", [FORUM], Modelo(ditos))
+    assert [s.frase for s in contra] == [QUEIXA] and not a_favor and barradas == 2
+
+
 def test_dado_pessoal_de_quem_reclamou_nao_sai():
     frase = "Falem comigo sobre a loja.example no maria@exemplo.com"
     achado = Achado("https://forum.example/t/3", "", frase)
