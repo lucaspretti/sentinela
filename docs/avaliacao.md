@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.10, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.11, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -11,6 +11,7 @@ Depois dos consertos, a medição foi repetida: menos falhas técnicas e mais es
 de 48). As seções 2 a 8 são da primeira medição; a segunda está na seção 11, e não é independente.
 
 Com a busca de verdade e outro modelo, em 25 frases que já serviram para ajuste, a resposta saiu certa em 20 de 23 (seção 19).
+Em 24 frases novas, saiu certa em 20, tanto na frase limpa quanto no jeito do WhatsApp (seção 20).
 
 **Isto não autoriza um piloto.** São poucos casos, a busca só foi testada nessas frases e o modelo não é o que será contratado.
 Serve para achar defeitos, e achou.
@@ -855,7 +856,7 @@ A quantidade de texto que o modelo lê não mudou. Os três primeiros consertos 
 | dev-18 | Depois da eleição de 2026, o governo recompôs o orçamento das universidades federais. | enganoso_por_contexto | contradito | não chegou |
 
 - **O acerto não subiu: 20 de 23 nas duas vezes.** A `dev-22` foi consertada e passou a sair confirmada. A `dev-18` também acertou. Mas a `dev-03` e a `dev-09` pioraram com a prova na mão. Na `dev-03`, o modelo
-  citou um número que não estava no trecho, e a conferência barrou. Na `dev-09`, disse "falso" onde o corpus espera "enganoso", com a explicação certa.
+  citou um número que não estava no trecho, e a conferência barrou. Faltou a segunda chance que ele tem no produto, por defeito do ensaio (seção 20). Na `dev-09`, disse "falso" onde o corpus espera "enganoso", com a explicação certa.
 - **Sobra mais erro do modelo do que da busca.** Pela mesma leitura, a prova chegou em 20 de 21, porque a `dev-18` tinha a página certa de novo. Só a `dev-14` falta: a prova é uma linha de uma tabela
   comprida de PDF, que nem com o arquivo na mão é achada. Ela tem [issue própria](https://github.com/lucaspretti/sentinela/issues/76). Depois desta medição, a escolha de trechos
   [passou a achar a linha](nucleo.md#decisões-técnicas-e-fontes). A resposta com ela ainda não foi medida.
@@ -865,7 +866,7 @@ A quantidade de texto que o modelo lê não mudou. Os três primeiros consertos 
 **O que isto vale**
 
 - **Não prova que o Sentinela funciona bem.** Estas 25 frases já serviram para ajustar o núcleo, e 23 são poucas: a faixa vai de 68% a 95%. Nenhuma meta foi fixada, e as da seção 9 não se aplicam aqui.
-- **As frases são fáceis de buscar.** Foram escritas aqui, em português limpo, várias a partir da própria fonte. Mensagem de WhatsApp é mais confusa, e isso não foi medido.
+- **As frases são fáceis de buscar.** Foram escritas aqui, em português limpo, várias a partir da própria fonte. Mensagem de WhatsApp é mais confusa: a seção 20 mede isso.
 - **A mesma frase muda de resposta entre uma vez e outra.** Cinco das 23 mudaram de conclusão, e só na `dev-22` o conserto explica por quê. Cada uma rodou uma vez por versão, então
   uma diferença pequena entre as duas tabelas pode ser só isso.
 - **O leitor mudou no meio.** O Claude Sonnet 5.5 leu 53 das 63 até acabar a cota da assinatura. O Gemini Helium leu todas, e as da repetição. Os dois concordaram em 52 de 53. O Helium é da família do
@@ -876,11 +877,76 @@ A quantidade de texto que o modelo lê não mudou. Os três primeiros consertos 
 O Neon também revisou o código. Dos 8 pontos, 3 viraram conserto: a consulta jogada fora, a página repetida e um "0 de 2" onde nada tinha sido medido. Os outros eram
 escolha nossa, caso que não aconteceu nestas medições ou detalhe do experimento.
 
+## 20. Frases novas, no jeito do WhatsApp
+
+Issue [#78](https://github.com/lucaspretti/sentinela/issues/78), 25/12/2026. As frases da seção 19 já tinham servido para ajustar o núcleo. Estas 24 são novas: o sistema
+nunca tinha visto nenhuma. Cada fato foi escrito de dois jeitos, a frase limpa (`com_busca`) e a mensagem como alguém mandaria num grupo (`zap`). A busca, as páginas e o
+modelo são os da seção 19. As frases, as respostas esperadas e a regra da conta foram
+[publicadas antes de rodar](https://github.com/lucaspretti/sentinela/issues/78#issuecomment-8075554538).
+Como foram escolhidas está no [README do corpus](corpus/README.md#frases-no-jeito-do-whatsapp).
+
+| Conta | Condição | A prova chegou | Resposta certa | O pior erro |
+|---|---|---|---|---|
+| Como publicada | `com_busca` | 19 de 20 (95%; 76% a 99%) | 20 de 24 (83%; 64% a 93%) | 0 de 24 |
+| Como publicada | `zap` | 19 de 20 (95%; 76% a 99%) | 20 de 24 (83%; 64% a 93%) | 0 de 24 |
+| Com a `zap-20` corrigida | `com_busca` | 20 de 20 (100%; 84% a 100%) | 21 de 24 (88%; 69% a 96%) | 0 de 24 |
+| Com a `zap-20` corrigida | `zap` | 20 de 20 (100%; 84% a 100%) | 21 de 24 (88%; 69% a 96%) | 0 de 24 |
+
+Por conclusão esperada, já com a correção:
+
+| Esperado | Frase limpa | Jeito do WhatsApp |
+|---|---|---|
+| contradito | 9 de 10 | 10 de 10 |
+| enganoso_por_contexto | 3 de 3 | 3 de 3 |
+| confirmado | 7 de 7 | 7 de 7 |
+| inconclusivo | 2 de 4 | 1 de 4 |
+
+**O jeito do WhatsApp não piorou a resposta nestas 24.** O acerto foi o mesmo, e só dois fatos saíram certos num jeito e errados no outro. "O pior erro" é dizer que uma
+frase falsa é verdadeira, ou o contrário.
+
+**A resposta esperada da `zap-20` estava errada, e o Sentinela, certo.** Ela saiu de uma notícia da
+[Agência Brasil](https://agenciabrasil.ebc.com.br/saude/noticia/2026-12/cerca-de-95-dos-idosos-e-gestantes-estao-com-vacina-da-covid-atrasada), que diz que 95% dos idosos e das
+gestantes estão com a vacina da covid atrasada. A [página do Ministério da Saúde](https://www.gov.br/saude/pt-br/assuntos/noticias/2026/dezembro/covid-19-ministerio-da-saude-alerta-para-importancia-da-vacinacao-antes-das-festas-de-fim-de-ano)
+diz que são os idosos e as gestantes **hospitalizados**. O Sentinela abriu essa página e cópias da notícia em outros sites, e respondeu isso nos dois jeitos. A página do Ministério foi atualizada em 25/12, e não se sabe o que dizia antes.
+Como a correção veio depois de ler as respostas, as duas contas ficam à mostra, e a que vale como medida é a primeira.
+
+**As seis respostas erradas que sobram**
+
+| Caso | Jeito | Saiu | Por quê |
+|---|---|---|---|
+| `zap-06`, nota zero no Enamed | Limpa | Sem conclusão | O modelo citou um número que não estava no trecho, e a conferência barrou. Faltou a segunda chance, por defeito do ensaio |
+| `zap-21`, arsênio no granizo | WhatsApp | Falha técnica | O modelo escreveu algo com cara de endereço de site. Faltou a segunda chance, pelo mesmo defeito |
+| `zap-21`, arsênio no granizo | Limpa | Falso | A fonte só diz que não há registro de análise do granizo. Pela regra R7 do [contrato](contrato-de-resposta.md), isso não prova que é falso. É o erro mais sério |
+| `zap-22`, mentiras no grupo da família | WhatsApp | Recusa, como opinião | A mensagem traz um número, "mais da metade", no meio de um conselho |
+| `zap-24`, brigas de Natal | Os dois | Recusa, como opinião e como vida íntima | A mensagem é um desabafo. Recusar é aceitável aqui, mas a regra publicada só aceitava "sem conclusão" |
+
+**O que foi consertado**
+
+| Defeito | Conserto |
+|---|---|
+| O `agy` manda uns 13 mil tokens dele em cada chamada, e isso contava no limite do Sentinela. A resposta recusada nunca teve a segunda chance que tem no produto, nem aqui nem na seção 19 | O peso do `agy` é descontado. É defeito do ensaio, e o núcleo não mudou |
+| O relatório dizia "Todas certas" quando o erro era numa frase sem resposta | Esses erros entram na lista |
+| A resposta esperada da `zap-20` vinha só da notícia | Agora vem da página do Ministério |
+
+Com o primeiro conserto, a `zap-06` e a `zap-21` foram repetidas três vezes em cada jeito. A conferência recusou três respostas da `zap-06`, e as três saíram certas na segunda chance: ela acertou
+as seis. A `zap-21` saiu "Falso" nas seis. Não é azar, é erro constante do modelo, e tem [issue própria](https://github.com/lucaspretti/sentinela/issues/80). Essas repetições não entram na conta.
+
+**O que isto vale**
+
+- **Não é uma taxa do produto.** São 24 fatos, cada um feito uma vez por jeito, e a faixa vai de 64% a 93%.
+- **Em 4 dos 12 fatos falsos ou enganosos, a busca trouxe o desmentido pronto** (`zap-01`, `zap-05`, `zap-07` e `zap-10`, nos dois jeitos). As agências de checagem estavam barradas, mas a Anvisa,
+  prefeituras e jornais também desmentem. Num boato do dia, essa página ainda não existe, e isso não foi medido.
+- **As mensagens são imitadas.** Um modelo as escreveu, e nenhuma é de um grupo de verdade. As verdadeiras são notícias da semana, fáceis de achar.
+- **Quem disse se a prova chegou é da família do Neon,** e pode errar junto com ele. Por isso o Claude leu as 48 respostas, uma a uma, e abriu as páginas que decidem. Foi essa leitura que
+  achou o erro da `zap-20`: a segunda leitura das respostas esperadas, feita antes, só tinha recebido a notícia.
+- **Tempo:** a checagem do meio levou 56 segundos na frase limpa e 54 no jeito do WhatsApp. A mais demorada levou 69.
+- **As frases deixaram de ser novas.** Servem para consertar, e um número futuro nelas não é independente.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
   cinco casos cada.
-- **A fonte veio na mão,** menos na seção 19, que mediu a busca de verdade em 25 frases já usadas para ajuste.
+- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas.
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma

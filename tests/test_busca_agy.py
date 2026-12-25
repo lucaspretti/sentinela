@@ -42,7 +42,7 @@ def agy(monkeypatch):
 
 def test_so_saem_enderecos_e_os_bloqueados_ficam_fora(agy):
     enderecos = ["https://www.gov.br/a", "https://www.gov.br/a", "http://sem-cadeado.br/", "https://github.com/lucaspretti/sentinela", 7]
-    enderecos += ["https://lupa.uol.com.br/x"]
+    enderecos += ["https://lupa.uol.com.br/x", "https://www.boatos.org/x", "https://g1.globo.com/fato-ou-fake/x"]
     agy(f"```json\n{json.dumps({'enderecos': enderecos, 'resumo': 'é falso'})}\n```", "search_web")
     busca = BuscaAgy()
     achados = busca.buscar("piso", DIA)
@@ -91,6 +91,13 @@ def test_o_neon_so_responde_e_nao_usa_ferramenta_nenhuma(agy):
     agy('{"contra": []}', "search_web")
     with pytest.raises(ModeloNaoRespondeu, match="search_web"):
         ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b")
+
+
+@pytest.mark.parametrize(("gastos", "nossos"), [(24_567, 11_567), (13_000, 0), (0, 0)])
+def test_o_peso_do_proprio_agy_nao_conta_no_limite_do_sentinela(gastos, nossos, monkeypatch):
+    """Com ele, a segunda chance de uma resposta recusada nunca cabia (#78)."""
+    monkeypatch.setattr(modelo_agy, "chamar", lambda *_: ({"contra": []}, gastos))
+    assert ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b").tokens == nossos
 
 
 def test_se_outro_modelo_responde_no_lugar_a_resposta_e_recusada(agy):

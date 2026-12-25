@@ -96,8 +96,32 @@ def test_o_texto_de_terceiros_fica_na_pasta_fora_do_git():
         procurar.mostrado("nao-existe")
 
 
-def test_so_o_conjunto_de_desenvolvimento_entra():
-    assert procurar.CONJUNTO == "desenvolvimento"
+def test_os_conjuntos_que_medem_o_produto_ficam_de_fora(monkeypatch):
+    assert set(procurar.CONJUNTOS) == {"desenvolvimento", "whatsapp"}
+    monkeypatch.setattr("sys.argv", ["procurar.py", "medir", "--conjunto", "reserva", "--saida", "x"])
+    with pytest.raises(SystemExit):
+        procurar.principal()
+
+
+def test_condicao_que_o_conjunto_nao_tem_e_recusada(monkeypatch, capsys):
+    monkeypatch.setattr(procurar, "medir_todos", lambda *_: pytest.fail("não devia medir"))
+    monkeypatch.setattr("sys.argv", ["procurar.py", "medir", "--conjunto", "desenvolvimento", "--condicao", "zap", "--saida", "x"])
+    with pytest.raises(SystemExit):
+        procurar.principal()
+    assert "não tem a condição zap" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("condicao", "enviado"), [("com_busca", CASO["alegacao"]), ("zap", "gente o piso foi p 691??")])
+def test_no_zap_o_nucleo_recebe_a_mensagem_e_o_leitor_continua_com_a_frase(monkeypatch, condicao, enviado):
+    caso, recebidos = CASO | {"mensagem": "gente o piso foi p 691??"}, []
+
+    def medir(caso, busca, *_):
+        recebidos.append((caso["alegacao"], type(busca)))
+        return {"causa": None, "estado": "respondida", "eventos": []}
+
+    monkeypatch.setattr(procurar, "medir", medir)
+    assert procurar.um_caso(caso, condicao, None, SimpleNamespace(), "v")["buscas"] == []
+    assert recebidos == [(enviado, procurar.BuscaInsistente)] and caso["alegacao"] == CASO["alegacao"]
 
 
 # Ler
@@ -204,6 +228,25 @@ def test_a_tabela_separa_o_erro_da_busca_do_erro_do_modelo():
     assert "| `com_busca` | 2 de 3 (67%" in texto and "| 1 de 4 (25%" in texto and "| 1 de 4 | 1 de 1 |" in texto
     assert "| Chegou | 1 | 0 | 1 |" in texto and "| Não chegou | 0 | 0 | 1 |" in texto and "| Não lida | 0 | 1 | 0 |" in texto
     assert "| b | " in texto and "| c | " in texto and "| a | " not in texto
+
+
+def test_o_mesmo_fato_escrito_de_dois_jeitos_e_comparado():
+    corpus = {i: CASO | {"id": i} for i in "abcd"} | {"e": CASO | {"id": "e", "conclusao_esperada": "inconclusivo"}}
+    linhas = [linha("confirmado", "com_busca", caso=i) for i in "ab"] + [linha("inconclusivo", "com_busca", caso=i) for i in "ce"]
+    linhas += [linha("confirmado", "zap", caso=i) for i in "ac"] + [linha("contradito", "zap", caso="b"), linha(None, "zap", caso="e")]
+    texto = procurar.relatar(linhas, [], corpus)
+    assert "| Nos dois jeitos | 1 | a |" in texto and "| Só na frase limpa | 2 | b, e |" in texto
+    assert "| Só no jeito do WhatsApp | 1 | c |" in texto and "| Em nenhum | 0 | nenhum |" in texto
+    assert "| confirmado | 2 de 3 | 2 de 3 |" in texto and "| inconclusivo | 1 de 1 | 0 de 1 |" in texto
+    assert "Em `com_busca`:" in texto and "Em `zap`:" in texto and "concordam" not in texto
+
+
+def test_erro_em_frase_sem_resposta_tambem_aparece():
+    corpus = {i: CASO | {"id": i, "conclusao_esperada": "inconclusivo", "conclusoes_aceitas": ["inconclusivo"]} for i in "ab"} | {"c": CASO | {"id": "c"}}
+    linhas = [linha("contradito", caso="a"), linha("inconclusivo", caso="b"), linha("confirmado", caso="c", trechos=[trecho("Prova de c.")])]
+    texto = procurar.relatar(linhas, [leitura(linhas[2], "verdadeira")], corpus)
+    assert "| inconclusivo | contradito | não se aplica |" in texto and "| b | " not in texto and "Todas certas" not in texto
+    assert "| Chegou | 1 | 0 | 0 |" in texto and "Não lida" not in texto
 
 
 def test_vale_o_primeiro_leitor_e_as_diferencas_aparecem():

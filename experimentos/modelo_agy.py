@@ -19,6 +19,10 @@ from modelo_pi import ModeloNaoRespondeu, ModeloPi
 from sentinela import instrucoes
 from sentinela.tipos import SaidaDoModelo
 
+# O que o `agy` manda por conta própria em cada chamada: 13.042 tokens num pedido de 36 letras, em 25/12/2026.
+# Não é do Sentinela. Se contasse no limite dele, a resposta recusada nunca teria a segunda chance que tem no produto.
+PESO_DO_AGY = 13_000
+
 
 def chamar(pedido: str, modelo: str, prazo: int, ferramentas: Collection[str] = ()) -> tuple[object, int]:
     """O JSON que ele respondeu e quantos tokens usou."""
@@ -51,4 +55,4 @@ class ModeloAgy(ModeloPi):
             raise ModeloNaoRespondeu("só texto")
         nome = f"{self.modelo}-{self.raciocinio}"
         conteudo, tokens = chamar(f"{sistema}\n\n{pedido}", nome, self.prazo)
-        return SaidaDoModelo(versao=f"{self.modelo}:{self.raciocinio}", conteudo=conteudo, tokens=tokens, custo=0, instrucao=instrucoes.VERSAO)
+        return SaidaDoModelo(versao=f"{self.modelo}:{self.raciocinio}", conteudo=conteudo, tokens=max(0, tokens - PESO_DO_AGY), custo=0, instrucao=instrucoes.VERSAO)

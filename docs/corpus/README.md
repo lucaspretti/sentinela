@@ -1,6 +1,6 @@
 # Corpus de referência
 
-Versão 0.8, 24/12/2026. Issues #18, #24, #51 e #61.
+Versão 0.10, 25/12/2026. Issues #18, #24, #51, #61 e #78.
 
 O conjunto de avaliação passou a ter **alegações reais, com veredito publicado por
 agências de checagem**. O rótulo vem da agência, não de um modelo nem do operador.
@@ -23,6 +23,9 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
   medida 48. Já foi lido e usado para consertar o núcleo: não serve mais como prova.
 - [`reserva.jsonl`](reserva.jsonl): 55 alegações reais que o sistema ainda não viu. Entram na
   medida 54. **Está lacrado:** ver a seção "Conjunto reserva".
+- [`whatsapp.jsonl`](whatsapp.jsonl): 24 fatos, cada um escrito de dois jeitos, para medir com a busca de verdade (#78).
+  Já foram usados: não são mais novos.
+  Ver a seção "Frases no jeito do WhatsApp".
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
   São inventados e não entram na medida de acerto. Os 32 estruturais rodam em
   `tests/test_adversarial.py` (#21). Uso em
@@ -124,6 +127,38 @@ mensagem e etiquetas de exagero. Quase tudo é de 2026, com muita eleição. Nas
 de WhatsApp não há nenhuma verdadeira: agências escolhem o que checar, e quase sempre é
 o que parece falso. A proporção de falsos não descreve o que circula.
 
+## Frases no jeito do WhatsApp
+
+Feito para uma pergunta: o sistema aguenta uma frase que nunca viu, escrita do jeito que chega? Cada caso tem a frase limpa
+(`alegacao`) e a mesma alegação como alguém mandaria num grupo (`mensagem`). O método está na [#78](https://github.com/lucaspretti/sentinela/issues/78).
+
+| Conclusão esperada | Casos | De onde veio a frase |
+|---|---|---|
+| `contradito` | 10 | Boatos que circularam, achados no Boatos.org |
+| `enganoso_por_contexto` | 3 | Dois boatos que circularam, achados no Boatos.org, e uma notícia da Agência Brasil |
+| `confirmado` | 7 | Notícias de dezembro de 2026 da Agência Brasil |
+| `inconclusivo` | 4 | Um boato real e três frases redigidas aqui |
+
+- **Sorteio:** a lista de postagens do Boatos.org desde 19/07/2026 e a de notícias da Agência Brasil de dezembro foram embaralhadas (sementes
+  75 e 78) e percorridas em ordem. O Boatos.org só serviu para achar a frase. O rótulo sai da fonte aberta, e não do veredito dele.
+- **Ficou fora, nos boatos:** conduta de pessoa, campanha, crime, previsão, golpe de compra, o que depende de imagem, áudio ou vídeo, o que não é
+  do Brasil, o que não tem fonte que abra e resolva, e o que já está em outro conjunto. Contra o reserva, quem comparou foi um programa, que
+  só mostra a frase nova que repete: ninguém leu o reserva. Três boatos saíram por isso.
+- **Ficou fora, nas notícias:** o mesmo, mais notícia só local, aviso de serviço, julgamento em andamento e opinião.
+- **Fonte:** é oficial, menos em três casos. Em `zap-12` é a empresa que faz o levantamento, em `zap-06`, o conselho dos médicos, e em `zap-21`, uma
+  empresa de meteorologia.
+- **Segunda leitura:** outro modelo leu a frase e as páginas de 21 casos, sem ver a resposta esperada. As 21 leituras caíram numa
+  conclusão aceita, e 19 na principal. Os outros três casos não têm página para ler.
+- **Mensagem:** um modelo que não conhecia o sistema nem a resposta escreveu as 24. A primeira versão repetia as palavras da frase limpa e
+  foi refeita antes de qualquer medição. Não são mensagens reais: imitam o jeito, e nenhuma foi copiada.
+
+**Uso:** medidas uma vez em 25/12/2026, nos dois jeitos, com o Gemini 4 Neon ([resultado](../avaliacao.md#20-frases-novas-no-jeito-do-whatsapp)). As
+respostas foram lidas. Estas frases deixaram de ser novas: servem para consertar, e um número novo nelas não é independente.
+
+**Correção depois da medição:** a `zap-20` esperava `confirmado`, só pela notícia. A página do Ministério da Saúde diz que o número é dos idosos e das
+gestantes hospitalizados, e a resposta esperada passou a `enganoso_por_contexto`. O resultado mostra a conta com a versão antiga e com a nova. Lição: quando a
+notícia repete um dado de órgão público, a resposta esperada sai da página do órgão.
+
 ## Conjunto reserva
 
 Feito para a próxima medição que precise valer como prova: comparar modelos (#19) ou decidir se o núcleo avança (#24).
@@ -211,7 +246,9 @@ Comuns: `id`, `conjunto`, `categoria`, `alegacao`, `origem_da_alegacao`,
 `trecho_conferido_em`, `referencia_externa` (`organizacao`, `titulo`, `url`, `data`,
 `veredito`, `cobre`), `versao`.
 
-Só na avaliação e na reserva: `conclusoes_aceitas`, `mapeamento`, `conferencia`,
+Em `whatsapp.jsonl`: `mensagem`, a mesma alegação no jeito em que chega, e `conclusoes_aceitas`.
+
+Só na avaliação e na reserva: `mapeamento`, `conferencia`,
 `entra_na_medida`, `circulou_no_whatsapp`. Nela, `fontes` e `referencia_externa` têm
 também `copia_arquivada`, o endereço de uma cópia no Internet Archive, ou `null`. Em
 casos que mudaram de conjunto: `id_anterior`.
@@ -234,7 +271,9 @@ As conclusões são as do [contrato](../contrato-de-resposta.md). Opinião tem
 
 ## Separação dos conjuntos
 
-- Nenhuma alegação se repete entre os três. `tests/test_corpus.py` confere a reserva contra os outros.
+- Nenhuma alegação se repete entre os quatro. `tests/test_corpus.py` confere a reserva e o `whatsapp` contra os outros.
+- O `whatsapp` tem assuntos em comum com o desenvolvimento, com outra alegação: `zap-03` fala da mesma emenda de `dev-10`, `dev-12`,
+  `dev-15` e `dev-23`.
 - Ajustes de modelo, instrução ou regra usam só o desenvolvimento.
 - Limite: algumas fontes aparecem em mais de um, com alegações diferentes: a Constituição, em outros artigos; o anuário de
   segurança (`dev-14`); e as páginas de `dev-16` a `dev-22`, `dev-24` e `dev-25`, que também são de `eval-w01`, `eval-w04`,

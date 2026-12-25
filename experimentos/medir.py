@@ -52,9 +52,13 @@ from sentinela.tipos import Busca, Leitor, Mensagem, Pagina, RespostaDaBusca, Re
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 LACRADO = "reserva"  # só se mede com protocolo publicado antes (docs/corpus/README.md)
+A_PARTE = (LACRADO, "whatsapp")  # as páginas destes não servem de ruído aos outros, que mudariam
 PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
-BLOQUEADOS = re.compile(r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova|apublica\.org")
+BLOQUEADOS = re.compile(
+    r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova|apublica\.org"
+    r"|boatos\.org|e-farsas|fato-ou-fake|uol\.com\.br/confere|estadao-verifica|checamos\.afp"
+)
 MAX_CITADO = 300  # letras de cada trecho no resultado, que é público
 MAX_DE_TERCEIROS = 80  # de jornal e associação, só o começo, para achar o trecho na página
 CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "caso")  # o que identifica um resultado
@@ -107,10 +111,10 @@ def familia(url: str) -> str:
 
 
 class Acervo:
-    """As páginas congeladas, para escolher as parecidas. As da reserva só servem a ela: nos outros mudariam o ruído."""
+    """As páginas congeladas, para escolher as parecidas. As de `A_PARTE` só servem ao próprio conjunto."""
 
     def __init__(self, conjunto: str = ""):
-        conjuntos = [c for c in CONJUNTOS if c != LACRADO or c == conjunto]
+        conjuntos = [c for c in CONJUNTOS if c not in A_PARTE or c == conjunto]
         fontes = [f for c in conjuntos for caso in casos(c) for f in caso["fontes"]]
         urls = sorted({f["url"] for f in fontes})
         self.paginas = {u: p for u in urls if not BLOQUEADOS.search(u) and (p := carregar(u))}
