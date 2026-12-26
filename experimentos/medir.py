@@ -65,7 +65,7 @@ CHAVE = ("modelo", "instrucao", "codigo", "conjunto", "condicao", "repeticao", "
 TENTATIVAS = 3  # quando o modelo não responde
 LOCAIS = ("strata-qwen4",)  # o Pi também sabe chamar modelos pagos, e ali o gasto não seria contado
 # Cota de assinatura que o operador já paga e autorizou (#63). Só os modelos daqui: um maior gastaria a cota dele. Só texto público.
-ASSINATURAS = {"openai-codex": ("gpt-6-luna",), "agy": ("gemini-4-neon",)}
+ASSINATURAS = {"openai-codex": ("gpt-6-luna",), "agy": ("gemini-4-neon", "gemini-4-hydrogen")}
 PAGO = "anthropic"
 
 
