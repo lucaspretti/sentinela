@@ -9,7 +9,8 @@ Os casos estão em `velhas.jsonl`, e a página de cada link é congelada antes, 
 - `pergunta`: só a parte que lê o link e escolhe o que checar. Não há busca.
 - `resposta`: checa as perguntas que a primeira etapa gravou, com a busca e a internet de verdade.
 
-Para medir a versão de antes, rode este arquivo de dentro de um clone com o núcleo daquela versão: vale o núcleo da pasta atual.
+Para comparar duas versões da instrução, rode este arquivo de dentro de um clone com o núcleo de cada uma: vale o núcleo da pasta atual. O
+relatório mostra uma coluna por versão medida.
 """
 
 from __future__ import annotations
@@ -38,13 +39,13 @@ from sentinela.tipos import Leitor, Pagina, PedidoDeConclusao, RespostaDaBusca, 
 CASOS = AQUI / "velhas.jsonl"
 GUARDADO = AQUI / "resultados/velhas.jsonl"
 HOJE = date(2026, 12, 26)  # a data de referência de todos, para a idade das páginas não mudar entre as rodadas
-ANTES, DEPOIS = "v16", "v17"
 PERGUNTA, RESPOSTA = "pergunta", "resposta"
 VEZES = {PERGUNTA: 2, RESPOSTA: 1}
 JUNTOS = 5
 CHAVE = ("etapa", "modelo", "instrucao", "repeticao", "caso")
 ANO = re.compile(r"\b(?:19|20)\d\d\b")
 NAO_CHECADO = re.compile(r'Não checado: "(.+)"$', re.M)
+PRINCIPAL_SEM_FONTE = re.compile(r"^1\. Não checado: ", re.M)
 CONFIRMADO = "confirmado"
 
 
@@ -190,7 +191,10 @@ def primeira(li: dict) -> list[str]:
 
 
 def conclusao(li: dict) -> str:
-    return li["checagens"][0]["conclusao"] if li["checagens"] else li["causa"] or li["estado"]
+    """A da afirmação principal. `checagens` só tem as que foram checadas, então a primeira de lá pode ser a segunda da resposta."""
+    if not li.get("checagens"):
+        return li["causa"] or li["estado"]
+    return "principal_nao_checada" if PRINCIPAL_SEM_FONTE.search(li.get("resposta") or "") else li["checagens"][0]["conclusao"]
 
 
 def certa(caso: dict, li: dict) -> bool:
@@ -200,16 +204,17 @@ def certa(caso: dict, li: dict) -> bool:
 
 def relatar(linhas: Sequence[dict]) -> str:
     corpus = {c["id"]: c for c in casos()}
+    versoes = sorted({li["instrucao"] for li in linhas})
 
     def de(etapa: str, instrucao: str, grupo: str) -> list[tuple[dict, dict]]:
         escolhidas = [li for li in linhas if li["etapa"] == etapa and li["instrucao"] == instrucao]
         return [(corpus[li["caso"]], li) for li in escolhidas if corpus[li["caso"]]["grupo"] == grupo]
 
     def linha(nome: str, etapa: str, grupo: str, conta: object) -> tuple:
-        lados = [de(etapa, instrucao, grupo) for instrucao in (ANTES, DEPOIS)]
+        lados = [de(etapa, instrucao, grupo) for instrucao in versoes]
         return nome, *(taxa(sum(conta(c, li) for c, li in lado), len(lado)) for lado in lados)
 
-    cabecalho = (f"Antes ({ANTES})", f"Depois ({DEPOIS})")
+    cabecalho = [f"Instrução {v}" for v in versoes]
     return "\n\n".join(
         (
             tabela(
@@ -236,9 +241,9 @@ def relatar(linhas: Sequence[dict]) -> str:
                 ],
             ),
             tabela(
-                ("Caso", "O que respondeu antes", "O que respondeu depois"),
+                ("Caso", *cabecalho),
                 [
-                    (c["id"], *("; ".join(conclusao(li) for li in linhas if (li["etapa"], li["instrucao"], li["caso"]) == (RESPOSTA, v, c["id"])) for v in (ANTES, DEPOIS)))
+                    (c["id"], *("; ".join(conclusao(li) for li in linhas if (li["etapa"], li["instrucao"], li["caso"]) == (RESPOSTA, v, c["id"])) for v in versoes))
                     for c in corpus.values()
                     if c["checar"]
                 ],

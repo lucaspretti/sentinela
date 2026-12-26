@@ -12,7 +12,7 @@ from sentinela.conferencia import Alegacao, Parecer, fonte_velha, numeros_sem_tr
 from sentinela.config import Limites
 from sentinela.nucleo import _textos
 from sentinela.tempo import FOLGA, turnos, velha_antes_de
-from sentinela.tipos import Conclusao, PaginaDoLink, PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
+from sentinela.tipos import Conclusao, PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
 DIA = date(2026, 12, 23)
 PRIMEIRO_TURNO = date(2026, 10, 4)
@@ -395,9 +395,9 @@ def test_a_data_do_calendario_pode_ir_para_o_motivo_sem_trecho(velho):
 
 
 def test_o_pedido_de_separar_de_novo_so_acrescenta_ao_primeiro():
-    primeiro = instrucoes.pedir_entendimento("mensagem", [PaginaDoLink("página")], DIA)
+    primeiro = instrucoes.pedir_entendimento("mensagem", ["página"], DIA)
     falta = SemQuando(("palavras da mensagem",), ("alegação separada",))
-    segundo = instrucoes.pedir_entendimento("mensagem", [PaginaDoLink("página")], DIA, falta)
+    segundo = instrucoes.pedir_entendimento("mensagem", ["página"], DIA, falta)
     sem_marca = [re.sub(r"dados-\w+", "dados", t) for t in (primeiro, segundo)]
     assert sem_marca[1].startswith(sem_marca[0])
     novo = sem_marca[1][len(sem_marca[0]) :]

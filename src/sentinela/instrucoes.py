@@ -16,9 +16,9 @@ from datetime import date
 from .conferencia import MAX_ALEGACAO, MAX_LIMITE, MAX_MOTIVO, sem_acento
 from .tempo import diz_quando, eleicoes
 from .texto import tem_frase
-from .tipos import PaginaDoLink, PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
+from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v17"
+VERSAO = "v16"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -96,9 +96,6 @@ _SO_O_LINK = (
     "A pessoa mandou só o link e quer saber se o que a página diz é verdade. Separe a afirmação principal da página, a que o título e o "
     "começo defendem, e no máximo mais uma que seja central, cada uma em até 200 letras. Use as palavras da página e complete o nome, o "
     'lugar ou a data que faltar para a frase ser entendida sozinha: nada de "esse boato" ou "o decreto", sem dizer qual. '
-    "A página conta o que valia no dia em que foi publicada. Se o fato é de um momento, como um aumento, um prazo ou uma decisão, diga na "
-    'afirmação e nas consultas o mês e o ano em que aconteceu, no lugar de "hoje", "nesta terça" ou "neste ano". Se a página não deixa '
-    "saber quando foi, não invente. "
     "Se a página desmente um boato, a afirmação é o desmentido, e não o boato. "
     'Se é artigo de opinião, é "opiniao". Se é página inicial, lista ou aviso, sem uma afirmação principal, é "sem_alegacao".'
 )
@@ -128,17 +125,8 @@ def _dados(partes: Sequence[str]) -> str:
     return f"<dados-{codigo}>\n" + "\n\n".join(partes) + f"\n</dados-{codigo}>"
 
 
-def _de_quando(pagina: PaginaDoLink, referencia: date) -> str:
-    """A data que o leitor achou. No texto, ela pode faltar ou estar longe da notícia (#97)."""
-    dia = pagina.publicada_em
-    return f", publicada em {dia:%d/%m/%Y}, {_idade(dia, referencia)}" if dia and dia <= referencia else ""
-
-
-def pedir_entendimento(
-    texto: str, paginas: Sequence[PaginaDoLink], referencia: date, sem_quando: SemQuando | None = None
-) -> str:
-    do_link = [f"Página do link {n}{_de_quando(p, referencia)}:\n{p.texto}" for n, p in enumerate(paginas, 1)]
-    partes = [f"Mensagem:\n{texto}", *do_link]
+def pedir_entendimento(texto: str, paginas: Sequence[str], referencia: date, sem_quando: SemQuando | None = None) -> str:
+    partes = [f"Mensagem:\n{texto}", *(f"Página do link {n}:\n{p}" for n, p in enumerate(paginas, 1))]
     pedido = f"{_dados(partes)}\n\nData de referência: {referencia:%d/%m/%Y}."
     if paginas and not tem_frase(texto):
         pedido += f"\n\n{_SO_O_LINK}"

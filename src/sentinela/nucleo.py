@@ -50,7 +50,6 @@ from .tipos import (
     ModeloQueConclui,
     ModeloQueEntende,
     Pagina,
-    PaginaDoLink,
     PedidoDeConclusao,
     Recusa,
     ResultadoDeBusca,
@@ -224,10 +223,7 @@ class Nucleo:
             self._registro.evento(ex.run_id, "filtro", f"removido:{tipo}", quantos)
         lidos = links[: self._limites.links_por_mensagem]
         abertas = {n: p for n, link in enumerate(lidos, 1) if (p := self._abrir(ex, "link", link))}
-        paginas = [
-            PaginaDoLink(filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto, p.publicada_em)
-            for p in abertas.values()
-        ]
+        paginas = [filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto for p in abertas.values()]
         ex.sites_da_mensagem = _sites([*links, *(p.url for p in abertas.values())])
         velhas = {n: p.publicada_em for n, p in abertas.items() if antiga(p.publicada_em, ex.referencia)}
         ex.links_antigos = [resposta.LinkAntigo(dia, n if len(links) > 1 else None) for n, dia in velhas.items()]
@@ -251,7 +247,7 @@ class Nucleo:
         checadas = tuple(i.versao.check_id for i in itens if isinstance(i, resposta.Checada))
         return Resultado("respondida" if checadas else "sem_fonte", "", ex.run_id, checadas)
 
-    def _entender(self, ex: _Execucao, texto: str, paginas: Sequence[PaginaDoLink]) -> Recusa | list[Alegacao]:
+    def _entender(self, ex: _Execucao, texto: str, paginas: Sequence[str]) -> Recusa | list[Alegacao]:
         medidor = _Medidor()
         codigo = ""
         for _ in range(2):
@@ -269,7 +265,7 @@ class Nucleo:
         raise FalhaTecnica(codigo)
 
     def _com_o_quando(
-        self, ex: _Execucao, medidor: _Medidor, alegacoes: list[Alegacao], texto: str, paginas: Sequence[PaginaDoLink]
+        self, ex: _Execucao, medidor: _Medidor, alegacoes: list[Alegacao], texto: str, paginas: Sequence[str]
     ) -> list[Alegacao]:
         """A mensagem diz quando foi, e a alegação não: o modelo olha de novo, uma vez. O código não escreve a alegação."""
         palavras = sem_o_quando(alegacoes, texto)
@@ -752,8 +748,6 @@ def _textos(entrada: Sequence) -> list[str]:
             textos += [parte.recusada.motivo] if parte.recusada else []
         elif isinstance(parte, SemQuando):
             textos += [*parte.palavras, *parte.alegacoes]
-        elif isinstance(parte, PaginaDoLink):
-            textos.append(parte.texto)
         elif not isinstance(parte, date):
-            textos += _textos(parte)
+            textos += parte
     return textos

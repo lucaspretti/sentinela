@@ -7,11 +7,11 @@ from pecas import BOA, URL, BuscaFalsa, ModeloFalso, pagina
 LINK = "https://jornal.exemplo.com/piso"
 
 
-def pergunta(caso, afirmacao, instrucao=velhas.ANTES, consultas=("Selic",)):
+def pergunta(caso, afirmacao, instrucao="v1", consultas=("Selic",)):
     return {"etapa": velhas.PERGUNTA, "instrucao": instrucao, "caso": caso, "afirmacoes": [afirmacao], "consultas": list(consultas)}
 
 
-def resposta(caso, conclusao, instrucao=velhas.ANTES, alegacao="A gasolina subiu."):
+def resposta(caso, conclusao, instrucao="v1", alegacao="A gasolina subiu."):
     checagens = [{"conclusao": conclusao, "alegacao": alegacao}] if conclusao else []
     return {"etapa": velhas.RESPOSTA, "instrucao": instrucao, "caso": caso, "checagens": checagens, "causa": "", "estado": "sem_fonte"}
 
@@ -25,7 +25,7 @@ def test_conta_o_ano_so_na_afirmacao_principal():
     sem = pergunta("ve-02", "A gasolina sobe 5,18% a partir de hoje.")
     outro = pergunta("ve-02", "A gasolina subiu 5,18% em 2026.")
     segunda = pergunta("ve-02", "A gasolina sobe hoje.") | {"afirmacoes": ["A gasolina sobe hoje.", "O diesel subiu em 2022."]}
-    relato = velhas.relatar([com, sem, outro, segunda, pergunta("ve-02", "Em 2022, a gasolina subiu.", velhas.DEPOIS)])
+    relato = velhas.relatar([com, sem, outro, segunda, pergunta("ve-02", "Em 2022, a gasolina subiu.", "v2")])
     assert coluna(relato, "Notícia velha: a afirmação diz o ano") == "1 de 4"
     assert coluna(relato, "Notícia velha: a afirmação diz o ano", 2) == "1 de 1"
     assert coluna(relato, "Notícia velha: alguma busca") == "1 de 4"
@@ -53,12 +53,20 @@ def test_a_mesma_noticia_e_certa_no_dia_dela_e_errada_hoje(caso, conclusao, cert
     assert velhas.certa(casos[caso], resposta(caso, conclusao)) is certa
 
 
+def test_vale_a_afirmacao_principal_e_nao_a_primeira_que_deu_para_checar():
+    """Num caso real, a principal ficou sem fonte e a segunda saiu confirmada: a conta dizia que a notícia tinha saído confirmada."""
+    li = resposta("vr-06", "confirmado") | {"resposta": '1. Não checado: "Dois milhões."\nNão encontrei fonte.\n\n2. ✅ Confirmado: "Um milhão."'}
+    assert velhas.conclusao(li) == "principal_nao_checada"
+    ao_contrario = resposta("vr-06", "confirmado") | {"resposta": '1. ✅ Confirmado: "Dois milhões."\n\n2. Não checado: "Um milhão."'}
+    assert velhas.conclusao(ao_contrario) == "confirmado"
+
+
 def test_confirmada_sem_o_ano_nao_conta_como_completa():
     linhas = [resposta("ve-02", "confirmado"), resposta("ve-02", "confirmado", alegacao="A gasolina subiu em junho de 2022.")]
     relato = velhas.relatar(linhas)
     assert coluna(relato, "Notícia velha e verdadeira: saiu confirmada") == "2 de 2"
     assert coluna(relato, "Notícia velha e verdadeira: confirmada e com o ano") == "1 de 2"
-    assert "| ve-02 | confirmado; confirmado |  |" in relato
+    assert "| ve-02 | confirmado; confirmado |" in relato
 
 
 def test_todo_caso_velho_tem_o_ano_marcado_antes_e_a_mensagem_leva_o_link():
