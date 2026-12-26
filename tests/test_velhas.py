@@ -2,7 +2,9 @@
 
 import pytest
 import velhas
-from pecas import BOA, URL, BuscaFalsa, ModeloFalso, pagina
+from pecas import BOA, HOJE, URL, BuscaFalsa, ModeloFalso, pagina
+
+from sentinela.leitura import PaginaRecusada
 
 LINK = "https://jornal.exemplo.com/piso"
 
@@ -93,3 +95,75 @@ def test_a_segunda_etapa_checa_o_que_a_primeira_gravou(monkeypatch):
     r = velhas.responder(caso, antes["dito"], modelo, "local/x@x:1")
     assert busca.consultas[0] == "piso 2020" and modelo.chamadas == feitas + len(modelo.pedidos)  # não leu o link de novo
     assert r["checagens"][0]["alegacao"] == "O piso subiu para R$ 691 em 2020."
+
+
+# A etapa `selo` (#104): as duas versões da instrução recebem a mesma prova
+
+
+def selo(caso, conclusao, instrucao="v16", motivo="O prazo ia até maio.", vez=1):
+    checagens = [{"conclusao": conclusao, "alegacao": "x", "motivo": motivo, "limite": ""}] if conclusao else []
+    return {"etapa": velhas.SELO, "instrucao": instrucao, "caso": caso, "repeticao": vez, "checagens": checagens, "causa": "sem_fonte", "estado": "x"}
+
+
+def test_a_busca_repetida_so_sai_para_a_internet_uma_vez():
+    de_verdade = BuscaFalsa([])
+    de_verdade.feitas = [{"consulta": "nova", "enderecos": [URL, URL]}]
+    busca = velhas.BuscaRepetida({"velha": [LINK]}, de_verdade)
+    achados = [[r.url for r in busca.buscar(q, HOJE.date()).resultados] for q in ("velha", "nova", "nova")]
+    assert achados == [[LINK], [URL], [URL]] and de_verdade.consultas == ["nova"]
+    assert [b["consulta"] for b in busca.feitas] == ["velha", "nova", "nova"]  # a próxima versão parte destas
+
+
+def test_a_pagina_guardada_volta_igual_e_a_recusa_tambem(tmp_path):
+    class Leitor:
+        abertas = []
+
+        def ler(self, url):
+            self.abertas.append(url)
+            if url != URL:
+                raise PaginaRecusada("robots")
+            return pagina(publicada_em=HOJE.date())
+
+    leitor = velhas.LeitorQueGuarda(Leitor(), tmp_path / "provas")
+    assert leitor.ler(URL) == leitor.ler(URL) == pagina(publicada_em=HOJE.date())
+    for _ in range(2):
+        with pytest.raises(PaginaRecusada) as recusada:
+            leitor.ler(LINK)
+        assert recusada.value.motivo == "robots"
+    assert Leitor.abertas == [URL, LINK]
+
+
+def test_o_selo_parte_sempre_da_mesma_leitura_do_link():
+    def lida(instrucao, vez, dito):
+        return pergunta("ve-02", "x", instrucao) | {"modelo": "m", "repeticao": vez, "dito": [dito]}
+
+    linhas = [lida("v16", 1, "a"), lida("v16", 2, "b"), lida("v18", 1, "c")]
+    assert velhas.o_que_leu(linhas, "m", "ve-02", 2, "") == ["a"]
+    assert velhas.o_que_leu(linhas, "m", "ve-02", 2, "v16") == ["b"]
+    assert velhas.o_que_leu(linhas, "m", "ve-02", 1, "v18") == ["c"]
+
+
+def test_o_selo_so_mede_link_sozinho_de_pagina_antiga():
+    casos = [c for c in velhas.casos() if velhas.desta_etapa(c, velhas.SELO)]
+    assert {c["grupo"] for c in casos} == {"velha", "inedita", "vencida"} and len(casos) == 26
+    assert all(c["mensagem"] == c["url"] for c in casos)
+
+
+def test_a_tabela_do_selo():
+    linhas = [
+        selo("ve-02", "confirmado"), selo("ve-09", "enganoso_por_contexto"), selo("vn-01", "contradito"), selo("vn-02", ""),
+        selo("ve-09", "confirmado", "v18"), selo("vn-01", "confirmado", "v18"),
+        selo("vv-03", "confirmado", "v18", "A regra foi revogada em setembro de 2015."), selo("vv-03", "confirmado", "v18", vez=2),
+    ]  # fmt: skip
+    relato = velhas.relatar_selo([*linhas, pergunta("vn-01", "x"), resposta("ve-02", "confirmado")])
+    assert (coluna(relato, "Notícia verdadeira: saiu confirmada"), coluna(relato, "Notícia verdadeira: saiu confirmada", 2)) == ("1 de 4", "2 de 2")
+    assert coluna(relato, 'Notícia verdadeira: saiu "Enganoso"') == "2 de 4"
+    assert coluna(relato, 'Só as que o conserto nunca viu: saiu "Enganoso"') == "1 de 2"
+    assert coluna(relato, "Regra que já mudou: saiu confirmada", 2) == "2 de 2"
+    assert coluna(relato, "Regra que já mudou: confirmada sem dizer", 2) == "1 de 2"
+    assert "| vv-03 |  | confirmado; confirmado |" in relato
+
+
+def test_o_que_e_so_do_selo_nao_entra_na_tabela_antiga():
+    relato = velhas.relatar([pergunta("ve-02", "Em 2022, subiu."), pergunta("vn-01", "x", "v18"), selo("ve-02", "confirmado", "v18")])
+    assert "v18" not in relato
