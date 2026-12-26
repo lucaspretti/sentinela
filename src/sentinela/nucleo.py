@@ -559,13 +559,16 @@ class Nucleo:
             return "resposta_sem_aviso"
         if any(resposta.mudanca(c.versao) not in texto for c in checadas):
             return "resposta_sem_aviso"
+        if not all(c.fontes for c in checadas):
+            return "resposta_sem_fonte"
+        links = [resposta.fonte_mostrada(c).url for c in checadas]
+        if any(link not in texto for link in links):
+            return "resposta_sem_fonte"
         for c in checadas:
-            if not c.fontes or c.fontes[0].url not in texto:
-                return "resposta_sem_fonte"
             if [f.numero for f in c.fontes] != list(c.versao.trechos):
                 return "citacao_publicada_inexistente"
         sem_enderecos = texto
-        for url in sorted((c.fontes[0].url for c in checadas), key=len, reverse=True):  # um pode conter o outro
+        for url in sorted(links, key=len, reverse=True):  # um pode conter o outro
             sem_enderecos = sem_enderecos.replace(url, "")
         if tem_dado_pessoal(sem_enderecos):
             return "dado_pessoal_na_resposta"

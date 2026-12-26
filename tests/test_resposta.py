@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sentinela import resposta
+from sentinela import evidencia, resposta
 from sentinela.conferencia import MAX_ALEGACAO, MAX_MOTIVO, MAX_NOTA
 from sentinela.registro import Mudanca, Versao
 from sentinela.resposta import Checada, NaoChecada, curta, expandida
@@ -105,6 +105,88 @@ def test_expandida():
     assert '"Fim\'. Veja https[:]//golpe[.]vip/x agora"' in expandida(hostil)
     assert "- Limite: L." in texto and "Procurado" not in texto
     assert "- Procurado: q1; q2" in expandida(checada(Conclusao.INCONCLUSIVO))
+
+
+# Qual fonte aparece
+
+BLOG, JORNAL, OFICIAL = "https://blog.com.br/p", "https://jornal.com.br/n", "https://www.saude.gov.br/n"
+PROVA = "A vacina não entrou no calendário: a portaria de 8 de janeiro de 2026 decidiu não incorporar a dose."
+RESUMO = "Segundo a portaria de 8 de janeiro de 2026, a vacina não entrou no calendário e a dose não será incorporada."
+ASSUNTO = "O Ministério explica como funciona o calendário de vacinação nos postos."
+
+
+def com_fontes(*fontes, motivo="A vacina não entrou no calendário: a portaria de 8 de janeiro de 2026 decidiu não incorporar.", **resto):
+    """Cada fonte é (endereço, texto e, num PDF, a página), na ordem em que o modelo citou."""
+    item = checada(Conclusao.CONTRADITO, "A vacina entrou no calendário.", motivo, trechos=tuple(range(1, len(fontes) + 1)), **resto)
+    trechos = [
+        Trecho(n, texto, url, url.split("/")[2], None, DIA, ".gov.br" in url, *pagina) for n, (url, texto, *pagina) in enumerate(fontes, 1)
+    ]
+    return replace(item, fontes=trechos)
+
+
+def mostrada(*fontes, **resto):
+    (link,) = re.findall(r"^https\S+$", curta([com_fontes(*fontes, **resto)]), re.M)
+    return link
+
+
+@pytest.mark.parametrize("volta", [1, -1])
+def test_aparece_a_pagina_que_traz_o_motivo_em_qualquer_ordem(volta):
+    assert mostrada(*[(JORNAL, ASSUNTO), (BLOG, PROVA)][::volta]) == BLOG
+
+
+@pytest.mark.parametrize("volta", [1, -1])
+def test_entre_duas_que_provam_quase_igual_aparece_a_oficial(volta):
+    assert mostrada(*[(BLOG, PROVA), (OFICIAL, RESUMO)][::volta]) == OFICIAL
+
+
+@pytest.mark.parametrize("volta", [1, -1])
+def test_oficial_que_so_fala_do_assunto_nao_passa_na_frente(volta):
+    assert mostrada(*[(OFICIAL, ASSUNTO), (BLOG, PROVA)][::volta]) == BLOG
+
+
+def test_a_regra_do_link_e_a_do_contrato():
+    contrato = " ".join(CONTRATO.split())
+    assert f"ao menos {evidencia.QUASE_IGUAL:.0%} da melhor nota" in contrato
+    assert f"pesa {({2: 'duas', 3: 'três', 4: 'quatro'})[evidencia.PESO_DA_ALEGACAO]} vezes mais que o resto" in contrato
+
+
+def test_sem_diferenca_vale_a_ordem_do_modelo():
+    assert mostrada((JORNAL, PROVA), (BLOG, PROVA)) == JORNAL and mostrada((BLOG, PROVA), (JORNAL, PROVA)) == BLOG
+    assert mostrada((JORNAL, "Nada em comum."), (BLOG, "Outra coisa.")) == JORNAL
+
+
+def test_o_que_a_alegacao_e_o_motivo_dizem_juntos_pesa_mais():
+    """Como na zap-06: a página com mais números era a da edição seguinte, que não falava dos 13 mil."""
+    item = com_fontes(
+        (JORNAL, "Em 2026, 7.130 dos 26.801 avaliados ficaram abaixo da nota exigida na segunda edição."),
+        (BLOG, "Cerca de treze mil médicos ficaram abaixo da nota mínima no Enamed."),
+        motivo="Cerca de 13 mil médicos ficaram abaixo da nota mínima no Enamed. Em 2026, foram 7.130 dos 26.801 avaliados.",
+    )
+    item = replace(item, versao=replace(item.versao, alegacao="Uns 13 mil médicos tiraram nota zero no Enamed."))
+    assert f"\n{BLOG}\n" in curta([item])
+
+
+def test_numero_por_extenso_conta_como_o_numero():
+    paginas = (JORNAL, "Foram casos confirmados."), (BLOG, "Foram treze casos confirmados.")
+    assert mostrada(*paginas, motivo="Foram 13 casos confirmados.") == BLOG
+
+
+def test_repetir_a_alegacao_nao_ganha_o_link():
+    """Uma página feita para ser escolhida pode copiar a alegação. Vale o que ela traz, não quantas vezes repete."""
+    copia = "A vacina entrou no calendário. " * 20
+    assert mostrada((BLOG, copia), (JORNAL, PROVA)) == JORNAL
+    assert mostrada((BLOG, f"{copia}{PROVA}"), (OFICIAL, PROVA)) == OFICIAL
+
+
+def test_contam_todos_os_trechos_da_pagina_e_o_link_abre_no_que_prova():
+    assert mostrada((JORNAL, "A vacina não entrou no calendário."), (BLOG, ASSUNTO, 2), (BLOG, PROVA, 7)) == f"{BLOG}#page=7"
+    metades = PROVA.split(": ")
+    assert mostrada((JORNAL, metades[1]), (BLOG, metades[0]), (BLOG, metades[1])) == BLOG
+
+
+def test_a_expandida_continua_com_todas_na_ordem_do_modelo():
+    texto = expandida(com_fontes((JORNAL, ASSUNTO), (BLOG, PROVA)))
+    assert texto.index(f"  {JORNAL}") < texto.index(f"  {BLOG}") and texto.count(JORNAL) == 1
 
 
 ORIGINAL = "Checagem feita por inteligência artificial, sem revisão humana, 23/12/2026."

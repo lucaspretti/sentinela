@@ -1,4 +1,4 @@
-"""Que trechos o modelo vai ler, quando as páginas abertas não cabem inteiras.
+"""Que trechos o modelo vai ler, quando as páginas abertas não cabem inteiras, e que fonte a pessoa vai ver.
 
 A ordem é a do BM25, o método clássico de busca por palavras (Manning, Raghavan e Schütze, *Introduction to
 Information Retrieval*, cap. 11), sobre a raiz das palavras: "reeleito" acha "reeleitos". Os parâmetros são os
@@ -6,6 +6,9 @@ de costume; o que foi escolhido medindo está em docs/nucleo.md, com o teste de 
 
 Numa tabela comprida, o título diz do que ela trata e a linha só tem o nome e os números. Então cada linha é
 comparada junto com o título e o nome das colunas, e não vai ao modelo sem eles (#76).
+
+A resposta curta mostra um link só. Ele é o da página que mais traz o que o motivo diz, e não o que o modelo citou
+primeiro (#94). A conta também é de palavras: ela não sabe se a página sustenta o motivo, só se fala das mesmas coisas.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby
 
+from .numeros import numeros_de
 from .texto import TAMANHO_DO_TRECHO, normalizar, tokens_estimados
 from .tipos import Trecho
 
@@ -24,6 +28,9 @@ LETRAS_DA_RAIZ = 5  # em português, o fim da palavra é o que mais varia
 CABECALHO = 40  # tokens do número, do título e da data que vão antes de cada trecho
 COM_VIZINHOS = 3  # os primeiros levam um trecho de cada lado: a regra que continua no pedaço seguinte
 _K, _B = 1.2, 0.75  # quanto a repetição de uma palavra e o tamanho do trecho pesam
+
+PESO_DA_ALEGACAO = 3  # o que a alegação e o motivo dizem juntos é o centro da resposta; o resto do motivo é detalhe
+QUASE_IGUAL = 0.9  # a partir desta parte da melhor nota, duas páginas provam o mesmo, e vale a oficial
 
 LINHAS_DE_UMA_TABELA = 3  # com menos, pode ser uma frase que acaba em números
 _ENTRE_LINHAS = 2  # um nome comprido quebra em duas ou três
@@ -141,3 +148,27 @@ def escolher(trechos: Sequence[Trecho], assunto: str, limite: int) -> list[Trech
                 cabem.add(v)
                 limite -= custos[v]
     return [trechos[i] for i in sorted(cabem)]
+
+
+def _ditos(texto: str) -> set[object]:
+    """As palavras e os números, para "treze mil" achar "13 mil"."""
+    return {*_raizes(texto), *numeros_de(texto)}
+
+
+def que_mais_prova(citados: Sequence[Trecho], motivo: str, alegacao: str) -> Trecho:
+    """O trecho a mostrar: da página que mais traz o que o motivo diz. No quase empate, a oficial; sem ela, a que o modelo
+    citou primeiro. Repetir uma palavra não conta duas vezes."""
+    da_alegacao = _ditos(alegacao)
+    pesos = {dito: PESO_DA_ALEGACAO if dito in da_alegacao else 1 for dito in _ditos(motivo)}
+
+    def nota(trechos: Sequence[Trecho]) -> int:
+        traz = set().union(*(_ditos(t.texto) for t in trechos))
+        return sum(peso for dito, peso in pesos.items() if dito in traz)
+
+    paginas: dict[str, list[Trecho]] = {}
+    for t in citados:
+        paginas.setdefault(t.url, []).append(t)
+    notas = {url: nota(trechos) for url, trechos in paginas.items()}
+    boas = [paginas[url] for url, n in notas.items() if n >= QUASE_IGUAL * max(notas.values())]
+    pagina = next((trechos for trechos in boas if trechos[0].oficial), boas[0])
+    return max(pagina, key=lambda t: nota([t]))

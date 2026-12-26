@@ -468,6 +468,17 @@ def test_duas_fontes_com_endereco_parecido_nao_param_o_sistema(mundo):
     assert longo in mundo.canal.textos[0]
 
 
+def test_a_fonte_mostrada_e_a_que_prova_e_nao_a_primeira_citada(mundo):
+    """Do começo ao fim: a última conferência aceita o link que o código escolheu, e exige que seja ele."""
+    assunto = "https://assunto.com.br/eleicoes"
+    mundo.usar_paginas(pagina(assunto, "Veja onde votar e como quem tem mais de 70 anos acha a sua zona.", "Eleições"), pagina())
+    mundo.modelo.conclusoes = [{**BOA, "trechos": [1, 2]}]
+    r = mundo.perguntar()
+    assert r.estado == "respondida" and f"Fonte: Constituição Federal:\n{URL}\n" in mundo.canal.textos[0]
+    assert assunto not in mundo.canal.textos[0]
+    assert mundo.registro.versao_vigente(r.check_ids[0]).trechos == (1, 2)  # o registro guarda a ordem do modelo
+
+
 def test_nivel_4_nao_manda_nem_a_pausa(mundo):
     mundo.parada.parar(Nivel.RESPOSTAS, "x")
     mundo.perguntar()
@@ -514,6 +525,12 @@ def test_defeito_grave_na_saida_para_o_sistema(mundo, monkeypatch, estraga, caus
     assert (r.estado, r.causa) == ("parada", causa)
     assert mundo.canal.textos == [resposta.PAUSA]
     assert mundo.parada.estado().nivel >= Nivel.RESPOSTAS
+
+
+def test_checagem_sem_nenhuma_fonte_nao_sai(mundo):
+    versao = mundo.registro.versao_vigente(mundo.perguntar().check_ids[0])
+    texto = mundo.canal.textos[0]
+    assert mundo.nucleo()._defeito(texto, [resposta.Checada(versao, [])]) == "resposta_sem_fonte"
 
 
 def test_correcao_sem_a_marca_nao_sai(mundo, monkeypatch):
