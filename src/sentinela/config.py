@@ -28,7 +28,7 @@ class Limites:
     paginas_da_segunda_busca: int = 4  # a mais, e só se o modelo leu as primeiras e pediu outra busca
     enderecos_sem_uso: int = 4  # os que não servem e não gastam vaga; depois deles, para
     tokens_por_alegacao: int = 40_000
-    tokens_de_evidencia: int = 10_400  # estimados; três leituras cabem no limite de cima
+    tokens_de_evidencia: int = 10_300  # estimados; três leituras cabem no limite de cima
     segundos_por_mensagem: int = 180
     bytes_por_pagina: int = 2_000_000
     segundos_por_pagina: int = 15

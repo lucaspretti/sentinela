@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import procurar
@@ -12,6 +13,7 @@ from modelo_pi import ModeloNaoRespondeu
 from sentinela.leitura import PaginaRecusada
 from sentinela.tipos import PedidoDeConclusao, RespostaDaBusca, SaidaDoModelo, Trecho
 
+RAIZ = Path(__file__).parent.parent
 DIA = date(2026, 12, 23)
 URL = "https://www.exemplo.gov.br/piso"
 TEXTO = "O valor mínimo do benefício passou de R$ 600 para R$ 691 em outubro de 2026."
@@ -257,3 +259,21 @@ def test_vale_o_primeiro_leitor_e_as_diferencas_aparecem():
     assert comuns == 2 and diferentes == ["b em `com_busca`: verdadeira e nao_da"]
     texto = procurar.relatar([igual, diferente, so_o_segundo], leituras, {i: CASO | {"id": i} for i in "abc"})
     assert "| `com_busca` | 3 de 3 (100%" in texto and "| não medido |" in texto and "concordam em 1 de 2 (50%" in texto
+
+
+def test_duas_versoes_da_instrucao_lado_a_lado():
+    """O que não rodou numa versão aparece como não medido, nunca como zero."""
+    corpus = {i: {"id": i, "alegacao": "Tinha arsênio.", "verificavel": True, "conclusao_esperada": "inconclusivo"} for i in ("dev-a", "dev-b")}
+    linhas = [linha(c, caso="dev-a", instrucao="v9") for c in ("contradito", "contradito", "inconclusivo")]
+    linhas += [linha("inconclusivo", caso=i, instrucao="v10") for i in ("dev-a", "dev-b")]
+    saiu = procurar.versoes(linhas, corpus)
+    assert "| Esperado | v9 | v10 |" in saiu
+    assert "| inconclusivo | 1 de 3 (2 contradito) | 1 de 1 |" in saiu
+    assert "| inconclusivo | não medido | 1 de 1 |" in saiu
+
+
+def test_a_tabela_da_falta_de_registro_sai_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/procurar.py comparar, com os dois arquivos daqui (#80)."""
+    linhas = [li for nome in ("sem-registro", "sem-registro-final") for li in procurar.ler_linhas(RAIZ / f"experimentos/resultados/{nome}.jsonl")]
+    assert {li["conjunto"] for li in linhas} == {"desenvolvimento", "whatsapp"}  # nem a avaliação nem a reserva
+    assert procurar.versoes(linhas, procurar.corpus_de(linhas)).strip() in (RAIZ / "docs/avaliacao.md").read_text("utf-8")

@@ -14,11 +14,13 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 
 ## Arquivos
 
-- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 25 casos redigidos aqui, para
+- [`desenvolvimento.jsonl`](desenvolvimento.jsonl): 39 casos redigidos aqui, para
   construir e ajustar. Continuam sendo um conjunto prata, com rótulo proposto por
   um modelo. Os casos `dev-07` a `dev-12` eram `eval-01` a `eval-06`. Os casos `dev-13`
   a `dev-20` são alegações novas, a partir dos padrões de erro achados na #24. Os casos `dev-21` a `dev-25` são da
-  conferência de datas (#61): quatro em que "depois da eleição" é verdade e um de notícia velha.
+  conferência de datas (#61): quatro em que "depois da eleição" é verdade e um de notícia velha. Os casos `dev-26` a
+  `dev-39` são da [#80](https://github.com/lucaspretti/sentinela/issues/80): em sete a fonte só mostra que falta prova (`inconclusivo`), e em sete ela mostra o contrário, tem a lista completa
+  ou é o órgão que responde pelo assunto (`contradito`).
 - [`avaliacao.jsonl`](avaliacao.jsonl): 50 alegações reais, só para medir. Entram na
   medida 48. Já foi lido e usado para consertar o núcleo: não serve mais como prova.
 - [`reserva.jsonl`](reserva.jsonl): 55 alegações reais que o sistema ainda não viu. Entram na
@@ -184,6 +186,10 @@ Por agência: Lupa 33, Aos Fatos 12, Truco (Agência Pública) 10. As 45 primeir
 **Descuido de 24/12/2026.** Na [#61](https://github.com/lucaspretti/sentinela/issues/61#issuecomment-8036668843), um comando de conferência
 percorreu os três conjuntos e mostrou a quem escreve o núcleo duas alegações deste, `res-44` e `res-50`. O sistema não rodou nelas, e
 nenhuma regra saiu delas. O lacre continua, mas a próxima medição precisa dar o resultado também sem as duas.
+
+**Descuido de 26/12/2026.** Na [#80](https://github.com/lucaspretti/sentinela/issues/80), uma busca por um número em `docs/` mostrou a quem escreve o núcleo a linha inteira
+da `res-47`, com a resposta esperada. A regra nova já estava escrita e gravada, o sistema não rodou nela, e nada foi mudado por causa dela.
+A próxima medição precisa dar o resultado também sem as três. Busca em `docs/corpus/` leva `--exclude=reserva.jsonl`.
 
 ### Como foi montado
 

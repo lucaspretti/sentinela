@@ -18,7 +18,7 @@ from .tempo import diz_quando, eleicoes
 from .texto import tem_frase
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v15"
+VERSAO = "v16"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -57,6 +57,9 @@ Regras:
 - Não use o que você já sabe, mesmo que tenha certeza. Se a resposta não está nos trechos, é "inconclusivo".
 - Toda lei, número e data do motivo precisa estar escrita nos trechos que você citar.
 - Não achar a informação, ou achar um número parcial, não prova que a alegação é falsa.
+- Se a fonte só diz que não há registro, laudo ou prova, ninguém sabe: é "inconclusivo", mesmo que ela chame a alegação de
+  boato. Mas é "contradito" se ela mostra o contrário, se tem a lista completa ou se o órgão competente nega. A palavra
+  de quem faz o registro vale até outra fonte mostrar que mudou.
 - Tire a consequência direta do que está escrito. Se a regra diz quem tem direito e a alegação dá o direito a outra
   pessoa, os trechos a contradizem, mesmo sem citar essa pessoa.
 - O calendário e o significado comum das palavras você pode usar. Fato, número e lei, só os dos trechos.

@@ -106,7 +106,14 @@ mensagem como alguém mandaria num grupo:
 uv run python experimentos/procurar.py medir --conjunto whatsapp --saida whatsapp.jsonl
 ```
 
-O que saiu está na [seção 19](../docs/avaliacao.md#19-com-a-busca-de-verdade-a-prova-chega). Os trechos inteiros ficam em `experimentos/cache/mostrados/`, fora do Git.
+Para ver se uma mudança na instrução ajudou, `comparar` põe as versões lado a lado, caso a caso. Aceita vários arquivos:
+
+```bash
+uv run python experimentos/procurar.py comparar experimentos/resultados/sem-registro.jsonl experimentos/resultados/sem-registro-final.jsonl
+```
+
+O que saiu está nas seções [19](../docs/avaliacao.md#19-com-a-busca-de-verdade-a-prova-chega), [20](../docs/avaliacao.md#20-frases-novas-no-jeito-do-whatsapp) e
+[22](../docs/avaliacao.md#22-não-há-registro-não-é-falso). Os trechos inteiros ficam em `experimentos/cache/mostrados/`, fora do Git.
 
 ## Checar uma loja de anúncio
 
@@ -231,7 +238,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `checar.py` | A porta única: checa um link, uma frase, uma loja ou uma imagem do começo ao fim, com a internet de verdade |
 | `entrada.py` | A regra fixa que escolhe entre notícia, loja e perguntar. Não abre página nem chama modelo |
 | `provar_entrada.py` | Mede essa regra com links novos, do RSS de veículos e de busca por produtos |
-| `procurar.py` | Mede se a busca de verdade leva a prova até o modelo, separado de a resposta sair certa |
+| `procurar.py` | Mede se a busca de verdade leva a prova até o modelo, separado de a resposta sair certa. Também compara duas versões da instrução |
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
 | `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
 | `desenhar.py` | Desenha as imagens de teste, com `uv run --with pillow`. Só no macOS, por causa das letras. As imagens não ficam no repositório |
@@ -243,7 +250,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida), a da falta de registro (`sem-registro`, com os primeiros oito casos, `sem-registro-etapa`, só da etapa que decide, `sem-registro-ensaio`, com todos uma vez na v16, `sem-registro-final`, a que valeu, e `sem-registro-depois`, com a `zap-21` no jeito do WhatsApp) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

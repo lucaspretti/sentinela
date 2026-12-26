@@ -3,6 +3,7 @@
     uv run python experimentos/procurar.py medir --saida experimentos/resultados/busca.jsonl
     uv run python experimentos/procurar.py ler experimentos/resultados/busca.jsonl --saida experimentos/resultados/busca-leitura.jsonl
     uv run python experimentos/procurar.py relatar experimentos/resultados/busca.jsonl --leitura experimentos/resultados/busca-leitura.jsonl
+    uv run python experimentos/procurar.py comparar experimentos/resultados/sem-registro.jsonl
 
 O mesmo modelo responde em até quatro condições:
 
@@ -410,6 +411,29 @@ def dois_jeitos(limpas: dict[str, dict], zaps: dict[str, dict], corpus: dict[str
     ]
 
 
+def versoes(linhas: Iterable[dict], corpus: dict[str, dict]) -> str:
+    """Quantas vezes cada caso saiu certo em cada versão da instrução, e o que saiu quando errou (#80)."""
+    por_caso: dict[tuple[str, str], dict[str, list[dict]]] = {}
+    for li in linhas:
+        por_caso.setdefault((li["caso"], li["condicao"]), {}).setdefault(li["instrucao"], []).append(li)
+    nomes = sorted({v for dele in por_caso.values() for v in dele}, key=lambda v: int(v.removeprefix("v")))
+
+    def celula(caso: dict, dela: list[dict]) -> str:
+        if not dela:
+            return "não medido"
+        erros = Counter(resposta_de(li) for li in dela if not acertou(caso, li))
+        saiu = "; ".join(f"{n} {conclusao}" for conclusao, n in erros.most_common())
+        return f"{len(dela) - erros.total()} de {len(dela)}" + (f" ({saiu})" if saiu else "")
+
+    return tabela(
+        ["Caso", "Condição", "Alegação", "Esperado", *nomes],
+        [
+            [i, condicao, corpus[i]["alegacao"], " ou ".join(esperadas(corpus[i])) or "recusa", *(celula(corpus[i], dele.get(v, [])) for v in nomes)]
+            for (i, condicao), dele in sorted(por_caso.items())
+        ],
+    )
+
+
 def principal() -> int:
     leitor = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     acoes = leitor.add_subparsers(dest="acao", required=True)
@@ -427,6 +451,8 @@ def principal() -> int:
     para_relatar = acoes.add_parser("relatar")
     para_relatar.add_argument("resultados", type=Path)
     para_relatar.add_argument("--leitura", type=Path, required=True)
+    para_comparar = acoes.add_parser("comparar")
+    para_comparar.add_argument("resultados", type=Path, nargs="+")
     op = leitor.parse_args()
     if op.acao == "medir":
         if fora := set(op.condicao or ()) - set(CONJUNTOS[op.conjunto]):
@@ -434,6 +460,9 @@ def principal() -> int:
         medir_todos(op, para_medir)
     elif op.acao == "ler":
         return ler_todos(op)
+    elif op.acao == "comparar":
+        linhas = [li for arquivo in op.resultados for li in ler_linhas(arquivo)]
+        print(versoes(linhas, corpus_de(linhas)))
     else:
         linhas = ler_linhas(op.resultados)
         print(relatar(linhas, ler_linhas(op.leitura), corpus_de(linhas)))
