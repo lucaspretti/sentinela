@@ -11,6 +11,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import threading
 import time
 from dataclasses import dataclass
 from datetime import date
@@ -52,11 +53,13 @@ class Caixa:
     """Tudo o que já se gastou, num arquivo que só cresce.
 
     Cada chamada anota o pior caso antes de sair e o valor real depois. Se o programa cair no meio, ou se ninguém
-    souber se a chamada foi cobrada, vale o pior caso. Dois programas não usam a mesma caixa ao mesmo tempo.
+    souber se a chamada foi cobrada, vale o pior caso. Dois programas não usam a mesma caixa ao mesmo tempo, e as
+    chamadas de um mesmo programa reservam uma de cada vez (#102).
     """
 
     def __init__(self, arquivo: Path, teto: int):
         self.teto = teto  # microdólares, somando tudo o que está no arquivo
+        self._fila = threading.Lock()
         arquivo.parent.mkdir(parents=True, exist_ok=True)
         self._arquivo = arquivo.open("a+", encoding="utf-8")
         fcntl.flock(self._arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -78,14 +81,16 @@ class Caixa:
         return max(0, self.teto - self.gasto)
 
     def reservar(self, valor: int) -> int:
-        if valor > self.restante:
-            raise SemVerba
-        chamada = len(self._contas) + 1
-        self._anotar(chamada, valor, situacao="reservado")
-        return chamada
+        with self._fila:
+            if valor > self.restante:
+                raise SemVerba
+            chamada = len(self._contas) + 1
+            self._anotar(chamada, valor, situacao="reservado")
+            return chamada
 
     def acertar(self, chamada: int, valor: int, **detalhes: object) -> None:
-        self._anotar(chamada, valor, situacao="pago", **detalhes)
+        with self._fila:
+            self._anotar(chamada, valor, situacao="pago", **detalhes)
 
     def _anotar(self, chamada: int, valor: int, **detalhes: object) -> None:
         self._arquivo.write(json.dumps({"chamada": chamada, "microdolares": valor} | detalhes) + "\n")

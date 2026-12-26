@@ -24,6 +24,7 @@ CAUSAS = {
     "fornecedores_fora": "Modelos fora do ar",
     "busca_falhou": "Busca fora do ar",
     "tempo_esgotado": "Passou do tempo",
+    "mensagem_encerrada": "Parou porque outra alegação da mensagem parou tudo",
     "tokens_demais": "Passou do limite de texto do modelo",
     "resposta_grande": "Resposta grande demais",
     "envio_falhou": "Falha no envio",

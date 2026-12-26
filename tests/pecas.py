@@ -152,7 +152,8 @@ class Mundo:
         self.paginas = [pagina()]
         self.busca = BuscaFalsa([URL])
         self.leitor = LeitorFalso(self.paginas)
-        self.limites = Limites(teto_diario=1_000_000)
+        # O modelo simulado responde na ordem em que é chamado. As alegações juntas têm o arquivo delas (#102).
+        self.limites = Limites(teto_diario=1_000_000, alegacoes_ao_mesmo_tempo=1)
         self.chave_do_canal = Segredo("segredo-de-teste-do-canal")
         self.modelo = ModeloFalso("simulado/a", "2026-12-01", [self.entendeu(ALEGACAO)], [BOA])
         self.reserva = ModeloFalso("simulado/b", "2026-12-01", [self.entendeu(ALEGACAO)], [BOA])

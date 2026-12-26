@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.16, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.17, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1129,11 +1129,61 @@ Estimativa da mensagem inteira, em segundos, com a busca e o modelo de 87 checag
   endereço a mais e pelo menos 40% menos espera. Passou, e por pouco no tempo.
 - **Para quem espera a resposta, o ganho é pequeno:** uns quatro segundos numa mensagem de uma alegação. A busca e o modelo levam a maior parte, e
   aqui são os do ensaio, por assinatura. Com um serviço de busca mais rápido, abrir páginas pesaria mais. Isso não foi medido.
-- **Três alegações ainda podem não caber em 180 segundos,** porque são checadas uma depois da outra. A estimativa soma checagens gravadas de uma
+- **Três alegações podiam não caber em 180 segundos,** porque eram checadas uma depois da outra. A [seção 26](#26-checar-as-três-alegações-juntas-muda-a-resposta) mudou isso. A estimativa soma checagens gravadas de uma
   frase só e não conta a hora de concluir, que encurta as mais longas. Quando não cabe, a resposta diz qual alegação ficou de fora.
 - **Os 45 segundos para concluir são uma escolha,** e não foram medidos numa resposta de verdade. O modelo do ensaio levou até 14 segundos para
   concluir em 95% das 286 vezes gravadas, e uma busca que já começou pode levar 17. Cabem as duas coisas e uma segunda tentativa.
 - **Uma rede só e um dia só.** Os sites podem responder diferente a um servidor.
+
+## 26. Checar as três alegações juntas muda a resposta?
+
+**Medido em 26/12/2026, sem chamar modelo, busca nem site ([#102](https://github.com/lucaspretti/sentinela/issues/102)).** Uma mensagem pode trazer até
+três alegações, e o núcleo checava uma depois da outra. Agora checa as três ao mesmo tempo. Para comparar, as últimas checagens gravadas de cada caso, as
+mesmas da seção 25, viraram mensagens de três alegações. Cada checagem entrou em três mensagens, uma vez em cada lugar. O núcleo inteiro rodou duas vezes
+em cada mensagem, e a busca, o modelo e as páginas de mentira demoraram, em tempo real, o que as de verdade tinham demorado.
+
+São 46 mensagens de três alegações, montadas com 46 checagens gravadas. Em 9, uma depois da outra, o tempo apertou: alguma busca, página ou alegação ficou de fora.
+
+| Segundos até a resposta | Uma depois da outra | Juntas | Queda |
+|---|---|---|---|
+| A mensagem do meio | 128 | 54 | 58% |
+| 90% das mensagens até | 147 | 73 | 50% |
+| A pior | 159 | 84 | 47% |
+
+| O que se conferiu | Uma depois da outra | Juntas |
+|---|---|---|
+| Alegações sem checagem, de 138 | 0 | 0 |
+| Mensagens que passaram de 180 s | 0 | 0 |
+| Mais visitas juntas ao mesmo site | 1 | 1 |
+
+| As duas respostas, comparadas | Resultado |
+|---|---|
+| Iguais, letra por letra, quando as três foram checadas uma depois da outra | 44 de 46 |
+| Iguais, letra por letra, quando o tempo não apertou | 37 de 37 |
+| Alegações em que a conclusão mudou | 0 |
+| Alegações em que a página citada mudou | 2 |
+| Mensagens com mais alegações sem checagem do que antes | 0 |
+
+| Pedidos a mais, com as três juntas | Tempo não apertou | Tempo apertou |
+|---|---|---|
+| Buscas | 0 | 2 |
+| Chamadas ao modelo | 0 | 1 |
+| Endereços | 0 | 24 |
+
+**O que isto vale**
+
+- **O tempo cai mais que a metade.** O critério, [fixado antes](https://github.com/lucaspretti/sentinela/issues/102), pedia 40% na mensagem do meio.
+- **Dois itens do critério não passaram do jeito que foram escritos.** Um pedia a mesma resposta, letra por letra, sempre que o jeito antigo checasse as
+  três, e duas mensagens saíram diferentes. O outro pedia nenhum pedido a mais, e houve 2 buscas, 1 chamada ao modelo e 24 endereços. Tudo isso está nas 9
+  mensagens em que o jeito antigo ficou sem tempo no fim: ele parou de procurar e concluiu a última alegação com o que já tinha lido. Nas duas que saíram
+  diferentes, a conclusão foi a mesma, mas a página que provou no dia não chegou a ser lida, e outra foi citada. Com as três juntas, ela foi lida. Onde o
+  tempo não apertou, nada mudou. O critério devia ter separado os dois casos, e não separou.
+- **Nenhuma alegação ficou sem checagem, dos dois jeitos.** A estimativa da seção 25 dizia que 12% das mensagens de três alegações passariam de 180
+  segundos. Ela não contava a hora de concluir, que começa aos 135 e encurta as mais longas. O ganho aqui é outro: a última alegação não perde mais fontes.
+- **O modelo de mentira não julga nada.** Ele devolve a conclusão gravada, qualquer que seja a página. Isto prova que juntar não troca nem perde coisa
+  entre as alegações. Não prova que a resposta fica melhor com mais fontes.
+- **O tempo depende do fornecedor.** As checagens foram gravadas com cinco delas correndo juntas, por assinatura, então os tempos já trazem um pouco de
+  disputa. Se um serviço contratado atender três pedidos juntos mais devagar, o ganho diminui. Isso só se mede com o modelo e a busca escolhidos (#19).
 
 ## Limites
 
