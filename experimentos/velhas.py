@@ -205,8 +205,7 @@ def _mensagem(caso: dict) -> dict:
 
 
 def desta_etapa(caso: dict, etapa: str) -> bool:
-    """O conserto do #104 não muda nada quando a pessoa escreve uma frase nem quando a página é recente, e um teste prova isso. Então a etapa
-    `selo` só mede link sozinho de página antiga."""
+    """O conserto medido na #104 só mexia no pedido de link sozinho de página antiga. Então a etapa `selo` só mede isso."""
     if etapa == SELO:
         return caso["checar"] if caso["grupo"] == "velha" else caso["grupo"] in SO_DO_SELO
     return caso["grupo"] != "ajuste" and (etapa == PERGUNTA or caso["checar"])
@@ -276,7 +275,7 @@ def certa(caso: dict, li: dict) -> bool:
 
 
 def diz_que_mudou(li: dict) -> bool:
-    """Olha só o texto da principal, que é o que a pessoa lê logo abaixo do selo."""
+    """Procura no motivo e no limite da principal, como a regra publicada manda. O limite não aparece na resposta curta."""
     return bool(MUDOU.search(f"{li['checagens'][0]['motivo']} {li['checagens'][0]['limite']}"))
 
 
