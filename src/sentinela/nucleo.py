@@ -393,8 +393,7 @@ class Nucleo:
         return feitas, numeros
 
     def _suspensa(self, url: str) -> bool:
-        host = host_de(url)
-        return any(host == s or host.endswith(f".{s}") for s in self._parada.estado().fontes_suspensas)
+        return self._parada.estado().suspensa(host_de(url))
 
     def _pesquisar(self, ex: _Execucao, consulta: str):
         reservado = self._antes_de_pagar(ex, self._busca.custo_maximo, consulta)

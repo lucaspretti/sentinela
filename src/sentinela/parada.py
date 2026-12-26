@@ -13,6 +13,7 @@ import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import IntEnum
 from pathlib import Path
 
@@ -37,14 +38,21 @@ class Estado:
     causa: str = ""
     fontes_suspensas: frozenset[str] = frozenset()
 
+    def suspensa(self, host: str) -> bool:
+        """Vale para os subdomínios e para o mesmo endereço sem o "www."."""
+        return any(
+            host in (suspenso, suspenso.removeprefix("www.")) or host.endswith(f".{suspenso}")
+            for suspenso in self.fontes_suspensas
+        )
+
 
 ILEGIVEL = Estado(Nivel.TUDO, "chave_ilegivel")
 
 
 def ler_arquivo(caminho: Path) -> dict:
     dados = json.loads(caminho.read_text("utf-8"))
-    if type(dados["nivel"]) is not int:
-        raise ValueError("nível inválido")
+    if not isinstance(dados, dict) or type(dados.get("nivel")) is not int:
+        raise ValueError("não é um arquivo de parada")
     Nivel(dados["nivel"])
     return dados
 
@@ -59,9 +67,18 @@ def gravar_arquivo(caminho: Path, dados: dict) -> None:
     os.replace(novo, caminho)
 
 
+def anotar(dados: dict, **evento: object) -> None:
+    """Toda mudança fica no histórico, com a hora."""
+    dados.setdefault("historico", []).append(evento | {"em": datetime.now(UTC).isoformat(timespec="seconds")})
+
+
 def tirado(caminho: Path) -> Path:
     """Para onde vai o arquivo quando não dá para escrever nele que parou."""
     return caminho.with_suffix(".tirado")
+
+
+def host_da_fonte(fonte: str) -> str:
+    return host_de(fonte if "://" in fonte else f"https://{fonte}")
 
 
 @contextlib.contextmanager
@@ -96,7 +113,7 @@ class ChaveDeParada:
                 dados = ler_arquivo(self._caminho)
                 if nivel > dados["nivel"]:
                     dados |= {"nivel": int(nivel), "causa": causa}
-                    dados.setdefault("historico", []).append({"parou": causa, "nivel": int(nivel)})
+                    anotar(dados, parou=causa, nivel=int(nivel))
                     gravar_arquivo(self._caminho, dados)
         except Exception:
             self._preso = Estado(Nivel.TUDO, causa)
@@ -105,9 +122,13 @@ class ChaveDeParada:
                 os.replace(self._caminho, tirado(self._caminho))
 
     def suspender_fonte(self, fonte: str) -> None:
-        """Aceita "exemplo.com" ou um link inteiro. Vale também para os subdomínios."""
-        host = host_de(fonte if "://" in fonte else f"https://{fonte}")
+        """Aceita "exemplo.com" ou um link inteiro. O alcance está em `Estado.suspensa`."""
+        host = host_da_fonte(fonte)
         with so_eu(self._caminho):
             dados = ler_arquivo(self._caminho)
-            dados["fontes_suspensas"] = sorted({*dados.get("fontes_suspensas", []), host})
+            suspensas = dados.get("fontes_suspensas", [])
+            if host in suspensas:
+                return
+            dados["fontes_suspensas"] = sorted([*suspensas, host])
+            anotar(dados, suspendeu=host)
             gravar_arquivo(self._caminho, dados)

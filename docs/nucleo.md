@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.8, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76 e #83. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.9, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83 e #85. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -70,11 +70,21 @@ uv run sentinela ver --arquivo parada.json
 uv run sentinela parar --arquivo parada.json --causa "motivo"
 uv run sentinela parar --arquivo parada.json --causa "vazamento" --tudo
 uv run sentinela suspender --arquivo parada.json --fonte exemplo.com
+uv run sentinela liberar --arquivo parada.json --fonte exemplo.com
 uv run sentinela religar --arquivo parada.json
 ```
 
-`religar` pergunta quem é, a causa e qual teste novo passou, e recusa funcionar sem uma pessoa no
-terminal. O arquivo não existe até alguém ligar pela primeira vez: sem ele, o sistema está parado.
+**Leia a resposta antes de ir embora.** Parou se ela começa com `nível 3` ou `nível 4`. Se aparecer `NÃO PAROU`, o caminho está
+errado, o arquivo está estragado ou não deu para gravar: o sistema de verdade pode continuar ligado.
+
+`suspender` aceita um endereço ou um link colado, e a resposta mostra todas as fontes suspensas. Suspender `exemplo.com` vale para tudo o
+que termina nele. Suspender `www.exemplo.com` vale para ele e para `exemplo.com`, mas não para `blog.exemplo.com`: assim, um link de
+`www.gov.br` não tira o governo inteiro.
+
+`religar` e `liberar` perguntam quem é, a causa e qual teste novo passou, e recusam funcionar sem uma pessoa no
+terminal. Religar não libera as fontes suspensas. Cada mudança fica no histórico do arquivo, com a hora.
+
+O arquivo não existe até alguém ligar pela primeira vez: sem ele, o sistema está parado.
 Se não der para gravar uma parada, por disco cheio, o arquivo é renomeado para `parada.tirado`. Assim o
 próximo processo também começa parado, e o histórico volta quando alguém religar.
 
@@ -109,7 +119,11 @@ não existe banco em uso.
   local, está em [`avaliacao.md`](avaliacao.md).
 - Que outro modelo resiste aos 9 casos de `comportamento` como o modelo local. Cada troca repete o teste.
 - O envio real, o servidor que recebe os avisos e o uso por muitas pessoas ao mesmo tempo (#23).
-- O ensaio de parada e de correção com uma pessoa, que a #20 pede antes de qualquer piloto.
+- O ensaio de parada e de correção com uma pessoa, que a #20 pede antes de qualquer piloto. Em 26/12/2026, um agente de IA ensaiou a
+  parada seguindo só este manual e achou cinco falhas, já corrigidas
+  ([#85](https://github.com/lucaspretti/sentinela/issues/85)). Ele não substitui a pessoa: não estava com pressa e não pode religar.
+- Corrigir uma resposta seguindo um manual. As regras existem e têm teste, mas ainda não há comando
+  ([#86](https://github.com/lucaspretti/sentinela/issues/86)).
 
 ## Limites conhecidos
 
