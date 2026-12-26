@@ -236,7 +236,7 @@ na cota grátis da Tavily.
 - No código: no máximo quatro buscas, oito páginas e 40 mil tokens por checagem, e parada
   ao atingir o teto do dia. São mais quatro páginas se o modelo pede outra busca, e até quatro
   endereços que não servem não gastam vaga (#75). Site que não atende é largado em 5 segundos (#83) e não é tentado de novo
-  na mesma checagem. Abrir página não é cobrado, e a evidência que o
+  na mesma checagem. As páginas abrem em levas de até seis sites, e os últimos 45 dos 180 segundos ficam para concluir (#99). Abrir página não é cobrado, e a evidência que o
   modelo lê continua do mesmo tamanho.
 
 **Componentes propostos:** Python, com os clientes oficiais dos fornecedores; SQLite para

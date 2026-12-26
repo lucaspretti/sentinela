@@ -9,7 +9,9 @@ Os passos seguem docs/arquitetura.md, e os controles, docs/seguranca-e-privacida
 from __future__ import annotations
 
 import re
+from collections import deque
 from collections.abc import Callable, Sequence
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -50,6 +52,7 @@ from .tipos import (
     Pagina,
     PedidoDeConclusao,
     Recusa,
+    ResultadoDeBusca,
     SaidaDoModelo,
     SemQuando,
     Trecho,
@@ -94,6 +97,15 @@ class _Execucao:
     links_antigos: Sequence[resposta.LinkAntigo] = ()
 
 
+@dataclass(frozen=True)
+class _Lida:
+    """O que saiu de um endereço. Sem página, `motivo` diz por quê."""
+
+    pagina: Pagina | None
+    motivo: str
+    ms: int
+
+
 _SEM_RESPOSTA = {"conexao_falhou", "tempo_esgotado"}  # o servidor não respondeu. Recusar uma página é outra coisa
 
 
@@ -104,6 +116,8 @@ class _Medidor:
     buscas: int = 0
     paginas: int = 0  # as que serviram
     enderecos: int = 0  # todos os que se tentou abrir
+    largados: int = 0  # os que ainda abriam quando acabou o tempo de procurar
+    hora_de_concluir: bool = False
     tokens: int = 0
     ultima_leitura: int = 0  # tokens
     vistas: set[str] = field(default_factory=set)
@@ -336,68 +350,94 @@ class Nucleo:
         return resposta.Checada(versao, self._fontes(versao.run_id, versao.trechos))
 
     def _buscar_e_abrir(self, ex: _Execucao, medidor: _Medidor, consultas: Sequence[str], vagas: int):
-        """As buscas feitas e os trechos guardados. `vagas` soma as rodadas.
-
-        Endereço que não serve não gasta vaga, para a página que prova não ficar na fila, mas tem limite.
-        """
-
-        def cheio() -> bool:
-            return medidor.paginas >= vagas or medidor.enderecos >= vagas + self._limites.enderecos_sem_uso
-
+        """As buscas feitas e os trechos guardados. `vagas` soma as rodadas."""
         feitas: list[str] = []
         numeros: list[int] = []
         for consulta in consultas:
-            if medidor.buscas >= self._limites.buscas_por_alegacao or cheio():
+            if medidor.buscas >= self._limites.buscas_por_alegacao or self._cheio(medidor, vagas) or self._chega(ex, medidor):
                 break
             medidor.buscas += 1
             feitas.append(consulta)
-            for achado in self._pesquisar(ex, consulta):
-                if cheio():
-                    break
-                if achado.url in medidor.vistas:
-                    continue
-                medidor.vistas.add(achado.url)
-                try:
-                    suspensa = self._suspensa(achado.url)
-                except EnderecoRecusado as recusado:
-                    self._registro.evento(ex.run_id, "buscar", recusado.motivo)
-                    continue
-                if suspensa:
-                    self._registro.evento(ex.run_id, "buscar", "fonte_suspensa")
-                    continue
-                if _sites([achado.url]) & ex.sites_da_mensagem:  # um boato não é prova dele mesmo
-                    self._registro.evento(ex.run_id, "buscar", "site_da_mensagem")
-                    continue
-                if host_de(achado.url) in medidor.mudos:
-                    self._registro.evento(ex.run_id, "buscar", "site_sem_resposta")
-                    continue
-                medidor.enderecos += 1
-                pagina = self._abrir(ex, "fonte", achado.url, medidor.mudos)
-                if not pagina:
-                    continue
-                if pagina.url != achado.url and pagina.url in medidor.vistas:
-                    self._registro.evento(ex.run_id, "abrir", "pagina_repetida")
-                    continue
-                medidor.vistas.add(pagina.url)
-                if _sites([pagina.url]) & ex.sites_da_mensagem:  # chegou lá por um redirecionamento
-                    self._registro.evento(ex.run_id, "abrir", "site_da_mensagem")
-                    continue
-                if self._suspensa(pagina.url):  # chegou lá por um redirecionamento
-                    self._registro.evento(ex.run_id, "abrir", "fonte_suspensa")
-                    continue
-                if any(d and d > ex.referencia for d in (pagina.publicada_em, pagina.criado_em, achado.data_estimada)):
-                    self._registro.evento(ex.run_id, "abrir", "fonte_posterior")
-                    continue
-                if len(pagina.url) > resposta.MAX_URL or not pagina.texto.strip():
-                    self._registro.evento(ex.run_id, "abrir", "pagina_sem_uso")
-                    continue
-                if not _tem_assunto(pagina):
-                    self._registro.evento(ex.run_id, "abrir", "pagina_sem_assunto")
-                    continue
-                medidor.paginas += 1
-                limpa = replace(pagina, titulo=_titulo_seguro(pagina))
-                numeros += self._registro.guardar_pagina(ex.run_id, limpa)
+            fila = deque(self._pesquisar(ex, consulta))
+            while not self._chega(ex, medidor) and (leva := self._leva(ex, medidor, fila, vagas)):
+                for achado, lida in zip(leva, self._abrir_juntas(ex, medidor, leva), strict=True):
+                    numeros += self._aproveitar(ex, medidor, achado, lida)
+        if medidor.largados and not medidor.paginas:  # não é falta de fonte: faltou tempo
+            raise FalhaTecnica("tempo_esgotado")
         return feitas, numeros
+
+    def _cheio(self, medidor: _Medidor, vagas: int, a_caminho: int = 0) -> bool:
+        """Endereço que não serve não gasta vaga, para a página que prova não ficar na fila, mas tem limite."""
+        teto = vagas + self._limites.enderecos_sem_uso
+        return medidor.paginas + a_caminho >= vagas or medidor.enderecos + a_caminho >= teto
+
+    def _chega(self, ex: _Execucao, medidor: _Medidor) -> bool:
+        """Com alguma página lida, o tempo que resta fica para o modelo. Sem nenhuma, vale tentar até o fim."""
+        if not medidor.paginas or self._segundos_que_restam(ex, self._limites.segundos_para_concluir) > 0:
+            return False
+        if not medidor.hora_de_concluir:
+            self._registro.evento(ex.run_id, "buscar", "hora_de_concluir")
+        medidor.hora_de_concluir = True
+        return True
+
+    def _leva(self, ex: _Execucao, medidor: _Medidor, fila: deque[ResultadoDeBusca], vagas: int) -> list[ResultadoDeBusca]:
+        """Os próximos da fila que vão abrir juntos, um por site. São os mesmos que abririam um de cada vez, na mesma ordem."""
+        leva: list[ResultadoDeBusca] = []
+        while fila and len(leva) < self._limites.paginas_ao_mesmo_tempo and not self._cheio(medidor, vagas, len(leva)):
+            achado = fila[0]
+            if achado.url in medidor.vistas:
+                fila.popleft()
+                continue
+            try:
+                suspensa = self._suspensa(achado.url)
+                site = _casa(achado.url)
+            except EnderecoRecusado as recusado:
+                motivo = recusado.motivo
+            else:
+                if site in map(_casa, (a.url for a in leva)):
+                    break  # duas do mesmo site, só uma depois da outra
+                if suspensa:
+                    motivo = "fonte_suspensa"
+                elif _sites([achado.url]) & ex.sites_da_mensagem:  # um boato não é prova dele mesmo
+                    motivo = "site_da_mensagem"
+                else:
+                    motivo = "site_sem_resposta" if host_de(achado.url) in medidor.mudos else ""
+            fila.popleft()
+            if motivo:
+                medidor.vistas.add(achado.url)
+                self._registro.evento(ex.run_id, "buscar", motivo)
+            else:
+                leva.append(achado)
+        medidor.enderecos += len(leva)
+        return leva
+
+    def _aproveitar(self, ex: _Execucao, medidor: _Medidor, achado: ResultadoDeBusca, lida: _Lida) -> list[int]:
+        """Os trechos guardados, se a página serve de fonte."""
+        pagina, motivo = lida.pagina, ""
+        repetida = achado.url in medidor.vistas  # outra da mesma leva veio parar aqui, por um redirecionamento
+        medidor.vistas.add(achado.url)
+        if not pagina:
+            if lida.motivo in _SEM_RESPOSTA:
+                medidor.mudos.add(host_de(achado.url))
+            return []
+        if repetida or (pagina.url != achado.url and pagina.url in medidor.vistas):
+            motivo = "pagina_repetida"
+        elif _sites([pagina.url]) & ex.sites_da_mensagem:  # chegou lá por um redirecionamento
+            motivo = "site_da_mensagem"
+        elif self._suspensa(pagina.url):  # chegou lá por um redirecionamento
+            motivo = "fonte_suspensa"
+        elif any(d and d > ex.referencia for d in (pagina.publicada_em, pagina.criado_em, achado.data_estimada)):
+            motivo = "fonte_posterior"
+        elif len(pagina.url) > resposta.MAX_URL or not pagina.texto.strip():
+            motivo = "pagina_sem_uso"
+        elif not _tem_assunto(pagina):
+            motivo = "pagina_sem_assunto"
+        medidor.vistas.add(pagina.url)
+        if motivo:
+            self._registro.evento(ex.run_id, "abrir", motivo)
+            return []
+        medidor.paginas += 1
+        return self._registro.guardar_pagina(ex.run_id, replace(pagina, titulo=_titulo_seguro(pagina)))
 
     def _suspensa(self, url: str) -> bool:
         return self._parada.estado().suspensa(host_de(url))
@@ -417,22 +457,51 @@ class Nucleo:
         )
         return achados.resultados
 
-    def _abrir(self, ex: _Execucao, etapa: str, url: str, mudos: set[str] | None = None) -> Pagina | None:
+    def _abrir(self, ex: _Execucao, etapa: str, url: str) -> Pagina | None:
+        self._seguir(ex)
+        lida = self._ler(url)
+        self._anotar(ex, etapa, lida)
+        return lida.pagina
+
+    def _abrir_juntas(self, ex: _Execucao, medidor: _Medidor, leva: Sequence[ResultadoDeBusca]) -> list[_Lida]:
+        """Só a leitura acontece ao mesmo tempo. O registro e a chave de parada ficam nesta linha de execução."""
         self._seguir(ex)
         inicio = self._agora()
-        pagina = None
+        juntas = ThreadPoolExecutor(len(leva))
+        try:
+            pedidos = [juntas.submit(self._ler, achado.url) for achado in leva]
+            faltam = set(pedidos)
+            while faltam:
+                alguma = medidor.paginas or any(p.result().pagina for p in pedidos if p not in faltam)
+                reserva = self._limites.segundos_para_concluir if alguma else 0
+                prontas, faltam = wait(faltam, max(0, self._segundos_que_restam(ex, reserva)), FIRST_COMPLETED)
+                if not prontas:
+                    break
+        finally:
+            juntas.shutdown(wait=False, cancel_futures=True)  # quem não chegou a tempo acaba sozinho, no prazo do leitor
+        medidor.largados += len(faltam)
+        lidas = [_Lida(None, "largada", self._ms_desde(inicio)) if p in faltam else p.result() for p in pedidos]
+        for lida in lidas:
+            self._anotar(ex, "fonte", lida)
+        return lidas
+
+    def _ler(self, url: str) -> _Lida:
+        inicio = self._agora()
+        pagina, motivo = None, ""
         try:
             pagina = self._leitor.ler(url)
         except PaginaRecusada as recusada:
-            self._registro.evento(ex.run_id, etapa, recusada.motivo)
-            if mudos is not None and recusada.motivo in _SEM_RESPOSTA:
-                mudos.add(host_de(url))
+            motivo = recusada.motivo
         except Exception:
-            self._registro.evento(ex.run_id, etapa, "leitura_falhou")
-        if pagina and pagina.paginas_perdidas:
-            self._registro.evento(ex.run_id, etapa, "paginas_perdidas", pagina.paginas_perdidas)
-        self._registro.chamada(ex.run_id, "abrir", etapa, ms=self._ms_desde(inicio), ok=pagina is not None)
-        return pagina
+            motivo = "leitura_falhou"
+        return _Lida(pagina, motivo, self._ms_desde(inicio))
+
+    def _anotar(self, ex: _Execucao, etapa: str, lida: _Lida) -> None:
+        if lida.motivo:
+            self._registro.evento(ex.run_id, etapa, lida.motivo)
+        if lida.pagina and lida.pagina.paginas_perdidas:
+            self._registro.evento(ex.run_id, etapa, "paginas_perdidas", lida.pagina.paginas_perdidas)
+        self._registro.chamada(ex.run_id, "abrir", etapa, ms=lida.ms, ok=lida.pagina is not None)
 
     def _concluir(
         self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
@@ -541,8 +610,11 @@ class Nucleo:
 
     def _seguir(self, ex: _Execucao) -> None:
         self._ligado()
-        if self._agora() - ex.inicio > timedelta(seconds=self._limites.segundos_por_mensagem):
+        if self._segundos_que_restam(ex) < 0:
             raise FalhaTecnica("tempo_esgotado")
+
+    def _segundos_que_restam(self, ex: _Execucao, reserva: int = 0) -> float:
+        return self._limites.segundos_por_mensagem - reserva - (self._agora() - ex.inicio).total_seconds()
 
     def _parar(self, ex: _Execucao, nivel: Nivel, causa: str) -> None:
         self._parada.parar(nivel, causa)
@@ -625,12 +697,16 @@ class Nucleo:
         return self._agora().astimezone(self._fuso).date()
 
 
+def _casa(url: str) -> str:
+    return host_de(url).removeprefix("www.")
+
+
 def _sites(urls: Sequence[str]) -> frozenset[str]:
     """Os sites destes endereços, fora os oficiais. O que não se consegue ler não conta: ele também não vira fonte."""
     sites = set()
     for url in urls:
         try:
-            sites |= set() if orgao_oficial(url) else {host_de(url).removeprefix("www.")}
+            sites |= set() if orgao_oficial(url) else {_casa(url)}
         except EnderecoRecusado:
             continue
     return frozenset(sites)

@@ -164,7 +164,7 @@ def test_site_que_nao_respondeu_nao_e_tentado_de_novo(mundo, motivo):
     mundo.leitor.paginas[mudo[0]] = PaginaRecusada(motivo)
     mundo.busca.resultados = [*mudo, URL]
     assert mundo.perguntar().estado == "respondida"
-    assert mundo.leitor.abertas == [mudo[0], URL]
+    assert sorted(mundo.leitor.abertas) == [mudo[0], URL]  # abrem juntas: qualquer uma pode chegar antes
 
 
 def test_pagina_que_o_site_recusa_nao_fecha_o_site_inteiro(mundo):
@@ -182,10 +182,12 @@ def test_a_mesma_pagina_por_dois_enderecos_so_vale_uma_vaga(mundo):
     mundo.leitor.paginas[curto] = pagina()  # o endereço curto manda para a mesma notícia
     mundo.busca.resultados = [URL, curto, outra]
     mundo.perguntar()
-    assert mundo.leitor.abertas == [URL, curto, outra]
+    assert sorted(mundo.leitor.abertas) == sorted([URL, curto, outra])
 
 
 def test_o_endereco_final_de_uma_pagina_nao_e_aberto_de_novo(mundo):
+    """Se os dois caem na mesma leva, ele é aberto, mas não conta (test_abrir_juntas.py)."""
+    mundo.limites = Limites(teto_diario=1_000_000, paginas_ao_mesmo_tempo=1)
     curto = "https://curto.exemplo.com/a"
     mundo.leitor.paginas[curto] = pagina()
     mundo.busca.resultados = [curto, URL]
