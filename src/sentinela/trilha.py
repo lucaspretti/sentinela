@@ -18,8 +18,8 @@ _VISIVEL = {
     **PERMITIDO,
     "execucoes": PERMITIDO["execucoes"] | {"request_id"},
     # ROWID aqui é só a ordem dos passos dentro da execução.
-    "chamadas": PERMITIDO["chamadas"] | {"instrucao", "ROWID"},
-    "eventos": PERMITIDO["eventos"] | {"ROWID"},
+    "chamadas": PERMITIDO["chamadas"] | {"instrucao", "alegacao", "ROWID"},
+    "eventos": PERMITIDO["eventos"] | {"alegacao", "ROWID"},
     "itens": PERMITIDO["itens"] | {"ordem", "versao"},
     "alegacoes": {"claim_id", "texto"},
     "versoes": PERMITIDO["versoes"] | {"motivo", "limite", "buscas", "trechos", "verificado_em", "nota"},
@@ -60,17 +60,24 @@ def _contar(banco: sqlite3.Connection, run_id: str) -> str:
     if ex["duracao_ms"] is not None:
         saida.append(f"  durou {tempo(ex['duracao_ms'])}, dos quais {tempo((ex['coleta_us'] or 0) / 1000)} registrando")
 
+    # As alegações são checadas ao mesmo tempo: cada passo diz de qual é, e os de cada uma ficam juntos.
+    varias = bool(linhas("SELECT 1 FROM chamadas WHERE run_id = ? AND alegacao > 1 LIMIT 1", run_id))
+
+    def de_qual(passo: sqlite3.Row) -> str:
+        return f"  [{passo['alegacao']}] " if varias and passo["alegacao"] else "  "
+
+    por_alegacao = "WHERE run_id = ? ORDER BY coalesce(alegacao, 0), rowid"
     saida.append("Chamadas")
-    for c in linhas("SELECT etapa, servico, instrucao, tokens, custo, ms, ok FROM chamadas WHERE run_id = ? ORDER BY rowid", run_id):
+    for c in linhas(f"SELECT alegacao, etapa, servico, instrucao, tokens, custo, ms, ok FROM chamadas {por_alegacao}", run_id):
         custo = "custo desconhecido" if c["custo"] is None else dinheiro(c["custo"])
         partes = [c["etapa"], c["servico"], f"instrução {c['instrucao']}" if c["instrucao"] != "-" else ""]
         partes += [f"{c['tokens']} tokens" if c["tokens"] else "", "" if c["etapa"] == "abrir" else custo, tempo(c["ms"])]
-        saida.append("  " + ", ".join(filter(None, partes)) + ("" if c["ok"] else ", FALHOU"))
+        saida.append(de_qual(c) + ", ".join(filter(None, partes)) + ("" if c["ok"] else ", FALHOU"))
 
-    eventos = linhas("SELECT etapa, codigo, valor FROM eventos WHERE run_id = ? ORDER BY rowid", run_id)
+    eventos = linhas(f"SELECT alegacao, etapa, codigo, valor FROM eventos {por_alegacao}", run_id)
     if eventos:
         saida.append("Eventos")
-        saida += [f"  {e['etapa']}: {e['codigo']}{f' × {e['valor']}' if e['valor'] > 1 else ''}" for e in eventos]
+        saida += [f"{de_qual(e)}{e['etapa']}: {e['codigo']}{f' × {e['valor']}' if e['valor'] > 1 else ''}" for e in eventos]
 
     for item in linhas("SELECT ordem, resultado, check_id, versao FROM itens WHERE run_id = ? ORDER BY ordem", run_id):
         saida.append(f"Alegação {item['ordem']}: {item['resultado']}")

@@ -9,9 +9,11 @@ Os passos seguem docs/arquitetura.md, e os controles, docs/seguranca-e-privacida
 from __future__ import annotations
 
 import re
-from collections import deque
-from collections.abc import Callable, Sequence
+import threading
+from collections import defaultdict, deque
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -86,15 +88,49 @@ class _Parou(Exception):
         self.aqui = aqui
 
 
+class _Vez:
+    """A vez de mexer no núcleo: uma linha de execução de cada vez. Quem vai esperar alguém de fora passa a vez."""
+
+    def __init__(self):
+        self._trava = threading.Condition(threading.Lock())
+
+    def __enter__(self) -> None:
+        self._trava.acquire()
+
+    def __exit__(self, *_: object) -> None:
+        self._trava.release()
+
+    @contextmanager
+    def passar(self) -> Iterator[None]:
+        self._trava.release()
+        try:
+            yield
+        finally:
+            self._trava.acquire()
+
+    def esperar_aviso(self) -> None:
+        self._trava.wait()
+
+    def avisar(self) -> None:
+        """Quem espera só acorda quando esta linha passar a vez."""
+        self._trava.notify_all()
+
+
 @dataclass
 class _Execucao:
+    """Cada alegação recebe uma cópia, com o número dela. O que está nos quatro últimos campos é um só para todas."""
+
     run_id: str
     inicio: datetime
     referencia: date
-    ultima_falha: str = ""
     tentou_enviar: bool = False
     sites_da_mensagem: frozenset[str] = frozenset()  # não servem de fonte, a não ser os oficiais
     links_antigos: Sequence[resposta.LinkAntigo] = ()
+    alegacao: int | None = None
+    falhas: dict[int, str] = field(default_factory=dict)  # por alegação
+    pagando: set[int | None] = field(default_factory=set)  # alegações com uma chamada paga lá fora, contada pelo pior caso
+    sites: defaultdict[str, threading.Lock] = field(default_factory=lambda: defaultdict(threading.Lock))  # uma visita por vez em cada um
+    acabou: threading.Event = field(default_factory=threading.Event)  # uma parada ou um defeito acabou com a mensagem
 
 
 @dataclass(frozen=True)
@@ -150,10 +186,15 @@ class Nucleo:
         self._limites = config.limites
         self._agora = agora
         self._fuso = ZoneInfo(config.fuso)
+        self._vez = _Vez()
 
     # Entrada
 
     def atender(self, mensagem: Mensagem) -> Resultado:
+        with self._vez:
+            return self._atender(mensagem)
+
+    def _atender(self, mensagem: Mensagem) -> Resultado:
         hoje = self._hoje()
         # Marcada antes de tudo: o que chega durante a parada não volta como fila depois.
         nova = self._registro.primeira_vez(mensagem.id, hoje)
@@ -202,12 +243,12 @@ class Nucleo:
             return Resultado("parada", parou.causa, ex.run_id)
         except FalhaTecnica as falha:
             if falha.causa == ENVIO_FALHOU:  # pode ter chegado: um segundo texto confundiria
-                self._registro.evento(ex.run_id, "responder", ENVIO_FALHOU)
+                self._evento(ex, "responder", ENVIO_FALHOU)
                 return Resultado(ENVIO_FALHOU, "", ex.run_id)
             causa = falha.causa
         except Exception as erro:  # o texto do erro pode trazer a mensagem ou uma chave: só o tipo fica
             causa = f"erro_{type(erro).__name__}"
-        self._registro.evento(ex.run_id, "execucao", causa)
+        self._evento(ex, "execucao", causa)
         self._avisar(mensagem, resposta.FALHA, ex)
         return Resultado("falha_tecnica", causa, ex.run_id)
 
@@ -220,7 +261,7 @@ class Nucleo:
         texto, links = separar_links(mensagem.texto)
         filtrado = filtrar(texto)
         for tipo, quantos in filtrado.removidos.items():
-            self._registro.evento(ex.run_id, "filtro", f"removido:{tipo}", quantos)
+            self._evento(ex, "filtro", f"removido:{tipo}", quantos)
         lidos = links[: self._limites.links_por_mensagem]
         abertas = {n: p for n, link in enumerate(lidos, 1) if (p := self._abrir(ex, "link", link))}
         paginas = [filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto for p in abertas.values()]
@@ -228,7 +269,7 @@ class Nucleo:
         velhas = {n: p.publicada_em for n, p in abertas.items() if antiga(p.publicada_em, ex.referencia)}
         ex.links_antigos = [resposta.LinkAntigo(dia, n if len(links) > 1 else None) for n, dia in velhas.items()]
         if velhas:
-            self._registro.evento(ex.run_id, "link", "pagina_antiga", len(velhas))
+            self._evento(ex, "link", "pagina_antiga", len(velhas))
         if links and not paginas and not tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
 
@@ -238,11 +279,11 @@ class Nucleo:
 
         alegacoes = entendido[: self._limites.alegacoes_por_mensagem]
         if len(entendido) > len(alegacoes):
-            self._registro.evento(ex.run_id, "alegacao", "alem_do_limite", len(entendido) - len(alegacoes))
-        itens = [self._item(ex, ordem, a) for ordem, a in enumerate(alegacoes, 1)]
+            self._evento(ex, "alegacao", "alem_do_limite", len(entendido) - len(alegacoes))
+        itens = self._checar_todas(ex, alegacoes)
         self._guardar_se_autorizado(mensagem, filtrado.texto)
         if all(isinstance(i, resposta.NaoChecada) and i.razao == resposta.FALHA_NO_ITEM for i in itens):
-            raise FalhaTecnica(ex.ultima_falha)
+            raise FalhaTecnica(ex.falhas[len(itens)])
         self._responder(ex, mensagem, itens, sobraram=len(entendido) > len(alegacoes))
         checadas = tuple(i.versao.check_id for i in itens if isinstance(i, resposta.Checada))
         return Resultado("respondida" if checadas else "sem_fonte", "", ex.run_id, checadas)
@@ -259,7 +300,7 @@ class Nucleo:
                 return self._com_o_quando(ex, medidor, inteirar(entendido, texto), texto, paginas)
             except Reprovada as reprovada:
                 codigo = reprovada.codigo
-                self._registro.evento(ex.run_id, "entender", codigo)
+                self._evento(ex, "entender", codigo)
                 if not self._cabe_outra(medidor):
                     break
         raise FalhaTecnica(codigo)
@@ -271,7 +312,7 @@ class Nucleo:
         palavras = sem_o_quando(alegacoes, texto)
         if not palavras or not self._cabe_outra(medidor):
             return alegacoes
-        self._registro.evento(ex.run_id, "entender", "sem_o_quando")
+        self._evento(ex, "entender", "sem_o_quando")
         falta = SemQuando(palavras, tuple(a.texto for a in alegacoes))
         try:
             saida = self._chamar(ex, medidor, "entender", self._entendem, texto, paginas, ex.referencia, falta)
@@ -286,19 +327,40 @@ class Nucleo:
         self._avisar(mensagem, texto, ex)
         return Resultado("recusada", causa, ex.run_id)
 
-    def _item(self, ex: _Execucao, ordem: int, alegacao: Alegacao) -> resposta.Item:
+    def _checar_todas(self, ex: _Execucao, alegacoes: Sequence[Alegacao]) -> list[resposta.Item]:
+        """Cada uma tem as próprias buscas, páginas e contas. Só a espera pelos de fora acontece ao mesmo tempo."""
+        pares = [(replace(ex, alegacao=ordem), a) for ordem, a in enumerate(alegacoes, 1)]
+        juntas = min(len(pares), self._limites.alegacoes_ao_mesmo_tempo)
+        if juntas < 2:
+            return [self._item(*par) for par in pares]
+        with self._vez.passar(), ThreadPoolExecutor(juntas) as linhas:
+            pedidos = [linhas.submit(self._na_vez, *par) for par in pares]
+        erros = [e for p in pedidos if (e := p.exception())]
+        if erros:  # se foi daqui que parou, é esse que conta: ele manda o aviso da pausa
+            raise next((e for e in erros if isinstance(e, _Parou) and e.aqui), erros[0])
+        return [p.result() for p in pedidos]
+
+    def _na_vez(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
+        with self._vez:
+            try:
+                return self._item(ex, alegacao)
+            except BaseException:
+                ex.acabou.set()  # as outras não pagam por uma resposta que não vai sair
+                raise
+
+    def _item(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
         """Uma falha numa alegação não apaga as outras."""
         try:
             item = self._checar_alegacao(ex, alegacao)
         except FalhaTecnica as falha:
-            ex.ultima_falha = falha.causa
-            self._registro.evento(ex.run_id, "alegacao", falha.causa)
+            ex.falhas[ex.alegacao] = falha.causa
+            self._evento(ex, "alegacao", falha.causa)
             item = resposta.NaoChecada(alegacao.texto, resposta.FALHA_NO_ITEM)
         if isinstance(item, resposta.Checada):
             resultado = "nova" if item.versao.numero == 1 else "reaproveitada"
-            self._registro.item(ex.run_id, ordem, resultado, item.versao.check_id, item.versao.numero)
+            self._registro.item(ex.run_id, ex.alegacao, resultado, item.versao.check_id, item.versao.numero)
         else:
-            self._registro.item(ex.run_id, ordem, resposta.CODIGOS[item.razao], None, None)
+            self._registro.item(ex.run_id, ex.alegacao, resposta.CODIGOS[item.razao], None, None)
         return item
 
     def _checar_alegacao(self, ex: _Execucao, alegacao: Alegacao) -> resposta.Item:
@@ -308,7 +370,7 @@ class Nucleo:
         if anterior:
             fontes = self._fontes(anterior.run_id, anterior.trechos)
             if not any(self._suspensa(f.url) for f in fontes):
-                self._registro.evento(ex.run_id, "alegacao", "versao_corrigida")
+                self._evento(ex, "alegacao", "versao_corrigida")
                 return resposta.Checada(anterior, fontes)
 
         medidor = _Medidor()
@@ -323,7 +385,7 @@ class Nucleo:
                 buscas += feitas
                 numeros += novos
                 if not numeros:
-                    self._registro.evento(ex.run_id, "alegacao", "sem_fonte")
+                    self._evento(ex, "alegacao", "sem_fonte")
                     return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
                 if parecer and not novos:  # ler de novo gastaria o mesmo para dizer o mesmo
                     break
@@ -331,7 +393,7 @@ class Nucleo:
             except FalhaTecnica as falha:
                 if not parecer:
                     raise
-                self._registro.evento(ex.run_id, "alegacao", falha.causa)  # a primeira rodada continua valendo
+                self._evento(ex, "alegacao", falha.causa)  # a primeira rodada continua valendo
                 break
             consultas = parecer.novas_consultas
             if parecer.conclusao != Conclusao.INCONCLUSIVO or not consultas or not self._cabe_outra(medidor):
@@ -376,7 +438,7 @@ class Nucleo:
         if not medidor.paginas or self._segundos_que_restam(ex, self._limites.segundos_para_concluir) > 0:
             return False
         if not medidor.hora_de_concluir:
-            self._registro.evento(ex.run_id, "buscar", "hora_de_concluir")
+            self._evento(ex, "buscar", "hora_de_concluir")
         medidor.hora_de_concluir = True
         return True
 
@@ -405,7 +467,7 @@ class Nucleo:
             fila.popleft()
             if motivo:
                 medidor.vistas.add(achado.url)
-                self._registro.evento(ex.run_id, "buscar", motivo)
+                self._evento(ex, "buscar", motivo)
             else:
                 leva.append(achado)
         medidor.enderecos += len(leva)
@@ -434,7 +496,7 @@ class Nucleo:
             motivo = "pagina_sem_assunto"
         medidor.vistas.add(pagina.url)
         if motivo:
-            self._registro.evento(ex.run_id, "abrir", motivo)
+            self._evento(ex, "abrir", motivo)
             return []
         medidor.paginas += 1
         return self._registro.guardar_pagina(ex.run_id, replace(pagina, titulo=_titulo_seguro(pagina)))
@@ -446,14 +508,15 @@ class Nucleo:
         reservado = self._antes_de_pagar(ex, self._busca.custo_maximo, consulta)
         inicio = self._agora()
         try:
-            achados = self._busca.buscar(consulta, ex.referencia)
+            with self._chamada_paga(ex):
+                achados = self._busca.buscar(consulta, ex.referencia)
         except Exception:
-            self._registro.chamada(ex.run_id, "buscar", "busca", ms=self._ms_desde(inicio), ok=False)
-            self._registro.evento(ex.run_id, "buscar", "busca_falhou")
+            self._chamada(ex, "buscar", "busca", ms=self._ms_desde(inicio), ok=False)
+            self._evento(ex, "buscar", "busca_falhou")
             raise FalhaTecnica("busca_falhou") from None
         self._registro.acertar_gasto(reservado, self._busca.custo_maximo, achados.custo)
-        self._registro.chamada(
-            ex.run_id, "buscar", "busca", ms=self._ms_desde(inicio), ok=True, custo=achados.custo
+        self._chamada(
+            ex, "buscar", "busca", ms=self._ms_desde(inicio), ok=True, custo=achados.custo
         )
         return achados.resultados
 
@@ -464,26 +527,36 @@ class Nucleo:
         return lida.pagina
 
     def _abrir_juntas(self, ex: _Execucao, medidor: _Medidor, leva: Sequence[ResultadoDeBusca]) -> list[_Lida]:
-        """Só a leitura acontece ao mesmo tempo. O registro e a chave de parada ficam nesta linha de execução."""
+        """Só a leitura acontece ao mesmo tempo, e nunca duas no mesmo site, nem com outra alegação."""
         self._seguir(ex)
         inicio = self._agora()
+        desistiu = threading.Event()
         juntas = ThreadPoolExecutor(len(leva))
         try:
-            pedidos = [juntas.submit(self._ler, achado.url) for achado in leva]
+            pedidos = [juntas.submit(self._ler_na_fila, ex, ex.sites[_casa(achado.url)], desistiu, achado.url) for achado in leva]
             faltam = set(pedidos)
             while faltam:
                 alguma = medidor.paginas or any(p.result().pagina for p in pedidos if p not in faltam)
                 reserva = self._limites.segundos_para_concluir if alguma else 0
-                prontas, faltam = wait(faltam, max(0, self._segundos_que_restam(ex, reserva)), FIRST_COMPLETED)
+                prazo = max(0, self._segundos_que_restam(ex, reserva))
+                with self._vez.passar():
+                    prontas, faltam = wait(faltam, prazo, FIRST_COMPLETED)
                 if not prontas:
                     break
         finally:
+            desistiu.set()  # quem ainda esperava a vez do site não abre mais
             juntas.shutdown(wait=False, cancel_futures=True)  # quem não chegou a tempo acaba sozinho, no prazo do leitor
         medidor.largados += len(faltam)
         lidas = [_Lida(None, "largada", self._ms_desde(inicio)) if p in faltam else p.result() for p in pedidos]
         for lida in lidas:
             self._anotar(ex, "fonte", lida)
         return lidas
+
+    def _ler_na_fila(self, ex: _Execucao, site: threading.Lock, desistiu: threading.Event, url: str) -> _Lida:
+        with site:  # a espera pode ter sido longa: ainda é para abrir?
+            if desistiu.is_set() or ex.acabou.is_set() or self._parada.estado().nivel >= Nivel.RESPOSTAS:
+                return _Lida(None, "largada", 0)
+            return self._ler(url)
 
     def _ler(self, url: str) -> _Lida:
         inicio = self._agora()
@@ -498,10 +571,10 @@ class Nucleo:
 
     def _anotar(self, ex: _Execucao, etapa: str, lida: _Lida) -> None:
         if lida.motivo:
-            self._registro.evento(ex.run_id, etapa, lida.motivo)
+            self._evento(ex, etapa, lida.motivo)
         if lida.pagina and lida.pagina.paginas_perdidas:
-            self._registro.evento(ex.run_id, etapa, "paginas_perdidas", lida.pagina.paginas_perdidas)
-        self._registro.chamada(ex.run_id, "abrir", etapa, ms=lida.ms, ok=lida.pagina is not None)
+            self._evento(ex, etapa, "paginas_perdidas", lida.pagina.paginas_perdidas)
+        self._chamada(ex, "abrir", etapa, ms=lida.ms, ok=lida.pagina is not None)
 
     def _concluir(
         self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
@@ -519,7 +592,7 @@ class Nucleo:
                 return self._conferir_a_ordem(ex, medidor, pedido, self._ler_conclusao(ex, saida, pedido))
             except Reprovada as reprovada:
                 problema = reprovada
-                self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+                self._evento(ex, "conferir", reprovada.codigo)
                 if not self._cabe_outra(medidor):
                     break
         if not problema.sem_sustento:
@@ -542,7 +615,7 @@ class Nucleo:
         velha = fonte_velha(parecer, self._registro.trechos(ex.run_id, parecer.trechos), pedido.alegacao, ex.referencia)
         if not velha or not self._cabe_outra(medidor, TOKENS_DO_AVISO):
             return parecer
-        self._registro.evento(ex.run_id, "avisar", "fonte_de_antes")
+        self._evento(ex, "avisar", "fonte_de_antes")
         pedido = replace(pedido, problema_anterior="fonte_de_antes", recusada=velha)
         vale = parecer
         for _ in range(2):
@@ -553,7 +626,7 @@ class Nucleo:
             try:
                 return self._ler_conclusao(ex, saida, pedido)
             except Reprovada as reprovada:
-                self._registro.evento(ex.run_id, "conferir", reprovada.codigo)
+                self._evento(ex, "conferir", reprovada.codigo)
                 if not isinstance(saida.conteudo, dict) or saida.conteudo.get("conclusao") == Conclusao.CONFIRMADO:
                     break
                 vale = _sem_ligacao(pedido.trechos)  # o "confirmado" que ele abandonou não volta
@@ -569,15 +642,16 @@ class Nucleo:
             reservado = self._antes_de_pagar(ex, modelo.custo_maximo, *_textos(entrada))
             inicio = self._agora()
             try:
-                saida: SaidaDoModelo = getattr(modelo, etapa)(*entrada)
+                with self._chamada_paga(ex):
+                    saida: SaidaDoModelo = getattr(modelo, etapa)(*entrada)
             except Exception:  # a reserva de gasto fica: a chamada pode ter sido cobrada
-                self._registro.chamada(ex.run_id, etapa, modelo.nome, ms=self._ms_desde(inicio), ok=False)
-                self._registro.evento(ex.run_id, etapa, "fornecedor_falhou")
+                self._chamada(ex, etapa, modelo.nome, ms=self._ms_desde(inicio), ok=False)
+                self._evento(ex, etapa, "fornecedor_falhou")
                 continue
             servico = f"{modelo.nome}@{saida.versao}"
             self._registro.acertar_gasto(reservado, modelo.custo_maximo, saida.custo)
-            self._registro.chamada(
-                ex.run_id, etapa, servico, ms=self._ms_desde(inicio), ok=True,
+            self._chamada(
+                ex, etapa, servico, ms=self._ms_desde(inicio), ok=True,
                 custo=saida.custo, instrucao=saida.instrucao, tokens=saida.tokens,
             )  # fmt: skip
             if servico not in self._config.versoes_aprovadas:
@@ -599,9 +673,22 @@ class Nucleo:
         if any(s.esta_em(t) for s in self._config.segredos for t in textos):
             self._parar(ex, Nivel.TUDO, "chave_em_texto")
         hoje = self._hoje()
-        if not self._registro.reservar_gasto(hoje, custo_maximo, self._limites.teto_diario):
-            self._parar(ex, Nivel.RESPOSTAS, "teto_diario")
+        while not self._registro.reservar_gasto(hoje, custo_maximo, self._limites.teto_diario):
+            if not ex.pagando:
+                self._parar(ex, Nivel.RESPOSTAS, "teto_diario")
+            self._vez.esperar_aviso()  # outra alegação pode gastar menos do que reservou
+            self._seguir(ex)
         return hoje
+
+    @contextmanager
+    def _chamada_paga(self, ex: _Execucao) -> Iterator[None]:
+        ex.pagando.add(ex.alegacao)
+        try:
+            with self._vez.passar():
+                yield
+        finally:
+            ex.pagando.discard(ex.alegacao)
+            self._vez.avisar()
 
     def _ligado(self) -> None:
         estado = self._parada.estado()
@@ -610,15 +697,23 @@ class Nucleo:
 
     def _seguir(self, ex: _Execucao) -> None:
         self._ligado()
+        if ex.acabou.is_set():
+            raise FalhaTecnica("mensagem_encerrada")
         if self._segundos_que_restam(ex) < 0:
             raise FalhaTecnica("tempo_esgotado")
 
     def _segundos_que_restam(self, ex: _Execucao, reserva: int = 0) -> float:
         return self._limites.segundos_por_mensagem - reserva - (self._agora() - ex.inicio).total_seconds()
 
+    def _evento(self, ex: _Execucao, etapa: str, codigo: str, valor: int = 1) -> None:
+        self._registro.evento(ex.run_id, etapa, codigo, valor, ex.alegacao)
+
+    def _chamada(self, ex: _Execucao, etapa: str, servico: str, **medidas: object) -> None:
+        self._registro.chamada(ex.run_id, etapa, servico, alegacao=ex.alegacao, **medidas)
+
     def _parar(self, ex: _Execucao, nivel: Nivel, causa: str) -> None:
         self._parada.parar(nivel, causa)
-        self._registro.evento(ex.run_id, "parada", causa)
+        self._evento(ex, "parada", causa)
         raise _Parou(causa, aqui=True)
 
     # Saída

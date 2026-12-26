@@ -40,7 +40,7 @@ TIPOS_DE_CORRECAO = ("forma", "acrescimo", "substancial")
 
 PARECIDA = 0.6  # parte das palavras em comum para uma busca pela frase achar a checagem; bom senso, não medida
 
-VERSAO_DO_BANCO = 2
+VERSAO_DO_BANCO = 3
 
 _CODIGO = re.compile(r"[\w./:@+-]{1,100}")
 
@@ -54,14 +54,15 @@ CREATE TABLE entradas (
     dia TEXT NOT NULL, canal TEXT NOT NULL, estado TEXT NOT NULL, quantas INTEGER NOT NULL,
     PRIMARY KEY (dia, canal, estado)
 ) STRICT, WITHOUT ROWID;
+-- `alegacao` é a ordem dela na mensagem. Vazia, o passo é da mensagem toda.
 CREATE TABLE eventos (
     run_id TEXT NOT NULL REFERENCES execucoes, etapa TEXT NOT NULL, codigo TEXT NOT NULL,
-    valor INTEGER NOT NULL
+    valor INTEGER NOT NULL, alegacao INTEGER
 ) STRICT;
 CREATE TABLE chamadas (
     run_id TEXT NOT NULL REFERENCES execucoes, etapa TEXT NOT NULL, servico TEXT NOT NULL,
     instrucao TEXT NOT NULL, tokens INTEGER NOT NULL, custo INTEGER, -- vazio: não se sabe
-    ms INTEGER NOT NULL, ok INTEGER NOT NULL
+    ms INTEGER NOT NULL, ok INTEGER NOT NULL, alegacao INTEGER
 ) STRICT;
 CREATE TABLE itens (
     run_id TEXT NOT NULL REFERENCES execucoes, ordem INTEGER NOT NULL, resultado TEXT NOT NULL,
@@ -203,7 +204,8 @@ class Registro:
         """Sem a chave, dá para corrigir uma checagem, mas não para guardar nada de ninguém."""
         self._chave = chave_de_pseudonimo.revelar().encode() if chave_de_pseudonimo else None
         os.close(os.open(caminho, os.O_CREAT | os.O_RDWR, 0o600))  # só o dono lê
-        self.banco = sqlite3.connect(caminho, isolation_level=None)
+        # Mais de uma linha de execução usa esta conexão, uma por vez: quem garante a fila é o núcleo (#102).
+        self.banco = sqlite3.connect(caminho, isolation_level=None, check_same_thread=False)
         self.banco.row_factory = sqlite3.Row
         # secure_delete sobrescreve o que foi apagado; sem WAL, não sobra cópia num segundo arquivo.
         for ajuste in ("secure_delete = ON", "journal_mode = DELETE", "foreign_keys = ON", "busy_timeout = 5000"):
@@ -324,8 +326,8 @@ class Registro:
         return mudou.rowcount == 1
 
     @_coleta
-    def evento(self, run_id: str, etapa: str, codigo: str, valor: int = 1) -> None:
-        self.banco.execute("INSERT INTO eventos VALUES (?, ?, ?, ?)", (run_id, etapa, _codigo(codigo), valor))
+    def evento(self, run_id: str, etapa: str, codigo: str, valor: int = 1, alegacao: int | None = None) -> None:
+        self.banco.execute("INSERT INTO eventos VALUES (?, ?, ?, ?, ?)", (run_id, etapa, _codigo(codigo), valor, alegacao))
 
     def codigos(self, run_id: str) -> list[str]:
         return [li["codigo"] for li in self.banco.execute("SELECT codigo FROM eventos WHERE run_id = ?", (run_id,))]
@@ -333,12 +335,12 @@ class Registro:
     @_coleta
     def chamada(
         self, run_id: str, etapa: str, servico: str, *, ms: int, ok: bool, custo: int | None = None,
-        instrucao: str = "-", tokens: int = 0,
+        instrucao: str = "-", tokens: int = 0, alegacao: int | None = None,
     ) -> None:  # fmt: skip
         """`custo` vazio é "não se sabe": a chamada falhou e pode ter sido cobrada."""
         self.banco.execute(
-            "INSERT INTO chamadas VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (run_id, etapa, _codigo(servico), _codigo(instrucao), tokens, custo, ms, int(ok)),
+            "INSERT INTO chamadas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_id, etapa, _codigo(servico), _codigo(instrucao), tokens, custo, ms, int(ok), alegacao),
         )
 
     # Gasto

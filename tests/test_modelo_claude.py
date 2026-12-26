@@ -4,6 +4,7 @@ import json
 import multiprocessing
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -180,6 +181,15 @@ def _tentar_abrir(arquivo, fila):
             fila.put("abriu")
     except BlockingIOError:
         fila.put("ocupada")
+
+
+def test_chamadas_juntas_nao_passam_do_teto(tmp_path):
+    """As alegações de uma mensagem são checadas ao mesmo tempo (#102). Cada uma reserva a sua vez, com número próprio."""
+    with Caixa(tmp_path / "c", 100) as caixa, ThreadPoolExecutor(20) as juntas:
+        pedidos = [juntas.submit(caixa.reservar, 10) for _ in range(20)]
+        feitas = [p.result() for p in pedidos if not p.exception()]
+    assert sorted(feitas) == list(range(1, 11)) and caixa.gasto == 100
+    assert {type(p.exception()) for p in pedidos} == {type(None), SemVerba}
 
 
 def test_dois_programas_nao_usam_a_mesma_caixa(tmp_path):

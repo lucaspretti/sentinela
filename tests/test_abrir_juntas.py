@@ -148,7 +148,7 @@ def test_abrir_juntas_nao_muda_o_que_e_aberto_nem_o_que_vale(tmp_path, semente):
 def test_pagina_que_nao_chega_a_tempo_nao_tira_a_resposta(mundo):
     """A abertura levou uma checagem a 206 segundos (dev-14). No produto, a pessoa receberia só o aviso de falha."""
     mundo.limites = replace(LIMITES, segundos_por_mensagem=45)  # tudo fica para concluir: não se espera por mais nenhuma
-    leitor = usar(mundo, [pagina(u) for u in TRES], segura=TRES[1:])
+    leitor = usar(mundo, [pagina(u) for u in TRES], segura=TRES[1:], demora=0.05)
     with travadas(leitor):
         r = mundo.perguntar()
         assert r.estado == "respondida" and "✅ Confirmado" in mundo.canal.textos[0]
