@@ -1,6 +1,6 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.3, 23/12/2026. Issues #20 e #21.
+Versão 0.4, 26/12/2026. Issues #20, #21 e #85.
 
 **Os controles que não dependem de modelo estão programados e testados** (#21): ver
 [`nucleo.md`](nucleo.md), inclusive o que não foi provado. Nada está em uso. O operador delegou as sete escolhas da seção 9,
@@ -184,7 +184,10 @@ As taxas ficam **sem número** até haver medição (#24).
 - No nível 3, quem escreve recebe: "O Sentinela está em pausa e não está checando mensagens
   agora." Nunca `inconclusivo`. No nível 4 nada é enviado, nem esse texto.
 - Mensagens recebidas durante a parada não ficam na fila.
-- **Parar é automático ou manual. Religar é sempre manual**, com causa registrada e teste novo.
+- **Parar é automático ou manual. Religar é sempre manual**, com causa registrada e teste novo. Liberar uma fonte suspensa segue a mesma
+  regra.
+- O comando só diz que parou depois de conferir que mexeu no arquivo certo. No ensaio de 26/12/2026, com o caminho errado, ele dizia que
+  tinha parado e o sistema continuava ligado ([#85](https://github.com/lucaspretti/sentinela/issues/85)).
 - A parada é ensaiada antes do piloto.
 
 Definir por escrito o que acontece quando o limite estoura, e quem age, é a recomendação de
@@ -246,4 +249,6 @@ ver o projeto.
   checagem publicada, já que o histórico de versões não se apaga.
 - Repetir os testes de comportamento com o modelo escolhido na #19. Com o modelo local, já rodaram.
 - Política de privacidade em texto público, depois da consulta jurídica.
-- Ensaio de parada e de correção antes de qualquer piloto.
+- Ensaio de parada e de correção com uma pessoa, antes de qualquer piloto. A parada foi ensaiada por um agente de IA em 26/12/2026, e o que
+  ele achou está corrigido. A correção ainda não tem comando
+  ([#86](https://github.com/lucaspretti/sentinela/issues/86)), então não dá para ensaiar.
