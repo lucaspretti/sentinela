@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from .conferencia import desarmar, em_linha
+from .evidencia import que_mais_prova
 from .registro import Mudanca, Versao
 from .tipos import Conclusao, Recusa, Trecho
 
@@ -107,11 +108,16 @@ def aviso(versoes: Sequence[Versao]) -> str:
     return texto.format(data=_data(max(v.checada_em for v in versoes)))
 
 
+def fonte_mostrada(item: Checada) -> Trecho:
+    """A única que aparece na resposta curta. As outras ficam no detalhe expandido."""
+    return que_mais_prova(item.fontes, item.versao.motivo, item.versao.alegacao)
+
+
 def _bloco(item: Item, com_nota: bool) -> str:
     if isinstance(item, NaoChecada):
         return f'Não checado: "{item.alegacao}"\n{item.razao}'
     v = item.versao
-    fonte = item.fontes[0]
+    fonte = fonte_mostrada(item)
     publicada = f", publicada em {_data(fonte.publicada_em)}" if fonte.publicada_em else ""
     linhas = [f'{ROTULOS[v.conclusao]}: "{v.alegacao}"', v.motivo, f"Fonte: {fonte.nome}{publicada}:", fonte.endereco]
     if m := _a_mais_seria(v):

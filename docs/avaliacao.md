@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.13, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.14, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1032,6 +1032,41 @@ A `dev-09` troca entre "enganoso" e "falso", com a mesma explicação certa. Já
 - **"Sem conclusão" também tem risco.** Num [estudo com manchetes políticas](https://arxiv.org/abs/2308.10800), quando a IA ficou em dúvida sobre uma manchete falsa, a crença nela subiu 9% (1,7% a 16,4%). Dizer
   "Falso" sem prova não é a saída: seria afirmar o que ninguém sabe. Se a pessoa entende o motivo, só o teste com gente responde ([contrato, seção 6](contrato-de-resposta.md#6-protocolo-de-avaliação-da-apresentação)).
 - **É um pedido ao modelo, não uma trava.** O código não sabe se a fonte tem a lista completa. Outro modelo precisa refazer o teste.
+
+## 23. O link que aparece prova o que o texto diz?
+
+Issue [#94](https://github.com/lucaspretti/sentinela/issues/94), 26/12/2026. A resposta curta mostra uma fonte só, e era a primeira que o modelo citou. Nada pedia ao modelo que pusesse a melhor na
+frente. Agora o código escolhe, pela [regra do contrato](contrato-de-resposta.md#4-duas-apresentações).
+
+Foram lidas as respostas já guardadas, sem chamar modelo nenhum. A pergunta era: quem recebe o motivo e abre só aquela página acha ali o que ele diz? Cada página citada recebeu uma de três notas: traz **tudo**,
+traz o **principal** (o fato que decide a conclusão, mas falta outro) ou **não** prova. O Claude leu uma vez, e outro agente do mesmo modelo leu de novo, sem ver as notas da primeira. Nenhum dos dois sabia qual link tinha
+saído, e as páginas vinham em ordem sorteada. O critério foi escrito antes da leitura. Onde as notas discordam, vale a mais baixa.
+
+São 114 checagens guardadas com a busca de verdade. Em 39, só havia uma página citada, e nada muda. As outras 75, de 38 frases, foram lidas.
+
+| Nas respostas com mais de uma página citada | Primeira citada (antes) | Oficial primeiro | A que mais prova (agora) |
+|---|---|---|---|
+| **O link não prova o que decide a conclusão** | 9 de 75 | 14 de 75 | 2 de 75 |
+| O mesmo, só pela primeira leitura | 8 de 75 | 13 de 75 | 1 de 75 |
+| O mesmo, só pela segunda leitura | 9 de 75 | 13 de 75 | 2 de 75 |
+| Outra página citada provava mais | 19 de 75 | 24 de 75 | 7 de 75 |
+| O link traz tudo o que o motivo diz | 34 de 75 | 33 de 75 | 40 de 75 |
+| Uma página oficial provava tanto quanto, e o link era outro | 2 de 75 | 0 de 75 | 8 de 75 |
+| Com páginas parecidas misturadas, o link não é de uma página do caso | 6 de 83 | 5 de 83 | 5 de 83 |
+
+A mesma frase aparece em várias respostas: os links que não provam eram de 4 frases e agora são de 2. O link mudou em 27 das 75: a nota subiu em 13, desceu em 1 e, nas outras, ficou igual. Links que provavam e deixaram de provar: 0.
+
+As duas leituras deram a mesma nota a 173 de 185 páginas, e concordaram em 179 se a página prova ou não.
+
+**O que isto vale**
+
+- **O link melhorou nestas respostas, e só isso foi mostrado.** A regra foi escolhida olhando para elas. Falta contar em respostas novas, na próxima medição.
+- **Pôr sempre a oficial na frente seria pior que não mexer.** Muita página oficial citada só fala do assunto.
+- **O preço:** em 8 respostas, uma página oficial tinha a mesma nota e o link foi outro. Nelas, a outra página trazia mais do motivo, pela conta de palavras.
+- **Os números 3 e 90% são escolha nossa.** Com pesos de 2 a 4 e folgas de 80% a 100%, de 1 a 4 links não provavam (`link.py variar`). Sem o peso, eram 5 ou 6.
+- **É uma conta de palavras.** Ela erra quando duas páginas usam os mesmos números para coisas diferentes: numa resposta sobre o Enamed, os "13 mil" da página escolhida eram os alunos de cursos com nota baixa, e não os que
+  tiraram nota baixa.
+- **Quem leu foi um modelo, duas vezes,** e só os trechos citados, não a página inteira.
 
 ## Limites
 

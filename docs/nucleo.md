@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.13, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88 e #91. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.14, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91 e #94. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -31,7 +31,7 @@ PDF, e os testes usam o `pytest`.
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
 | Escolha dos trechos | `evidencia.py` | O que o modelo lê cabe no limite de tokens, na ordem do que mais trata da alegação |
 | Conferência | `conferencia.py`, `numeros.py`, `tempo.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira. Em conclusão firme, todo número do motivo está em um trecho citado. Se a fonte é de bem antes do que a alegação conta, o modelo é avisado |
-| Resposta | `resposta.py` | Formato, fontes e aviso montados pelo código |
+| Resposta | `resposta.py`, `evidencia.py` | Formato, fontes e aviso montados pelo código. O link que aparece é o da página que mais traz o que o motivo diz ([regra](contrato-de-resposta.md#4-duas-apresentações)) |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
 | Registro | `registro.py` | Guarda a checagem, não a pessoa |
 | Painel e trilha | `indicadores.py`, `painel.py`, `trilha.py` | Só leem, e sem acesso às tabelas de pessoas ([`painel.md`](painel.md)) |
@@ -183,6 +183,9 @@ depois dos 70 anos.
   90 dias são bom senso, não vêm de fonte.
 - **Quem separa "não há registro" de "é falso" é o modelo.** A instrução diz a regra, mas o código não confere: ele não sabe se a fonte tem a lista completa ou se só
   falta exame. O que foi medido e o que não funcionou está na [seção 22](avaliacao.md#22-não-há-registro-não-é-falso).
+- **O link que aparece é escolhido por conta de palavras.** Em 75 respostas com mais de uma página citada, 2 links ainda não provavam o motivo; antes eram 9
+  ([seção 23](avaliacao.md#23-o-link-que-aparece-prova-o-que-o-texto-diz)). Uma página feita para enganar pode copiar as palavras da alegação e ganhar o link, se o modelo a citar. Repetir não ajuda, e
+  a oficial ganha no quase empate, mas isso não é uma trava.
 - **O STF recusa programas** (resposta 403). Não contornamos o bloqueio. Falta decidir como citar
   decisões dele, por cópia arquivada ou pelo texto que o serviço de busca devolver.
 - O endereço citado numa alegação aparece como `exemplo[.]com`, para não virar link na resposta. Uma

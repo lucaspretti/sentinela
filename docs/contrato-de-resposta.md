@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.9, rascunho de 26/12/2026. Issues #17, #20, #21, #80, #88 e #91.
+Versão 0.10, rascunho de 26/12/2026. Issues #17, #20, #21, #80, #88, #91 e #94.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas nem
 publicado. O formato está no código (`src/sentinela/resposta.py`), e um teste confere que os
 exemplos da seção 5 saem dele palavra por palavra.
@@ -62,6 +62,18 @@ seção 6 continua valendo.
 **Data da fonte na versão curta: decisão do operador (24/12/2026).** Só aparece quando a página
 informa. Quem lê percebe uma notícia velha mesmo que o modelo não perceba: na segunda medição da
 #24, uma reportagem de 2024 confirmou algo de 2026. Sem validação com pessoas.
+
+**Qual fonte aparece na versão curta (26/12/2026, #94).** Quem recebe só tem aquele link para conferir. Por isso quem escolhe
+é o código, nesta ordem, e não a ordem em que o modelo citou:
+
+1. **A página que mais traz o que o motivo diz.** Contam as palavras e os números que estão nos trechos citados dela, uma vez
+   cada. O que a alegação e o motivo dizem juntos pesa três vezes mais que o resto.
+2. **Entre páginas quase iguais, a de órgão oficial.** Quase igual é ter ao menos 90% da melhor nota.
+3. **Se nem assim der para separar,** a que o modelo citou primeiro.
+
+A página oficial que só fala do assunto não passa na frente de uma que prova. As outras fontes continuam no detalhe expandido.
+É uma conta de palavras: não garante que a página sustente a frase. O que foi medido está na
+[seção 23 da avaliação](avaliacao.md#23-o-link-que-aparece-prova-o-que-o-texto-diz).
 
 A versão curta não pode omitir nada que mude a leitura da conclusão. O "até duas
 frases" é ponto de partida para o teste, não um número validado.
@@ -291,6 +303,7 @@ preferida.
 | Separar correção, atualização e ajuste | [Código europeu de checadores, art. 3.3](https://efcsn.com/code-of-standards/): nota na mesma publicação, menos para erro só de escrita; explicação, se o erro muda a conclusão; nota de atualização para informação nova | É regra de conduta, não medida de efeito |
 | Contar o que estava errado, uma vez, e por quê | [The Debunking Handbook 2020](https://sciencelearning.umd.edu/files/2020/10/DebunkingHandbook2020.pdf), p. 12 e 13: dizer só que algo é falso não basta; citar o erro uma vez, junto da correção, ajuda; explicar por que estava errado sustenta a mudança por mais tempo | É um guia sobre boatos, não sobre um serviço que corrige a si mesmo |
 | Manter "inteligência artificial" na corrigida | [Regulamento europeu de IA, art. 50, § 4](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50): o aviso só é dispensado com revisão humana ou controle editorial **e** alguém com responsabilidade editorial | O artigo não diz se analisar um erro conta como revisão. O caminho prudente é avisar |
+| Mostrar a página que prova, e não a primeira citada | [Liu, Zhang e Liang, 2023](https://arxiv.org/abs/2304.09848), lido o resumo: em buscadores com IA, 74,5% das citações sustentavam a frase ligada a elas. Uma fonte real pode não ser a que prova | Buscadores em inglês. Não achei estudo que diga qual de vários links mostrar: a regra é nossa |
 | Não travar a ordem das partes | [Swire-Thompson et al. 2021](https://link.springer.com/article/10.1186/s41235-021-00346-6), DOI 10.1186/s41235-021-00346-6: o formato pesou pouco quando os ingredientes da correção estavam presentes | Correções em inglês, fora de mensageiros |
 
 Nenhum desses estudos testa o Sentinela. A comparação A contra B é uma pergunta em
