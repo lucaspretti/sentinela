@@ -1,3 +1,4 @@
+import socket
 import time
 from datetime import date
 
@@ -65,6 +66,37 @@ def test_servidor_que_goteja_nao_segura_o_leitor():
     pagina = {"publico.exemplo/": (200, HTML, b"<p>" + b"a" * 500)}
     assert motivo(paginas=pagina, demora=0.05, segundos_por_pagina=1) == "tempo_esgotado"
     assert time.monotonic() - inicio < 3
+
+
+def test_site_que_nao_atende_e_largado_logo():
+    """Três sites mudos seguravam a resposta por 45 segundos (#83). Conectar tem prazo próprio, menor que o da página."""
+    prazos = []
+
+    def conectar(ip, porta, prazo):
+        prazos.append(prazo)
+        raise TimeoutError
+
+    with Rede(NOMES) as rede:
+        rede.conectar = conectar
+        with pytest.raises(PaginaRecusada) as erro:
+            rede.leitor(segundos_para_conectar=2, segundos_por_pagina=9).ler("http://publico.exemplo/")
+    assert (prazos, erro.value.motivo) == ([2], "conexao_falhou")
+
+
+def test_quem_atende_logo_pode_demorar_para_mandar():
+    """O prazo de conectar acaba quando o site atende. Página lenta continua com o prazo dela."""
+    with Rede(NOMES, {"publico.exemplo/": (200, HTML, b"<p>oi")}, espera=1.3) as rede:
+        assert rede.leitor(segundos_para_conectar=1, segundos_por_pagina=9).ler("http://publico.exemplo/").texto == "oi"
+
+
+def test_site_que_atende_e_cala_na_cifra_tambem_e_largado():
+    """O servidor aceita a conexão, e nunca responde ao começo do TLS."""
+    inicio = time.monotonic()
+    with socket.create_server(("127.0.0.1", 0)) as calado, Rede(NOMES) as rede:
+        rede.conectar = lambda ip, porta, prazo: socket.create_connection(calado.getsockname(), prazo)
+        with pytest.raises(PaginaRecusada) as erro:
+            rede.leitor(segundos_para_conectar=1, segundos_por_pagina=9).ler("https://publico.exemplo/")
+    assert erro.value.motivo == "conexao_falhou" and time.monotonic() - inicio < 4
 
 
 def test_texto_revogado_nao_entra():
