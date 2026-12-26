@@ -23,7 +23,8 @@ uv run sentinela seguir 3f9a1c20 --banco sentinela.db
 
 Mostra um caso de ponta a ponta: cada chamada com modelo, versão, instrução, custo e tempo, o que foi
 barrado, a conclusão, as fontes, as correções e a entrega. Aceita o começo do id de uma checagem, de
-uma execução ou de um pedido. Não mostra quem perguntou.
+uma execução ou de um pedido. Não mostra quem perguntou. Se a mensagem tinha mais de uma alegação, cada passo começa
+com o número dela, como `[2]`, e os passos de cada uma ficam juntos: elas são checadas ao mesmo tempo (#102).
 
 Para ver o painel cheio, com números inventados:
 

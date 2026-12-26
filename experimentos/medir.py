@@ -179,7 +179,8 @@ def medir(
         r = nucleo.atender(mensagem)
         segundos = time.monotonic() - inicio
         checagens = [_checagem(registro, id_) for id_ in r.check_ids]
-        despejo = list(registro.despejar())
+        # As alegações são checadas juntas: aqui os passos de cada uma voltam a ficar em sequência.
+        despejo = sorted(registro.despejar(), key=lambda par: par[1].get("ordem") or par[1].get("alegacao") or 0)
         registro.fechar()
     return {
         "estado": r.estado,

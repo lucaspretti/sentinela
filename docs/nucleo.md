@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.16, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94, #96 e #99. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.17, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94, #96, #99 e #102. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -25,7 +25,7 @@ PDF, e os testes usam o `pytest`.
 | Aviso do canal | `avisos.py` | Só entra aviso com assinatura certa |
 | Entrada | `nucleo.py` | Uma resposta por mensagem, limite por pessoa, tamanho e idade máximos |
 | Filtro | `filtro.py` | Telefone, e-mail, documento, endereço, conta e chave saem antes do modelo |
-| Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado. Até seis páginas abrem juntas, nunca duas do mesmo site. Instagram, Facebook e Threads não são abertos: a Meta [proíbe programas](avaliacao.md#18-uma-entrada-só-frase-link-print-ou-loja) |
+| Leitura de páginas | `enderecos.py`, `leitura.py` | Só endereço público, conferido a cada redirecionamento; nada é executado. Até seis páginas de uma alegação abrem juntas, nunca duas do mesmo site, nem de alegações diferentes. Instagram, Facebook e Threads não são abertos: a Meta [proíbe programas](avaliacao.md#18-uma-entrada-só-frase-link-print-ou-loja) |
 | Leitura de PDF | `pdf.py`, `pdf_isolado.py` | Um por vez, em processo separado, com tempo, memória e páginas contados, sem as chaves do projeto |
 | Trechos | `texto.py`, `registro.py` | Texto visível guardado e cortado em trechos numerados. Página só de números não vale como fonte |
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
@@ -41,6 +41,13 @@ PDF, e os testes usam o `pytest`.
 o núcleo para de procurar, larga as páginas que ainda não abriram e conclui com as que já leu. Se não leu nenhuma, continua tentando até o fim.
 Se o tempo acaba sem nenhuma lida, sai o aviso de falha, e não "não achei fonte": o que faltou foi tempo. A trilha mostra `hora_de_concluir` e
 `largada`. Para voltar a abrir uma de cada vez, `paginas_ao_mesmo_tempo` em `config.py` passa a 1.
+
+**As alegações de uma mensagem são checadas ao mesmo tempo, até três** (#102). Cada uma tem as próprias buscas, páginas, trechos e contas. Só a espera
+por alguém de fora, que é a busca, o modelo ou o site, acontece junto. Todo o resto passa por uma fila, uma alegação de cada vez: o banco, a chave de
+parada e o teto de gasto. Por isso três pedidos juntos não passam do teto. Cada pedido reserva o pior caso, e se um não cabe enquanto outro está em
+andamento, ele espera a conta do outro antes de parar o sistema. Se uma alegação falha, as outras seguem. Se ela descobre que é para parar, ou
+dá um defeito, as outras não pedem mais nada, e a pessoa recebe um aviso só. Na trilha, cada passo começa com o número da alegação, como `[2]`. Para
+voltar a checar uma depois da outra, `alegacoes_ao_mesmo_tempo` em `config.py` passa a 1.
 
 **Resposta recusada na conferência volta uma vez ao modelo,** com o motivo da recusa. Se for um número sem trecho, ele vê a resposta que deu
 e qual número falta (59 de 61 consertadas no teste da [seção 13](avaliacao.md#13-conferir-os-números-antes-de-responder)).
@@ -238,8 +245,11 @@ depois dos 70 anos.
   ([contrato, seção 4.1](contrato-de-resposta.md#41-rótulos-ícones-e-aviso)).
 - Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa
   pedir exclusão, isso conflita com o histórico. Fica para a consulta jurídica (#20).
-- **Com três alegações demoradas, a última pode ficar sem checagem.** Elas são checadas uma depois da outra, e a primeira pode usar quase todo o
-  tempo. A resposta diz qual não deu. O tempo guardado para concluir vale para a alegação da vez, não para as seguintes.
+- **Uma alegação muito demorada ainda pode ficar sem checagem.** Ela não toma mais o tempo das outras, mas tem os mesmos 180 segundos. A resposta
+  diz qual não deu.
+- **Três pedidos juntos ao mesmo modelo ou à mesma busca podem demorar mais do que um.** Isso depende do fornecedor, que ainda não foi escolhido (#19), e
+  não foi medido. O ensaio usou tempos gravados. Se um fornecedor aceitar menos pedidos juntos, o número cai em `config.py`.
+- **Quando uma alegação para tudo, o que as outras já tinham pedido termina e é pago.** São no máximo dois pedidos, que já estavam dentro do teto.
 - **Página repetida por redirecionamento pode ser pedida duas vezes ao site.** Se o endereço curto e o final caem na mesma leva, os dois abrem, e só
   um vira fonte. Uma parada também só alcança a leva seguinte: as páginas que já estavam abrindo terminam, sem nada ser enviado.
 - Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos. As exceções são o prazo para um site atender, de 5 segundos,
@@ -270,6 +280,7 @@ depois dos 70 anos.
 | Comparar cada linha de tabela junto com o título e o nome das colunas, e só a mandar com eles (#76) | Shankar e Husain, *Evals for AI Engineers*, 2026: pôr o título do documento e da seção na frente de um pedaço que só diz "Tabela 2" ajuda a achá-lo. Chip Huyen, *AI Engineering*, na parte sobre melhorar a recuperação: um pedaço cortado perde o que diz do que ele trata | Dos 30 fatos, a prova chegava em 21 e passou a chegar em 26; só com a frase, foi de 14 para 21, e nenhum se perdeu. Dez dos onze fatos de tabela vêm do mesmo anuário. Em dois deles as consultas do Qwen4 ainda atrapalham; com as que o Neon fez na #75, a linha de Sergipe foi do lugar 2.000 e tantos para o 1º ou o 2º. Pontuar o pedaço inteiro com o título já tinha falhado, porque mistura várias linhas. Juntar a ordem da frase com a das consultas e dar menos peso às consultas foram testados e saíram: perdiam provas que já chegavam |
 | Largar em 5 segundos o site que não atende; quem atende tem os 15 da página (#83) | Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Variability of network delays": medir a demora real antes de escolher o prazo. Nygard, *Release It!*, 2018, cap. 5: demorou demais, desistir e seguir | Os 234 sites atenderam em até 1,8 segundo, contando o começo da cifra. Nos 60 endereços da frase com mais sites mudos, abrir páginas caiu de 466 para 205 segundos somados. [A conta](https://github.com/lucaspretti/sentinela/issues/83#issuecomment-8079869372) |
 | Abrir em levas de até seis páginas, uma por site, e entregar na ordem da busca (#99) | Manning, Raghavan e Schütze, *Introduction to Information Retrieval*, cap. 20: só uma conexão aberta por vez em cada site. Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Use of Response Time Metrics": mesmo em paralelo, o pedido espera a chamada mais lenta. Por isso há também a hora de parar | Uma leva espera a página mais lenta dela. Soltar a próxima assim que uma acaba pareceu melhor, mas na conta com os tempos medidos deu a mesma queda, com mais código, e em 4 de 87 checagens pediria outros endereços. [A conta](https://github.com/lucaspretti/sentinela/issues/99#issuecomment-8092200159) |
+| Checar juntas até três alegações da mesma mensagem, e deixar numa fila o que é de todas (#102) | [*Building effective agents*](https://www.anthropic.com/engineering/building-effective-agents), da Anthropic: partes que não dependem uma da outra podem ir ao mesmo tempo quando se quer rapidez. Casciaro e Mammino, *Node.js Design Patterns*, 4ª edição: fazer junto, mas com limite, para não esgotar o que é dividido. O [SQLite](https://www.sqlite.org/threadsafe.html) aceita que várias linhas de execução usem a mesma conexão, desde que nunca duas ao mesmo tempo | A fila é uma trava só, simples de conferir, e não custa tempo porque quase tudo é espera. Não achamos estudo sobre checar juntas as alegações de uma mesma mensagem. [A medição](avaliacao.md#26-checar-as-três-alegações-juntas-muda-a-resposta) usa tempos gravados |
 | Só os três primeiros trechos levam os vizinhos, e o que não tem relação não entra | Grainger, Turnbull e Irwin, *AI-Powered Search*, cap. 15: pedaço pequeno perde o contexto na borda. [*Context Length Alone Hurts*](https://arxiv.org/abs/2510.05381), 2025: texto comprido atrapalha mesmo com a prova presente | Dar contexto a todos parecia bom e tirava provas do lugar quando havia várias páginas. Reservar um espaço para cada página foi descartado antes de testar |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 
