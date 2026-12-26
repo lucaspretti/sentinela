@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.8, rascunho de 26/12/2026. Issues #17, #20, #21, #88 e #91.
+Versão 0.9, rascunho de 26/12/2026. Issues #17, #20, #21, #80, #88 e #91.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas nem
 publicado. O formato está no código (`src/sentinela/resposta.py`), e um teste confere que os
 exemplos da seção 5 saem dele palavra por palavra.
@@ -40,7 +40,8 @@ Cada regra é aprovada ou reprovada olhando a resposta e as fontes.
 - **R5.** `enganoso_por_contexto` separa o que é verdadeiro do que não se segue.
 - **R6.** `inconclusivo` diz o que se sabe, o que não se sabe e o que foi
   procurado. Não usa redação que sugira que a alegação é verdadeira ou falsa.
-- **R7.** Não encontrar não é negar: ausência de resultado não gera `contradito`.
+- **R7.** Não encontrar não é negar: ausência de resultado não gera `contradito`. Vale também quando é a fonte que diz
+  "não há registro". A exceção é quem teria de saber: a lista completa, ou o órgão que faz o registro.
 - **R8.** A resposta não julga quem enviou nem quem é citado.
 - **R9.** A resposta diz que foi feita por inteligência artificial e sem revisão humana. Se uma pessoa
   mudou algo, diz o que ela fez, quando e por quê, sem sugerir que ela revisou a checagem inteira.

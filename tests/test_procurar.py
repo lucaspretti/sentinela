@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import procurar
@@ -12,6 +13,7 @@ from modelo_pi import ModeloNaoRespondeu
 from sentinela.leitura import PaginaRecusada
 from sentinela.tipos import PedidoDeConclusao, RespostaDaBusca, SaidaDoModelo, Trecho
 
+RAIZ = Path(__file__).parent.parent
 DIA = date(2026, 12, 23)
 URL = "https://www.exemplo.gov.br/piso"
 TEXTO = "O valor mínimo do benefício passou de R$ 600 para R$ 691 em outubro de 2026."
@@ -268,3 +270,10 @@ def test_duas_versoes_da_instrucao_lado_a_lado():
     assert "| Esperado | v9 | v10 |" in saiu
     assert "| inconclusivo | 1 de 3 (2 contradito) | 1 de 1 |" in saiu
     assert "| inconclusivo | não medido | 1 de 1 |" in saiu
+
+
+def test_a_tabela_da_falta_de_registro_sai_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/procurar.py comparar, com os dois arquivos daqui (#80)."""
+    linhas = [li for nome in ("sem-registro", "sem-registro-final") for li in procurar.ler_linhas(RAIZ / f"experimentos/resultados/{nome}.jsonl")]
+    assert {li["conjunto"] for li in linhas} == {"desenvolvimento", "whatsapp"}  # nem a avaliação nem a reserva
+    assert procurar.versoes(linhas, procurar.corpus_de(linhas)).strip() in (RAIZ / "docs/avaliacao.md").read_text("utf-8")

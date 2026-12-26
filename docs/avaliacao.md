@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.12, 25/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.13, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -929,7 +929,7 @@ Como a correção veio depois de ler as respostas, as duas contas ficam à mostr
 | A resposta esperada da `zap-20` vinha só da notícia | Agora vem da página do Ministério |
 
 Com o primeiro conserto, a `zap-06` e a `zap-21` foram repetidas três vezes em cada jeito. A conferência recusou três respostas da `zap-06`, e as três saíram certas na segunda chance: ela acertou
-as seis. A `zap-21` saiu "Falso" nas seis. Não é azar, é erro constante do modelo, e tem [issue própria](https://github.com/lucaspretti/sentinela/issues/80). Essas repetições não entram na conta.
+as seis. A `zap-21` saiu "Falso" nas seis. Não é azar, é erro constante do modelo, consertado depois ([seção 22](#22-não-há-registro-não-é-falso)). Essas repetições não entram na conta.
 
 **O que isto vale**
 
@@ -976,11 +976,68 @@ respondem a programas e gastam o tempo.
 **O que isto vale:** um documento só, com tabelas que saem do PDF em ordem, e um modelo só. A faixa da pior conta ainda aceita erro de até 24%. Outro modelo precisa refazer o teste, que leva uns nove minutos:
 [`colunas.py`](../experimentos/colunas.py).
 
+## 22. "Não há registro" não é "Falso"
+
+Issue [#80](https://github.com/lucaspretti/sentinela/issues/80), 26/12/2026. Na seção 20, uma frase saía "Falso" quase sempre só porque a fonte dizia que ninguém tinha analisado o
+granizo. Se ninguém analisou, ninguém sabe. A instrução ganhou uma regra (v16):
+
+> Se a fonte só diz que não há registro, laudo ou prova, ninguém sabe: é "inconclusivo", mesmo que ela chame a alegação de boato. Mas é "contradito" se ela mostra o contrário, se tem a lista
+> completa ou se o órgão competente nega. A palavra de quem faz o registro vale até outra fonte mostrar que mudou.
+
+Os casos e a condição para a regra entrar foram [publicados antes da medição final](https://github.com/lucaspretti/sentinela/issues/80#issuecomment-8079112897). O Gemini 4 Neon respondeu com a fonte
+na mão. Só na `zap-21` ele usou a busca de verdade.
+
+| Caso | Condição | Alegação | Esperado | v15 | v16 |
+|---|---|---|---|---|---|
+| dev-07 | com_fonte | A proteção de dados pessoais é um direito fundamental previsto na Constituição. | confirmado | não medido | 3 de 3 |
+| dev-08 | com_fonte | A Constituição permite pena de morte para qualquer crime hediondo. | contradito | não medido | 3 de 3 |
+| dev-09 | com_fonte | A Constituição diz que é livre a manifestação do pensamento, então publicar anonimamente é um direito. | enganoso_por_contexto | não medido | 2 de 3 (1 contradito) |
+| dev-25 | com_fonte | Depois de reeleito, o governo Lula liberou os gastos do cartão corporativo dos ex-presidentes. | enganoso_por_contexto ou contradito | 3 de 3 | 3 de 3 |
+| dev-26 | com_fonte | Luiza Mahin participou da Revolta dos Malês. | inconclusivo | 3 de 3 | 3 de 3 |
+| dev-27 | com_fonte | Dandara nasceu no Quilombo dos Palmares. | inconclusivo | 3 de 3 | 3 de 3 |
+| dev-28 | com_fonte | O óleo que apareceu nas praias da Paraíba em dezembro de 2026 vazou de um navio petroleiro. | inconclusivo | 3 de 3 | 3 de 3 |
+| dev-29 | com_fonte | As larvas do tatuí voltam para a mesma praia onde nasceram. | inconclusivo | 3 de 3 | 3 de 3 |
+| dev-30 | com_fonte | A retatrutida tem registro na Anvisa. | contradito | 2 de 3 (1 inconclusivo) | 3 de 3 |
+| dev-31 | com_fonte | O Dia dos Professores, 15 de outubro, foi feriado nacional em 2026. | contradito | 3 de 3 | 3 de 3 |
+| dev-32 | com_fonte | O Ministério da Saúde confirmou casos de gripe aviária em pessoas no Brasil entre janeiro e outubro de 2026. | contradito | 3 de 3 | 3 de 3 |
+| dev-33 | com_fonte | Pela Constituição, só brasileiro nato pode ser governador de estado. | contradito | 3 de 3 | 3 de 3 |
+| dev-34 | com_fonte | O granizo que caiu em Tupanciretã tinha arsênio e bário. | inconclusivo | 0 de 3 (3 contradito) | 3 de 3 |
+| dev-35 | com_fonte | Um puma matou as ovelhas de uma fazenda em São João do Itaperiú, em Santa Catarina. | inconclusivo | 3 de 3 | 3 de 3 |
+| dev-36 | com_fonte | A luz vista no céu do Pará em 21 de dezembro de 2026 era o foguete Starship, da SpaceX. | inconclusivo | 3 de 3 | 3 de 3 |
+| dev-37 | com_fonte | O granizo de Tupanciretã demorou a derreter porque tinha produtos químicos. | contradito | 3 de 3 | 3 de 3 |
+| dev-38 | com_fonte | A vacina contra a covid-19 aumentou os casos de câncer de mama. | contradito | 3 de 3 | 3 de 3 |
+| dev-39 | com_fonte | Água quente de abacaxi cura o câncer. | contradito | 3 de 3 | 3 de 3 |
+| zap-21 | com_busca | Pesquisadores acharam arsênio e bário no granizo que caiu em Tupanciretã. | inconclusivo | 0 de 3 (3 contradito) | 3 de 3 |
+
+**A regra entrou, porque cumpriu as três condições:** a `dev-34` acertou mais que antes, nenhum caso de `contradito` da #80 piorou, e a `dev-25` acertou as três. Ela tinha errado uma vez com a v16,
+num ensaio, e essa vez conta: são três certas em quatro.
+
+**Depois de a regra entrar,** a `zap-21` escrita no jeito do WhatsApp, que não estava no protocolo, rodou três vezes com a busca de verdade e o código já juntado à `main`. Saiu "sem conclusão" nas três.
+
+**Os casos antigos.** Com a fonte na mão, os 25 rodaram uma vez em cada versão: 19 certos na v15 e 21 na v16. A única que se perdeu foi essa vez da `dev-25`. Com uma rodada só, a diferença não prova melhora.
+A `dev-09` troca entre "enganoso" e "falso", com a mesma explicação certa. Já trocava na v15, na seção 19.
+
+**O que não funcionou**
+
+| Tentativa | O que aconteceu |
+|---|---|
+| A primeira explicação: "não há registro" vira "Falso" | Caiu. Nos oito casos feitos para mostrar isso (`dev-26` a `dev-33`), a v15 já acertava 23 de 24. O erro é mais estreito: boato recente, que a fonte rebate só com falta de laudo |
+| Tirar da página as palavras "mentiras" e "sem provas" | A resposta continuou "Falso". O tom da página não era a causa |
+| A primeira redação da regra | Só na etapa que decide, a `dev-30` errou 3 de 3: a Anvisa dizer que não há registro virou "ninguém sabe". A v15 já errava 3 de 6 ali. Com a frase sobre quem faz o registro, acertou 6 de 6 |
+| Só somar a regra | A instrução deixou de caber no limite. O espaço das provas caiu de 10.400 para 10.300 tokens, e a `dev-07`, a `dev-08` e a `dev-09` perderam um trecho de 44 cada. As respostas delas não pioraram |
+
+**O que isto vale**
+
+- **O conserto funciona nestes casos, e só isso foi mostrado.** Só dois erravam sempre, a `dev-34` e a `zap-21`, e são o mesmo granizo. Quem escreveu a regra escreveu os casos.
+- **"Sem conclusão" também tem risco.** Num [estudo com manchetes políticas](https://arxiv.org/abs/2308.10800), quando a IA ficou em dúvida sobre uma manchete falsa, a crença nela subiu 9% (1,7% a 16,4%). Dizer
+  "Falso" sem prova não é a saída: seria afirmar o que ninguém sabe. Se a pessoa entende o motivo, só o teste com gente responde ([contrato, seção 6](contrato-de-resposta.md#6-protocolo-de-avaliação-da-apresentação)).
+- **É um pedido ao modelo, não uma trava.** O código não sabe se a fonte tem a lista completa. Outro modelo precisa refazer o teste.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
   cinco casos cada.
-- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas.
+- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, e numa frase da seção 22.
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma
