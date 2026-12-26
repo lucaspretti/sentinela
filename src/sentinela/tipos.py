@@ -86,6 +86,14 @@ class Trecho:
 
 
 @dataclass(frozen=True)
+class PaginaDoLink:
+    """O que o modelo recebe da página que a pessoa mandou."""
+
+    texto: str = field(repr=False)
+    publicada_em: date | None = None
+
+
+@dataclass(frozen=True)
 class SaidaDoModelo:
     """`conteudo` é o JSON que o modelo devolveu. Ninguém confia nele antes da conferência."""
 
@@ -142,7 +150,7 @@ class ModeloQueEntende(Protocol):
     custo_maximo: int
 
     def entender(
-        self, texto: str, paginas: Sequence[str], referencia: date, sem_quando: SemQuando | None = None
+        self, texto: str, paginas: Sequence[PaginaDoLink], referencia: date, sem_quando: SemQuando | None = None
     ) -> SaidaDoModelo: ...
 
 

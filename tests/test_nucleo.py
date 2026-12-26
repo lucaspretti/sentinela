@@ -13,6 +13,7 @@ from sentinela.config import Limites
 from sentinela.leitura import PaginaRecusada
 from sentinela.parada import Nivel
 from sentinela.texto import da_noticia, tokens_estimados
+from sentinela.tipos import PaginaDoLink
 
 INCERTA = {**BOA, "conclusao": "inconclusivo", "motivo": "A fonte não informa.", "novas_consultas": ["outra busca"]}
 
@@ -305,9 +306,9 @@ def test_link_que_nao_abriu_tambem_nao_vira_fonte_depois(mundo):
 @pytest.mark.parametrize(
     ("mensagem", "paginas", "so_o_link"),
     [
-        ("[link 1]", ["texto"], True),
-        ("olha isso [link 1]", ["texto"], True),
-        ("[link 1] É verdade que o piso subiu?", ["texto"], False),
+        ("[link 1]", [PaginaDoLink("texto")], True),
+        ("olha isso [link 1]", [PaginaDoLink("texto")], True),
+        ("[link 1] É verdade que o piso subiu?", [PaginaDoLink("texto")], False),
         ("O piso subiu para R$ 691.", [], False),
         ("[link 1]", [], False),
     ],
@@ -327,6 +328,37 @@ def test_a_noticia_vem_antes_do_menu(mundo):
 
 
 DE_2020 = date(2020, 6, 29)
+
+
+def test_o_modelo_recebe_a_data_da_pagina_do_link(mundo):
+    """No texto da página, ela às vezes não aparece, e "a partir de hoje" passava por hoje mesmo (#97)."""
+    mundo.usar_paginas(pagina(), pagina(BOATO, "O litro sobe a partir de hoje.", publicada_em=DE_2020))
+    mundo.perguntar(BOATO)
+    assert [p.publicada_em for p in mundo.modelo.do_link] == [DE_2020]
+
+
+@pytest.mark.parametrize(
+    ("dia", "titulo"),
+    [
+        (DE_2020, "Página do link 1, publicada em 29/06/2020, 6 anos e 5 meses antes da data de referência:\ntexto"),
+        (HOJE.date(), "Página do link 1, publicada em 23/12/2026, no dia de referência:\ntexto"),
+        (HOJE.date() + timedelta(days=1), "Página do link 1:\ntexto"),  # data errada, ou de depois: não diz nada
+        (None, "Página do link 1:\ntexto"),
+    ],
+)
+@pytest.mark.parametrize("mensagem", ["[link 1]", "[link 1] É verdade que o piso subiu?"])
+def test_a_data_vai_junto_da_pagina_e_dentro_dos_dados(mensagem, dia, titulo):
+    pedido = instrucoes.pedir_entendimento(mensagem, [PaginaDoLink("texto", dia)], HOJE.date())
+    assert f"\n\n{titulo}\n</dados-" in pedido
+    assert "texto" not in repr(PaginaDoLink("texto", dia))
+
+
+def test_so_a_afirmacao_tirada_da_pagina_ganha_a_data():
+    """A frase que a pessoa escreveu continua com as palavras dela."""
+    so_link, com_frase = (instrucoes.pedir_entendimento(m, [PaginaDoLink("texto", DE_2020)], HOJE.date()) for m in ("[link 1]", "[link 1] É verdade que o piso subiu hoje?"))
+    assert "o mês e o ano em que aconteceu" in so_link and "o mês e o ano em que aconteceu" not in com_frase
+
+
 AVISO_DE_2020 = "Atenção: a página deste link é de 29/06/2020.\n\n"
 
 

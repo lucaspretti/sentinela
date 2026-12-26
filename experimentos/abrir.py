@@ -31,7 +31,7 @@ from relatar import ler_linhas, tabela
 
 from sentinela.config import Limites
 from sentinela.leitura import LeitorSeguro, PaginaRecusada
-from sentinela.tipos import Pagina, PedidoDeConclusao, RespostaDaBusca, ResultadoDeBusca, SaidaDoModelo
+from sentinela.tipos import Pagina, PaginaDoLink, PedidoDeConclusao, RespostaDaBusca, ResultadoDeBusca, SaidaDoModelo
 
 RESULTADOS = Path(__file__).with_name("resultados")
 GUARDADO = RESULTADOS / "abrir.jsonl"
@@ -56,7 +56,7 @@ class ModeloQueRepete:
     def _dizer(self, conteudo: dict) -> SaidaDoModelo:
         return SaidaDoModelo(self.versao, conteudo, tokens=0, custo=0, instrucao="")
 
-    def entender(self, texto: str, paginas: Sequence[str], referencia: date, falta: object = None) -> SaidaDoModelo:
+    def entender(self, texto: str, paginas: Sequence[PaginaDoLink], referencia: date, falta: object = None) -> SaidaDoModelo:
         return self._dizer({"alegacoes": [{"texto": self.alegacao, "consultas": list(self.consultas[:2])}], "recusa": None})
 
     def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:

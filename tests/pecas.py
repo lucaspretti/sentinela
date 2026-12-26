@@ -71,7 +71,8 @@ class ModeloFalso:
         return SaidaDoModelo(self.versao, resposta, tokens=500, custo=self.custo_maximo, instrucao="v1")
 
     def entender(self, texto, paginas, referencia, sem_quando=None):
-        self.recebido += [texto, *paginas]
+        self.recebido += [texto, *(p.texto for p in paginas)]
+        self.do_link = list(paginas)
         self.sem_quando.append(sem_quando)
         self.data_ao_entender = referencia
         return self._proxima(self.entendimentos)
