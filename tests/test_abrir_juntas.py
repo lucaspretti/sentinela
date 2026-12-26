@@ -12,6 +12,7 @@ from rede import Rede
 
 from sentinela import leitura, pdf, resposta
 from sentinela.config import Limites
+from sentinela.enderecos import host_de
 from sentinela.leitura import PaginaRecusada
 from sentinela.parada import Nivel
 
@@ -75,7 +76,7 @@ def test_nunca_duas_paginas_do_mesmo_site(mundo, casa):
     """Com ou sem o `www`, é o mesmo servidor atendendo."""
     leitor = usar(mundo, [pagina("https://exemplo.org/a"), pagina(TRES[0]), pagina(f"{casa}b"), pagina(f"{casa}c")], demora=0.02)
     mundo.perguntar()
-    do_site = [[u for u in juntas if "//exemplo.org" in u or "www.exemplo.org" in u] for juntas in leitor.juntas]
+    do_site = [[u for u in juntas if host_de(u) in {"exemplo.org", "www.exemplo.org"}] for juntas in leitor.juntas]
     assert max(map(len, do_site)) == 1 and len(leitor.abertas) == 4
     assert max(map(len, leitor.juntas)) == 2
 
