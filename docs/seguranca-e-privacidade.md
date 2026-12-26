@@ -1,6 +1,6 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.4, 26/12/2026. Issues #20, #21 e #85.
+Versão 0.5, 26/12/2026. Issues #20, #21, #85 e #86.
 
 **Os controles que não dependem de modelo estão programados e testados** (#21): ver
 [`nucleo.md`](nucleo.md), inclusive o que não foi provado. Nada está em uso. O operador delegou as sete escolhas da seção 9,
@@ -128,7 +128,8 @@ no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede.
 ## 6. Correção e contestação
 
 **Quem analisa é uma pessoa.** O sistema não tem revisão humana antes de publicar. Contestação
-é outra coisa: julgar se o próprio sistema errou não pode ficar com ele.
+é outra coisa: julgar se o próprio sistema errou não pode ficar com ele. Os passos 1 a 4 têm comando:
+[Corrigir uma resposta](nucleo.md#corrigir-uma-resposta). Receber por e-mail, avisar e publicar a lista ainda são manuais.
 
 1. **Receber:** e-mail ou formulário, indicado na página de cada checagem e no perfil do canal.
    Registrar data e o que foi apontado.
@@ -136,7 +137,7 @@ no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede.
    e a página mostra "em revisão".
 3. **Decidir pela evidência**, não pelo número de pedidos nem por quem pede. Quem analisa vê
    primeiro a alegação, as fontes e o erro apontado, registra uma avaliação, e só depois vê quem
-   pediu.
+   pediu e quantos pediram.
 4. **Corrigir:** nova versão ligada à anterior, com nota que diz o que estava errado, o correto
    e por que aconteceu. A versão antiga continua visível, marcada.
 5. **Avisar no mesmo canal** quem recebeu, se a pessoa pediu para ser avisada.
@@ -249,6 +250,6 @@ ver o projeto.
   checagem publicada, já que o histórico de versões não se apaga.
 - Repetir os testes de comportamento com o modelo escolhido na #19. Com o modelo local, já rodaram.
 - Política de privacidade em texto público, depois da consulta jurídica.
-- Ensaio de parada e de correção com uma pessoa, antes de qualquer piloto. A parada foi ensaiada por um agente de IA em 26/12/2026, e o que
-  ele achou está corrigido. A correção ainda não tem comando
-  ([#86](https://github.com/lucaspretti/sentinela/issues/86)), então não dá para ensaiar.
+- [Ensaio de parada e de correção com uma pessoa](nucleo.md#ensaio-com-uma-pessoa), antes de qualquer piloto. Um agente de IA ensaiou a
+  parada em 26/12/2026, e o que ele achou está corrigido.
+- Decidir o aviso das respostas corrigidas por uma pessoa ([#88](https://github.com/lucaspretti/sentinela/issues/88)).

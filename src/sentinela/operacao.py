@@ -9,7 +9,12 @@
     sentinela painel --banco sentinela.db --saida painel.html --parada parada.json
     sentinela seguir <começo do id> --banco sentinela.db
 
-Religar e liberar perguntam quem é, a causa e o teste novo, e só funcionam com uma pessoa no terminal.
+    sentinela contestar <palavras da alegação ou começo do id> --banco sentinela.db
+    sentinela contestacoes --banco sentinela.db
+    sentinela analisar [começo do id] --banco sentinela.db
+
+Religar e liberar perguntam quem é, a causa e o teste novo. Eles, contestar e analisar só funcionam
+com uma pessoa no terminal.
 """
 
 from __future__ import annotations
@@ -21,14 +26,22 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import indicadores, painel, trilha
+from . import indicadores, painel, revisao, trilha
 from .config import FUSO
 from .enderecos import EnderecoRecusado
 from .parada import ChaveDeParada, Nivel, anotar, gravar_arquivo, host_da_fonte, ler_arquivo, so_eu, tirado
+from .registro import Registro
+from .segredos import do_ambiente
+
+CHAVE_DE_PSEUDONIMO = "SENTINELA_CHAVE_DE_PSEUDONIMO"
 
 
 def ha_pessoa_no_terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def agora_aqui() -> datetime:
+    return datetime.now(ZoneInfo(FUSO))
 
 
 def problema(caminho: Path) -> str:
@@ -172,6 +185,33 @@ def _chave(op: argparse.Namespace) -> int:
     return 0
 
 
+def _revisao(op: argparse.Namespace) -> int:
+    """Contestar, listar e analisar. A lista não muda nada, e por isso não exige pessoa."""
+    if op.comando != "contestacoes" and not ha_pessoa_no_terminal():
+        print(f"{op.comando.capitalize()} exige uma pessoa no terminal.", file=sys.stderr)
+        return 2
+    registro = None
+    try:
+        registro = Registro.existente(op.banco, do_ambiente(CHAVE_DE_PSEUDONIMO))
+        hoje = agora_aqui().date()
+        if op.comando == "contestar":
+            revisao.contestar(registro, " ".join(op.alegacao), hoje)
+        elif op.comando == "contestacoes":
+            revisao.listar(registro, hoje)
+        else:
+            revisao.analisar_uma(registro, op.id, hoje)
+    except (revisao.Desistiu, EOFError, KeyboardInterrupt):
+        print("\nParou aqui. Nada foi publicado, e o que estava fora do ar continua fora.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, sqlite3.Error) as erro:
+        print(f"NÃO DEU: {erro}", file=sys.stderr)
+        return 1
+    finally:
+        if registro:
+            registro.fechar()
+    return 0
+
+
 def principal(argumentos: list[str] | None = None) -> int:
     leitor = argparse.ArgumentParser(prog="sentinela", description="Operação do Sentinela.")
     comandos = leitor.add_subparsers(dest="comando", required=True)
@@ -193,7 +233,20 @@ def principal(argumentos: list[str] | None = None) -> int:
     comando = comandos.add_parser("seguir", help="mostra um caso de ponta a ponta, sem dizer de quem")
     comando.add_argument("id", help="começo do id da checagem, da execução ou do pedido")
     comando.add_argument("--banco", type=Path, required=True)
+    for nome, ajuda in (
+        ("contestar", "registra um erro apontado, e pode tirar a checagem do ar"),
+        ("contestacoes", "lista as abertas, da mais antiga para a mais nova"),
+        ("analisar", "mostra um caso, e mantém ou corrige a resposta"),
+    ):
+        comando = comandos.add_parser(nome, help=ajuda)
+        comando.add_argument("--banco", type=Path, required=True)
+        if nome == "contestar":
+            comando.add_argument("alegacao", nargs="+", help="palavras da alegação, ou o começo do id da checagem")
+        if nome == "analisar":
+            comando.add_argument("id", nargs="?", default="", help="começo do id da contestação; sem isto, escolha na lista")
     op = leitor.parse_args(argumentos)
+    if op.comando in ("contestar", "contestacoes", "analisar"):
+        return _revisao(op)
     if op.comando in ("painel", "seguir"):
         try:
             print(_painel(op) if op.comando == "painel" else trilha.seguir(op.banco, op.id))

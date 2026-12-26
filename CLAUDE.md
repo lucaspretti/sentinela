@@ -19,7 +19,7 @@ Clone de trabalho: `/Volumes/1TB/GitHub/sentinela`.
 | `docs/design.md` | Design do produto: regras de honestidade, núcleo de verificação, o que a evidência permite afirmar, rastreabilidade, dashboard, teste de impacto |
 | `docs/contrato-de-resposta.md` | Rascunho do contrato de resposta, exemplos e protocolo de teste da apresentação (#17) |
 | `docs/politica-de-fontes.md` e `docs/corpus/` | Política de fontes e corpus de referência, com conjuntos separados (#18) |
-| `docs/nucleo.md` | O código: caminho de uma mensagem, como operar a parada, o que foi provado, limites e fontes das decisões (#21) |
+| `docs/nucleo.md` | O código: caminho de uma mensagem, como operar a parada e corrigir uma resposta, o que foi provado, limites e fontes das decisões (#21) |
 | `docs/painel.md` | Painel interno, trilha de um caso e a conta de cada número (#22) |
 | `docs/avaliacao.md` e `experimentos/` | O que foi medido com um modelo local, os erros achados e como refazer (#24) |
 | `docs/arquitetura.md` | Arquitetura (fluxo aprovado), orçamento e modelos do protótipo (à espera de decisão) (#19) |

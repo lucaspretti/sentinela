@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.9, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83 e #85. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.10, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83, #85 e #86. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -91,6 +91,49 @@ próximo processo também começa parado, e o histórico volta quando alguém re
 O banco tem um número de versão. Um banco de outra versão é recusado; ainda não há conversão, porque
 não existe banco em uso.
 
+## Corrigir uma resposta
+
+```bash
+uv run sentinela contestar 70 anos obrigado votar --banco sentinela.db
+uv run sentinela contestacoes --banco sentinela.db
+uv run sentinela analisar --banco sentinela.db
+```
+
+1. **`contestar`** registra o erro apontado. Escreva palavras da alegação, ou cole a mensagem: a resposta que a pessoa recebeu não traz
+   número. O comando pergunta o que está errado, se ela mandou prova e se a checagem sai do ar já.
+2. **`contestacoes`** lista as abertas, com o prazo de cada uma. A mais antiga vem primeiro.
+3. **`analisar`** mostra a alegação, os trechos numerados e o erro apontado. Escreva a sua avaliação e diga se o erro procede. Se não procede,
+   a resposta volta a circular. Se procede, o comando pergunta o que muda, mostra a resposta nova inteira e só publica quando você digita
+   `CORRIGIR`.
+
+**Quem pediu, e quantas pessoas pediram, só aparece depois da decisão.** Os avisos são por sua conta: o Sentinela mostra para quem responder,
+mas não envia nada.
+
+- Para citar uma fonte nova, cole o endereço quando o comando pedir. Ele abre a página e mostra os trechos mais ligados ao assunto. O
+  endereço que a pessoa mandou como prova não é aberto sozinho.
+- Enter mantém o que já estava. Parar no meio não publica nada, e a checagem que estava fora do ar continua fora.
+- A correção vale para a mesma alegação, palavra por palavra. A mesma ideia escrita de outro jeito é checada de novo, do zero (#15).
+- Se uma fonte citada estiver suspensa, a versão corrigida não é usada.
+- O contato de quem pediu só é guardado com a chave do servidor na variável `SENTINELA_CHAVE_DE_PSEUDONIMO`. Sem ela, o comando avisa e
+  funciona do mesmo jeito.
+
+## Ensaio com uma pessoa
+
+Pedido pela #20 antes de qualquer piloto. Tudo é inventado, e nada sai do computador. Siga só esta página e anote onde travou.
+
+| Passo | Comando | O que precisa aparecer |
+|---|---|---|
+| 1 | `uv run python tests/demonstracao.py --ensaio ~/ensaio-sentinela` | `Pronto` |
+| 2 | `uv run sentinela parar --arquivo ~/ensaio-sentinela/parada.json --causa ensaio` | `nível 3 (respostas) ensaio` |
+| 3 | O mesmo, com o nome do arquivo errado: `parda.json` | `NÃO PAROU` |
+| 4 | `uv run sentinela religar --arquivo ~/ensaio-sentinela/parada.json` | `nível 0 (ligado)` |
+| 5 | `uv run sentinela contestar 70 anos obrigado votar --banco ~/ensaio-sentinela/sentinela.db` | `Fora do ar` e o prazo |
+| 6 | `uv run sentinela analisar --banco ~/ensaio-sentinela/sentinela.db` | A resposta nova, com `Confirmado`, e depois `Corrigida` |
+| 7 | `uv run sentinela contestacoes --banco ~/ensaio-sentinela/sentinela.db` | `Nenhuma contestação aberta` |
+
+O erro está no passo 5: a resposta disse que votar é obrigatório para todos. A Constituição, no trecho mostrado, diz que é facultativo
+depois dos 70 anos.
+
 ## O que foi provado
 
 - Os 32 casos `estrutural` de [`corpus/adversarial.jsonl`](corpus/adversarial.jsonl) têm um teste
@@ -119,11 +162,11 @@ não existe banco em uso.
   local, está em [`avaliacao.md`](avaliacao.md).
 - Que outro modelo resiste aos 9 casos de `comportamento` como o modelo local. Cada troca repete o teste.
 - O envio real, o servidor que recebe os avisos e o uso por muitas pessoas ao mesmo tempo (#23).
-- O ensaio de parada e de correção com uma pessoa, que a #20 pede antes de qualquer piloto. Em 26/12/2026, um agente de IA ensaiou a
+- O [ensaio com uma pessoa](#ensaio-com-uma-pessoa), que a #20 pede antes de qualquer piloto. Em 26/12/2026, um agente de IA ensaiou a
   parada seguindo só este manual e achou cinco falhas, já corrigidas
-  ([#85](https://github.com/lucaspretti/sentinela/issues/85)). Ele não substitui a pessoa: não estava com pressa e não pode religar.
-- Corrigir uma resposta seguindo um manual. As regras existem e têm teste, mas ainda não há comando
-  ([#86](https://github.com/lucaspretti/sentinela/issues/86)).
+  ([#85](https://github.com/lucaspretti/sentinela/issues/85)). A correção não tinha comando, e agora tem
+  ([#86](https://github.com/lucaspretti/sentinela/issues/86)). Ele não substitui a pessoa: não estava com pressa, e os comandos que decidem
+  recusam funcionar sem alguém no terminal.
 
 ## Limites conhecidos
 
@@ -172,6 +215,9 @@ não existe banco em uso.
   mensagem que já saiu.
 - Parar um **tema** ainda não existe, só uma fonte, uma checagem ou o sistema.
 - O registro permite guardar quem pediu aviso de correção, mas nada envia esse aviso ainda.
+- **A resposta corrigida ainda diz "sem revisão humana",** mas quem corrige é uma pessoa. O texto do aviso é decisão do operador
+  ([#88](https://github.com/lucaspretti/sentinela/issues/88)).
+- A nota da correção fica guardada e aparece em `sentinela seguir`, mas não na resposta. A lista pública de correções ainda não existe.
 - Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa
   pedir exclusão, isso conflita com o histórico. Fica para a consulta jurídica (#20).
 - Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos. A exceção é o prazo para um site atender, de 5 segundos,
