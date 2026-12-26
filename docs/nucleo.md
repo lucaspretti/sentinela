@@ -190,7 +190,8 @@ depois dos 70 anos.
 - **Num link sozinho, o modelo escolhe o que checar.** Nem sempre é o título. A data da página não vai para esse pedido, e não
   fez falta: com o Neon, a pergunta tirada de notícia velha já disse o ano em 32 de 34 vezes
   ([medição](avaliacao.md#27-a-pergunta-tirada-de-uma-notícia-velha-diz-de-quando-é-o-fato)). Sobra um defeito: notícia velha e verdadeira, mandada só com o
-  link, às vezes sai "Enganoso" ([#104](https://github.com/lucaspretti/sentinela/issues/104)). O aviso com a data da página é do código e sai antes da resposta.
+  link, às vezes sai "Enganoso": 4 de 38 respostas. Um conserto zerou isso e não entrou, porque não cumpriu toda a regra publicada
+  ([medição](avaliacao.md#28-dizer-a-data-da-página-conserta-o-selo-da-notícia-velha), [#109](https://github.com/lucaspretti/sentinela/issues/109)). O aviso com a data da página é do código e sai antes da resposta.
 - **O aviso de página antiga depende da data que a página informa.** Sem data, não há aviso, e PDF nunca tem. Uma página de má-fé pode dizer uma
   data nova. Em 28 páginas com mais de 90 dias, saiu em 24; em 44 mais novas, em nenhuma ([medição](avaliacao.md#24-o-aviso-de-página-antiga-sai-quando-devia)).
   O prazo fica em `tempo.py`, e para desligar basta `nucleo.py` não preencher `links_antigos`. O texto

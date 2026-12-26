@@ -85,6 +85,13 @@ uv run python experimentos/alegacoes.py relatar
 uv run python experimentos/velhas.py relatar
 ```
 
+A etapa `selo` checa o link sozinho de página antiga com duas versões da instrução. A primeira leitura do link, as buscas e as páginas são as mesmas
+para as duas: o que a busca trouxe fica em `cache/provas/`, fora do Git. O arquivo é um só, e cada versão roda da cópia de trabalho dela:
+
+```bash
+uv run python experimentos/velhas.py relatar --etapa selo
+```
+
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
 ## Checar qualquer coisa que chegar
@@ -274,7 +281,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `idade.py` | Compara a data que o leitor achou na página com a que está no endereço dela, e conta quando o aviso de página antiga sairia. Não chama modelo |
 | `abrir.py` | Repete checagens gravadas abrindo as páginas uma de cada vez e em levas, e compara o que foi lido e o tempo. Não chama modelo nem busca |
 | `alegacoes.py` | Junta checagens gravadas em mensagens de três alegações e compara checar uma depois da outra e as três juntas. Não chama modelo, busca nem site |
-| `velhas.py` | Mede se a pergunta tirada de um link antigo diz de quando é o fato, e se a resposta trata bem a notícia velha. Casos em `velhas.jsonl` |
+| `velhas.py` | Mede se a pergunta tirada de um link antigo diz de quando é o fato, se a resposta trata bem a notícia velha, e se duas versões da instrução dão o mesmo selo. Casos em `velhas.jsonl` |
 | `lado_a_lado.py` | Compara dois modelos nas mesmas frases e ataques, e lista cada resposta que divergiu. Não chama modelo |
 | `procurar.py` | Mede se a busca de verdade leva a prova até o modelo, separado de a resposta sair certa. Também compara duas versões da instrução |
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
