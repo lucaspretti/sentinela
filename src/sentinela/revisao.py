@@ -290,9 +290,7 @@ def _corrigir(
 
         previa = correcoes.ensaiar(contestacao, **campos)
         citados = registro.trechos(previa.run_id, previa.trechos)
-        print(f"\nÉ isto que vai sair:\n\n{resposta.expandida(resposta.Checada(previa, citados))}\n")
-        if previa.nota:
-            print(f"Nota da correção: {previa.nota}\n")
+        print(f"\nÉ isto que vai sair, com o detalhe embaixo:\n\n{resposta.expandida(resposta.Checada(previa, citados))}\n")
         faltam = numeros_sem_trecho(previa.motivo, "\n".join(t.texto for t in citados), previa.alegacao, hoje)
         if faltam:
             print(f"Atenção: o motivo traz {', '.join(faltam)}, e nenhum trecho citado diz isso.\n")

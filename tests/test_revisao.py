@@ -96,7 +96,7 @@ def test_corrigir_de_ponta_a_ponta(mundo, terminal, errada):
 
     texto = terminal(["analisar", contestacao[:8]], *AVALIAR, *CORRECAO, ("CORRIGIR", "CORRIGIR"))
     antes, depois = texto.split("Corrigida.")
-    assert "Versão 2, corrigida em 23/12/2026" in antes and "✅ Confirmado" in antes  # viu antes de publicar
+    assert "Versão 2, corrigida por uma pessoa em 23/12/2026" in antes and "- Correção de 23/12/2026: Dizia que era obrigatório" in antes and "✅ Confirmado" in antes  # viu antes de publicar
     assert "maria@exemplo.org" not in antes and PESSOA not in antes
     assert "maria@exemplo.org" in depois and PESSOA in depois
 

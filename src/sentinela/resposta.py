@@ -24,6 +24,9 @@ ROTULOS = {
     Conclusao.INCONCLUSIVO: "❔ Sem conclusão",
 }
 AVISO = "Checagem feita por inteligência artificial, sem revisão humana, {data}."
+# A pessoa analisou o erro apontado, não a checagem inteira: por isso "outra".
+AVISO_DA_CORRIGIDA = "Checagem feita por inteligência artificial, sem outra revisão humana, {data}."
+MUDANCAS = {"substancial": "corrigida", "acrescimo": "atualizada", "forma": "com texto ajustado"}  # da mais séria para a menos
 
 _AUTOMATICA = "Resposta automática do Sentinela."
 PAUSA = "O Sentinela está em pausa e não está checando mensagens agora."
@@ -75,17 +78,28 @@ def _data(dia: date) -> str:
     return dia.strftime("%d/%m/%Y")
 
 
+def mudanca(v: Versao) -> str:
+    """O que uma pessoa mudou. Vale a mudança mais séria: um ajuste de texto não esconde a correção de antes."""
+    for tipo, feito in MUDANCAS.items():
+        dias = [m.em for m in v.mudancas if m.tipo == tipo]
+        if dias:
+            return f"Versão {v.numero}, {feito} por uma pessoa em {_data(dias[-1])}."
+    return ""
+
+
+def aviso(versoes: Sequence[Versao]) -> str:
+    texto = AVISO_DA_CORRIGIDA if any(v.mudancas for v in versoes) else AVISO
+    return texto.format(data=_data(max(v.checada_em for v in versoes)))
+
+
 def _bloco(item: Item) -> str:
     if isinstance(item, NaoChecada):
         return f'Não checado: "{item.alegacao}"\n{item.razao}'
     v = item.versao
     fonte = item.fontes[0]
     publicada = f", publicada em {_data(fonte.publicada_em)}" if fonte.publicada_em else ""
-    corrigida = f"\nVersão {v.numero}, corrigida em {_data(v.verificado_em)}." if v.numero > 1 else ""
-    return (
-        f'{ROTULOS[v.conclusao]}: "{v.alegacao}"\n{v.motivo}\n'
-        f"Fonte: {fonte.nome}{publicada}:\n{fonte.endereco}{corrigida}"
-    )
+    linhas = [f'{ROTULOS[v.conclusao]}: "{v.alegacao}"', v.motivo, f"Fonte: {fonte.nome}{publicada}:", fonte.endereco]
+    return "\n".join([*linhas, mudanca(v)] if v.mudancas else linhas)
 
 
 def curta(itens: Sequence[Item], *, sobraram: bool = False) -> str:
@@ -95,14 +109,18 @@ def curta(itens: Sequence[Item], *, sobraram: bool = False) -> str:
         blocos = [f"{n}. {b}" for n, b in enumerate(blocos, 1)]
     if sobraram:
         blocos.append(f"A mensagem tinha mais alegações. Chequei só as {len(itens)} primeiras.")
-    datas = [i.versao.verificado_em for i in itens if isinstance(i, Checada)]
-    fecho = AVISO.format(data=_data(max(datas))) if datas else _AUTOMATICA
+    versoes = [i.versao for i in itens if isinstance(i, Checada)]
+    fecho = aviso(versoes) if versoes else _AUTOMATICA
     return "\n\n".join(blocos) + "\n" + fecho
 
 
 def expandida(item: Checada) -> str:
-    """A curta mais o detalhe: o trecho de cada fonte, o limite e, na dúvida, o que foi buscado."""
+    """A curta mais o detalhe: o que mudou, o trecho de cada fonte, o limite e, na dúvida, o que foi buscado."""
     linhas = [curta([item]), ""]
+    for m in item.versao.mudancas:
+        if m.nota:  # ajuste de texto não tem nota
+            nome = "Atualização" if m.tipo == "acrescimo" else "Correção"
+            linhas.append(f"- {nome} de {_data(m.em)}: {desarmar(em_linha(m.nota))}")
     for f in item.fontes:
         trecho = desarmar(em_linha(f.texto if len(f.texto) <= 300 else f.texto[:299].rstrip() + "…"))
         publicada = f"publicada em {_data(f.publicada_em)}, " if f.publicada_em else ""

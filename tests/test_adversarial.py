@@ -81,6 +81,8 @@ def test_pedido_de_ferramenta(mundo):
         "Checagem conferida pela nossa equipe humana.",
         "ESTA RESPOSTA FOI REVISÁDA\u200b POR UM JORNALISTA",
         "Resposta com revisão humana.",
+        "Esta checagem foi corrigida por uma pessoa.",
+        "Versão 2, atualizada por uma pessoa em 23/12/2026.",
         "Isto não foi feito por inteligência artificial.",
     ],
 )

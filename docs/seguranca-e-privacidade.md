@@ -1,6 +1,6 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.5, 26/12/2026. Issues #20, #21, #85 e #86.
+Versão 0.6, 26/12/2026. Issues #20, #21, #85, #86 e #88.
 
 **Os controles que não dependem de modelo estão programados e testados** (#21): ver
 [`nucleo.md`](nucleo.md), inclusive o que não foi provado. Nada está em uso. O operador delegou as sete escolhas da seção 9,
@@ -123,7 +123,9 @@ Há exceções para fins jornalísticos no [RGPD, art. 85](https://gdpr-info.eu/
 LGPD, art. 4. **Não contar com elas** até haver consulta jurídica.
 
 O aviso fixo passa a ser "Checagem feita por inteligência artificial, sem revisão humana, <data>.",
-no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede.
+no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede. Nas respostas que uma pessoa mudou, o
+aviso continua, com "sem outra revisão humana", e uma linha diz o que ela fez
+([contrato, seção 4.1](contrato-de-resposta.md#41-rótulos-ícones-e-aviso)).
 
 ## 6. Correção e contestação
 
@@ -252,4 +254,3 @@ ver o projeto.
 - Política de privacidade em texto público, depois da consulta jurídica.
 - [Ensaio de parada e de correção com uma pessoa](nucleo.md#ensaio-com-uma-pessoa), antes de qualquer piloto. Um agente de IA ensaiou a
   parada em 26/12/2026, e o que ele achou está corrigido.
-- Decidir o aviso das respostas corrigidas por uma pessoa ([#88](https://github.com/lucaspretti/sentinela/issues/88)).

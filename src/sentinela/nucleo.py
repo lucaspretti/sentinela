@@ -555,9 +555,9 @@ class Nucleo:
     def _defeito(self, texto: str, itens: Sequence[resposta.Item]) -> str | None:
         """O que nunca pode sair. Já foi impedido antes; se chegou aqui, algo quebrou: para tudo."""
         checadas = [i for i in itens if isinstance(i, resposta.Checada)]
-        if checadas and not texto.endswith(
-            resposta.AVISO.format(data=max(c.versao.verificado_em for c in checadas).strftime("%d/%m/%Y"))
-        ):
+        if checadas and not texto.endswith(resposta.aviso([c.versao for c in checadas])):
+            return "resposta_sem_aviso"
+        if any(resposta.mudanca(c.versao) not in texto for c in checadas):
             return "resposta_sem_aviso"
         for c in checadas:
             if not c.fontes or c.fontes[0].url not in texto:

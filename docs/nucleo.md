@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.10, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83, #85 e #86. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.11, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83, #85, #86 e #88. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -215,9 +215,10 @@ depois dos 70 anos.
   mensagem que já saiu.
 - Parar um **tema** ainda não existe, só uma fonte, uma checagem ou o sistema.
 - O registro permite guardar quem pediu aviso de correção, mas nada envia esse aviso ainda.
-- **A resposta corrigida ainda diz "sem revisão humana",** mas quem corrige é uma pessoa. O texto do aviso é decisão do operador
-  ([#88](https://github.com/lucaspretti/sentinela/issues/88)).
-- A nota da correção fica guardada e aparece em `sentinela seguir`, mas não na resposta. A lista pública de correções ainda não existe.
+- **A nota da correção sai no detalhe, e o detalhe ainda não é entregue a ninguém.** Quem recebe uma resposta corrigida lê que uma pessoa a
+  corrigiu e quando, mas não o que mudou. A nota aparece na prévia e em `sentinela seguir`. A lista pública de correções ainda não existe.
+- Se uma pessoa analisa uma contestação e mantém a resposta, o aviso continua "sem revisão humana". É de propósito
+  ([contrato, seção 4.1](contrato-de-resposta.md#41-rótulos-ícones-e-aviso)).
 - Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa
   pedir exclusão, isso conflita com o histórico. Fica para a consulta jurídica (#20).
 - Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos. A exceção é o prazo para um site atender, de 5 segundos,
