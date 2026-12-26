@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.7, 25/12/2026. Issues #21, #24, #59, #61, #64, #75 e #76. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.8, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76 e #83. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -160,7 +160,8 @@ não existe banco em uso.
 - O registro permite guardar quem pediu aviso de correção, mas nada envia esse aviso ainda.
 - Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa
   pedir exclusão, isso conflita com o histórico. Fica para a consulta jurídica (#20).
-- Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos.
+- Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos. A exceção é o prazo para um site atender, de 5 segundos,
+  [medido em 234 sites](https://github.com/lucaspretti/sentinela/issues/83#issuecomment-8079869372), de uma rede só e num dia só.
 
 ## Decisões técnicas e fontes
 
@@ -183,6 +184,7 @@ não existe banco em uso.
 | Ordenar os trechos por BM25, sobre as cinco primeiras letras de cada palavra | Manning, Raghavan e Schütze, *Introduction to Information Retrieval*, cap. 11. Os parâmetros são os de costume | Não acha mais provas que o jeito anterior: entrega as mesmas com 28% menos texto na mediana, e o maior caso cai de 23 mil para 10 mil tokens |
 | Medir se a prova chega ao modelo, separado da conclusão (`experimentos/entregar.py`) | Shankar e Husain, *Evals for AI Engineers*, 2026: separar o erro de busca do erro de resposta, com perguntas reais, porque as copiadas do texto são fáceis demais | São 30 fatos: diferença de um ou dois é acaso |
 | Comparar cada linha de tabela junto com o título e o nome das colunas, e só a mandar com eles (#76) | Shankar e Husain, *Evals for AI Engineers*, 2026: pôr o título do documento e da seção na frente de um pedaço que só diz "Tabela 2" ajuda a achá-lo. Chip Huyen, *AI Engineering*, na parte sobre melhorar a recuperação: um pedaço cortado perde o que diz do que ele trata | Dos 30 fatos, a prova chegava em 21 e passou a chegar em 26; só com a frase, foi de 14 para 21, e nenhum se perdeu. Dez dos onze fatos de tabela vêm do mesmo anuário. Em dois deles as consultas do Qwen4 ainda atrapalham; com as que o Neon fez na #75, a linha de Sergipe foi do lugar 2.000 e tantos para o 1º ou o 2º. Pontuar o pedaço inteiro com o título já tinha falhado, porque mistura várias linhas. Juntar a ordem da frase com a das consultas e dar menos peso às consultas foram testados e saíram: perdiam provas que já chegavam |
+| Largar em 5 segundos o site que não atende; quem atende tem os 15 da página (#83) | Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Variability of network delays": medir a demora real antes de escolher o prazo. Nygard, *Release It!*, 2018, cap. 5: demorou demais, desistir e seguir | Os 234 sites atenderam em até 1,3 segundo. Nos 60 endereços da frase com mais sites mudos, abrir páginas caiu de 466 para 205 segundos somados. [A conta](https://github.com/lucaspretti/sentinela/issues/83#issuecomment-8079869372) |
 | Só os três primeiros trechos levam os vizinhos, e o que não tem relação não entra | Grainger, Turnbull e Irwin, *AI-Powered Search*, cap. 15: pedaço pequeno perde o contexto na borda. [*Context Length Alone Hurts*](https://arxiv.org/abs/2510.05381), 2025: texto comprido atrapalha mesmo com a prova presente | Dar contexto a todos parecia bom e tirava provas do lugar quando havia várias páginas. Reservar um espaço para cada página foi descartado antes de testar |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 
