@@ -530,7 +530,7 @@ def test_evidencia_antes_da_identidade(mundo):
     correcoes = Correcoes(mundo.registro, hoje=lambda: mundo.agora.date())
     analise = correcoes.contestar(check, "Errado. Fale comigo: maria@exemplo.org", contato="maria@exemplo.org")
     aberto = correcoes.abrir(analise)
-    assert aberto.alegacao == ALEGACAO and aberto.fontes == (URL,)
+    assert aberto.versao.alegacao == ALEGACAO and [t.url for t in aberto.citados] == [URL]
     assert "maria" not in repr(aberto)
     with pytest.raises(AvaliacaoPendente):
         correcoes.contatos(analise)

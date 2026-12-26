@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 
 # Formatos públicos das chaves dos serviços previstos e dos mais comuns.
@@ -49,3 +50,9 @@ class Segredo:
 
     def __reduce__(self):
         raise TypeError("um segredo não é serializado")
+
+
+def do_ambiente(nome: str) -> Segredo | None:
+    """Nunca por argumento de comando: ficaria no histórico do terminal e na lista de processos."""
+    valor = os.environ.get(nome)
+    return Segredo(valor) if valor else None

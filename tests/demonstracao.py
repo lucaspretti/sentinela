@@ -2,6 +2,11 @@
 
     uv run python tests/demonstracao.py painel-de-exemplo.html
 
+Com `--ensaio`, cria uma pasta com um sistema inventado, ligado e com uma resposta errada, para uma pessoa
+ensaiar a parada e a correção (docs/nucleo.md):
+
+    uv run python tests/demonstracao.py --ensaio pasta-nova
+
 Nenhum número daqui descreve uso, custo ou acerto reais: modelo, busca, canal e tempos são simulados.
 """
 
@@ -97,7 +102,32 @@ def _contestar(mundo: Mundo, check: str, *, procede: bool, dias: int) -> None:
     mundo.agora = antes
 
 
+def ensaio(pasta: Path) -> None:
+    if pasta.exists():
+        sys.exit(f"{pasta} já existe, e nada foi mudado. Escolha outro nome.")
+    pasta.mkdir()
+    mundo = Mundo(pasta)
+    mundo.modelo.conclusoes = [
+        {
+            "conclusao": "contradito",
+            "motivo": "A Constituição torna o voto obrigatório para todos os maiores de 18 anos.",
+            "trechos": [1],
+            "limite": "Não trata de outras obrigações eleitorais.",
+        }
+    ]
+    (check,) = mundo.perguntar().check_ids
+    mundo.registro.pedir_aviso(check, "pessoa-inventada-1")
+    mundo.modelo.entendimentos = [mundo.entendeu("O voto é obrigatório para quem tem 18 anos.")]
+    mundo.modelo.conclusoes = [{**BOA, "motivo": "A Constituição obriga os maiores de 18 anos a votar."}]
+    mundo.perguntar("O voto é obrigatório para quem tem 18 anos.")
+    mundo.fechar()
+    print(f"Pronto: {mundo.banco} e {mundo.arquivo_de_parada}. Tudo ali é inventado.")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--ensaio":
+        ensaio(Path(sys.argv[2]))
+        sys.exit()
     with tempfile.TemporaryDirectory() as pasta:
         mundo = Mundo(Path(pasta))
         encher(mundo)
