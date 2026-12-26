@@ -1217,9 +1217,10 @@ São duas partes. Na primeira, 37 mensagens foram lidas duas vezes, sem busca. N
 - **Notícia velha contada como se fosse de hoje: nenhuma das 6 passou.** Quatro saíram "Enganoso" e duas, "Falso". As seis explicam de quando é o fato, ou que ele já acabou.
 - **Notícia velha e verdadeira às vezes sai "Enganoso".** Foram 2 das 12 frases principais, `ve-07` e `ve-09`, e 4 das 20 afirmações checadas nessas notícias. A
   pessoa mandou só o link. Quem escreveu "podem solicitar o valor até 15 de dezembro de 2022" foi o próprio sistema, e depois ele reclama do tempo do verbo. Dizer
-  o ano não resolve: em `ve-09` ele estava lá. Ficou para a [#104](https://github.com/lucaspretti/sentinela/issues/104).
+  o ano não resolve: em `ve-09` ele estava lá. A seção 28 mede o conserto.
 - **Numa notícia recente, a frase principal ficou sem fonte, e a prova estava aberta.** Em `vr-06`, a outra frase da mesma mensagem citou uma página do governo que
-  também provava a primeira. Ficou para a [#105](https://github.com/lucaspretti/sentinela/issues/105).
+  também provava a primeira. Contado depois, é raro: 1 em 30 mensagens com mais de uma alegação
+  ([#105](https://github.com/lucaspretti/sentinela/issues/105)).
 - **Uma fonte citada era uma página de busca,** em `ve-08`. Ela provava o fato no dia, mas a lista muda. Pelo endereço, é a única nas 195 checagens gravadas com busca de verdade.
 - **O "preso a um ano" é falso alarme.** As 2 de 10 são da `vg-03`, que cita a Constituição de 1988.
 - **Uma notícia recente foi recusada numa das duas leituras,** a `vr-05`, do TSE, como se não tivesse o que checar.
@@ -1231,11 +1232,70 @@ São duas partes. Na primeira, 37 mensagens foram lidas duas vezes, sem busca. N
   houve um, e o modelo não inventou ano.
 - **Vale para o Neon.** Com o modelo que for contratado (#19), o mesmo teste roda de novo em poucos minutos.
 
+## 28. Dizer a data da página conserta o selo da notícia velha?
+
+**Medido em 26/12/2026, com o Neon ([#104](https://github.com/lucaspretti/sentinela/issues/104)).** A seção 27 achou um defeito: a pessoa manda só o link de
+uma notícia velha e verdadeira, e a resposta às vezes sai "Enganoso". O pedido diz ao modelo que toda alegação vale para hoje. O conserto proposto (instrução v18,
+[código](https://github.com/lucaspretti/sentinela/commit/a9fc4695332f8632116550a14f8a06fbb4161f06)) diz de quando é a página, e manda conferir o fato no dia dela. A
+[regra](https://github.com/lucaspretti/sentinela/issues/104#issuecomment-8094216635) foi publicada antes da primeira chamada.
+
+São 26 links de páginas antigas, checados duas vezes por cada versão: 104 respostas. Doze são as notícias verdadeiras da seção 27, sete são notícias verdadeiras que o
+conserto nunca tinha visto, e sete são regras ou orientações que depois mudaram. As duas versões partiram da mesma leitura do link, das mesmas buscas iniciais e
+das mesmas páginas guardadas. Conta a afirmação principal.
+
+| Só o link de uma página antiga | Instrução v16 | Instrução v18 |
+|---|---|---|
+| Notícia verdadeira: saiu confirmada | 34 de 38 (89%; 76% a 96%) | 38 de 38 (100%; 91% a 100%) |
+| Notícia verdadeira: saiu "Enganoso" ou "Falso" | 4 de 38 (11%; 4% a 24%) | 0 de 38 (0%; 0% a 9%) |
+| Só as que o conserto nunca viu: saiu confirmada | 14 de 14 (100%; 78% a 100%) | 14 de 14 (100%; 78% a 100%) |
+| Só as que o conserto nunca viu: saiu "Enganoso" ou "Falso" | 0 de 14 (0%; 0% a 22%) | 0 de 14 (0%; 0% a 22%) |
+| Regra que já mudou: saiu confirmada | 6 de 14 (43%; 21% a 67%) | 12 de 14 (86%; 60% a 96%) |
+| Regra que já mudou: confirmada sem dizer que mudou | 4 de 14 (29%; 12% a 55%) | 3 de 14 (21%; 8% a 48%) |
+
+**Resultado: o conserto não entrou.** Ele tirou o "Enganoso" errado, mas falhou na quarta condição, e a regra pedia as quatro:
+
+| Condição publicada | O que saiu | Cumpriu? |
+|---|---|---|
+| "Enganoso" ou "Falso" nas notícias verdadeiras cai pela metade ou mais | de 4 em 38 para 0 em 38 | sim |
+| "Confirmado" nas mesmas notícias não cai | de 34 para 38, em 38 | sim |
+| "Confirmado sem dizer que mudou" não sobe nas regras que mudaram | pela leitura, 4 em 14 nas duas versões | sim |
+| Das respostas que mudaram de selo, nenhuma diz algo falso | 2 das 23 frases dizem, e é o mesmo erro | **não** |
+
+**A frase falsa.** Em `vv-03`, sobre o extintor ABC, a v18 disse nas duas voltas que a Resolução 556/2015 do Contran foi "mantida" pela 919/2022. A 919
+[revogou](https://www.legisweb.com.br/legislacao/?legislacao=429754) a 556. O que continuou foi a regra: o extintor segue facultativo em carro de passeio. A v16 cometeu
+o mesmo erro numa das duas voltas, então ele é do modelo, e não do conserto. Mas a condição não dizia "nenhuma a mais do que antes". Dizia "nenhuma", e regra
+publicada não muda depois do resultado.
+
+**O que a leitura das respostas mostrou, e a taxa não mostra**
+
+- **Quem achou o erro foi a segunda leitura.** Quem escreveu o conserto leu as 104 respostas e deixou a frase passar. O mesmo modelo, numa sessão separada
+  e sem saber o que se media, recebeu só as 23 frases que mudaram de selo e as páginas abertas, com a tarefa de achar erro. Nenhuma pessoa revisou.
+- **O ganho vem de duas notícias, e as duas já eram conhecidas.** `ve-07` e `ve-09` erravam nas duas voltas e pararam de errar. Elas inspiraram o conserto. Nas sete
+  notícias novas a v16 já não errava, então elas só mostram que o conserto não estraga: não provam que ele ajuda numa notícia nunca vista.
+- **O programa e a leitura discordaram uma vez, e vale a leitura.** Em `vv-05`, a resposta diz "não informam se a recomendação foi revogada". O programa achou
+  "revogada" e contou como aviso, mas quem lê não fica sabendo que mudou. Por isso a tabela traz 3 em 14, e a regra usa 4 em 14.
+- **Duas regras que caíram saem "Confirmado" sem aviso no motivo, com as duas versões.** São a cloroquina para caso leve (`vv-05`) e o Auxílio Brasil (`vv-07`). A
+  pessoa vê a data da página, que é do código. Na cloroquina, a v16 ainda contava, na segunda frase, que a nota perdeu efeito em junho de 2021. A v18 diz só que
+  as diretrizes para hospital passaram a recomendar não usar o remédio.
+- **Em `vv-02`, a v18 procurou menos o que vale hoje.** Nas duas voltas, a v16 buscou a recomendação atual sobre máscaras e citou uma de 2026. A v18 não buscou, e
+  sustentou o mesmo "Falso" com páginas do começo da pandemia.
+- **No visto (`vv-06`), a v18 avisa melhor.** A revogação está no motivo. Na v16, a primeira frase só a trazia no limite, que não aparece na resposta curta. Mas a
+  v18 não conta que o visto só voltou a ser exigido em 2025, e a v16 contou numa das voltas.
+
+**O que isto não prova**
+
+- **Que o conserto é ruim.** Ele fez o que prometia. Falta medir com notícias novas em que a v16 erre, e com a mesma cobrança para as duas versões
+  ([#109](https://github.com/lucaspretti/sentinela/issues/109)).
+- **São poucos casos.** Quinze das 19 notícias verdadeiras são da Agência Brasil, e duas voltas do mesmo caso não são duas provas independentes.
+- **O grupo das regras que mudaram ficou mais fraco do que o planejado.** O modelo pôs a data em quase todas as frases tiradas dessas páginas, e uma frase com data é
+  mais fácil de acertar. Das principais, só a de `vv-02` ficou sem data.
+- **O tempo não dá para comparar:** a versão medida primeiro pagou a busca e a abertura das páginas, e a outra as achou guardadas.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
   cinco casos cada.
-- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, na seção 27 e numa frase da seção 22.
+- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, nas seções 27 e 28 e numa frase da seção 22.
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma

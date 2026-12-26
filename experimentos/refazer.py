@@ -37,7 +37,7 @@ MARCAS = ("<!-- refazer: refazer.py -->", "<!-- fim de refazer -->")
 def faltam(motivo: str, citados: Iterable[Trecho], pedido: PedidoDeConclusao) -> list[str]:
     """A mesma conta do núcleo."""
     fontes = "\n".join(f"{instrucoes.cabecalho(t, pedido.referencia)}\n{t.texto}" for t in citados)
-    return numeros_sem_trecho(motivo, fontes, pedido.alegacao, pedido.referencia, pedido.pagina_de)
+    return numeros_sem_trecho(motivo, fontes, pedido.alegacao, pedido.referencia)
 
 
 def tirar_a_prova(resposta: dict, pedido: PedidoDeConclusao) -> list[int] | None:

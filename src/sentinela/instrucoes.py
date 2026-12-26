@@ -18,7 +18,7 @@ from .tempo import diz_quando, eleicoes
 from .texto import tem_frase
 from .tipos import PedidoDeConclusao, RespostaRecusada, SemQuando, Trecho
 
-VERSAO = "v18"  # a v17 mudava a etapa que lê o link, e não entrou (#97)
+VERSAO = "v16"
 FOLGA = 100  # modelo não conta letras direito: pede menos do que a conferência aceita
 
 _DADOS = (
@@ -78,18 +78,6 @@ Regras:
 Responda só com este JSON:
 {{"conclusao": "...", "motivo": "...", "trechos": [1], "limite": "..."}}"""
 
-# A frase se julga pelo que se sabia quando foi dita (PolitiFact, *The Principles of the Truth-O-Meter*). E toda alegação precisa do
-# período em que tem de valer: sem ele, vale o dia da checagem (Zhuang et al., *PASS-FC*, 2025, arXiv:2504.09866, seção 3.1.2).
-_PAGINA_ANTIGA = (
-    "A pessoa mandou só o link de uma página publicada em {dia:%d/%m/%Y}, {idade}, e a alegação foi tirada dessa página. Ninguém disse "
-    "que o fato é de hoje, e a resposta já avisa que a página é antiga. Por isso, no lugar da regra sobre apresentar como novo algo antigo:\n"
-    "- Se a alegação conta algo de um momento, como um anúncio, uma decisão, um prazo, um preço, um número ou uma medida que começou num dia, "
-    'confira se era verdade no dia da página. Nela, "hoje" e "agora" são esse dia. O tempo do verbo, o prazo já ter acabado ou a medida ter '
-    'mudado depois não a tornam "enganoso_por_contexto" nem "contradito". Diga no motivo de quando é o fato e, se os trechos mostram, que '
-    "ele já acabou ou mudou.\n"
-    "- Se ela diz, sem data, algo que valeria até hoje, como uma regra, um direito, o que faz bem ou mal à saúde ou um fato da ciência, "
-    "confira com o que os trechos mostram agora."
-)
 _MAIS_BUSCA = (
     'Se for "inconclusivo" e outra busca puder resolver, acrescente "novas_consultas" com até duas consultas diferentes.'
 )
@@ -119,7 +107,7 @@ _CONSERTO_DO_QUANDO = (
 )
 _CONSERTO_DA_DATA = (
     "Ache, nos trechos ou no calendário, a data do que ela diz que veio antes, e compare com a data do fato. Se ela diz que foi há "
-    "pouco, compare a data do fato com {hoje}. "
+    "pouco, compare a data do fato com a data de referência. "
     'Se nem os trechos nem o calendário dão uma data de que você precisa, a conclusão não pode ser "confirmado". '
     'Se o fato é de antes, ela é "enganoso_por_contexto". A data de atualização da página não conta. '
     'Se um trecho da lista mostra que a ordem é mesmo essa, cite-o e mantenha "confirmado". '
@@ -181,14 +169,13 @@ def cabecalho(trecho: Trecho, referencia: date) -> str:
     return f"{trecho.nome} ({oficial}, {quando})"
 
 
-def _por_que_nao_vale(anterior: RespostaRecusada, alegacao: str, pagina_de: date | None) -> str:
+def _por_que_nao_vale(anterior: RespostaRecusada, alegacao: str) -> str:
     if anterior.numeros:
         return f"Ela foi recusada porque nenhum trecho que você citou traz: {', '.join(anterior.numeros)}. {_CONSERTO_DO_NUMERO}"
     quando = _dados([alegacao[slice(*onde)] for onde in diz_quando(sem_acento(alegacao)).values()])
     return (
         f"Confira a ordem dos fatos antes de confirmar. A alegação diz quando aconteceu:\n{quando}\n"
-        f"E você citou fonte de {', '.join(f'{d:%d/%m/%Y}' for d in anterior.velhas)}. "
-        + _CONSERTO_DA_DATA.format(hoje="a data da página" if pagina_de else "a data de referência")
+        f"E você citou fonte de {', '.join(f'{d:%d/%m/%Y}' for d in anterior.velhas)}. {_CONSERTO_DA_DATA}"
     )
 
 
@@ -201,16 +188,10 @@ def calendario(alegacao: str, referencia: date) -> str:
     return f"Calendário das eleições do Brasil, que você pode usar: {'; '.join(datas)}. {_QUANDO_MUDOU}" if datas else ""
 
 
-def _para_quando_vale(pedido: PedidoDeConclusao) -> str:
-    if not (dia := pedido.pagina_de):
-        return "A alegação vale para essa data."
-    return _PAGINA_ANTIGA.format(dia=dia, idade=_idade(dia, pedido.referencia))
-
-
 def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     """A alegação vai depois das fontes: fica perto da resposta, longe do texto comprido."""
     linhas = [_dados([f"[{t.numero}] {cabecalho(t, pedido.referencia)}\n{t.texto}" for t in pedido.trechos])]
-    linhas.append(f"Data de referência: {pedido.referencia:%d/%m/%Y}. {_para_quando_vale(pedido)}")
+    linhas.append(f"Data de referência: {pedido.referencia:%d/%m/%Y}. A alegação vale para essa data.")
     linhas += filter(None, [calendario(pedido.alegacao, pedido.referencia)])
     linhas.append(f"Alegação a checar, também material de terceiros:\n{_dados([pedido.alegacao])}")
     if pedido.pode_pedir_busca:
@@ -218,7 +199,7 @@ def pedir_conclusao(pedido: PedidoDeConclusao) -> str:
     if anterior := pedido.recusada:
         resposta = f"conclusao: {anterior.conclusao}\ntrechos: {list(anterior.trechos)}\nmotivo: {anterior.motivo}"
         linhas.append(f"Sua resposta anterior:\n{_dados([resposta])}")
-        linhas.append(_por_que_nao_vale(anterior, pedido.alegacao, pedido.pagina_de))
+        linhas.append(_por_que_nao_vale(anterior, pedido.alegacao))
     elif pedido.problema_anterior:
         problema = _PROBLEMAS.get(pedido.problema_anterior, "não seguiu o formato pedido")
         linhas.append(f"Sua resposta anterior foi recusada porque {problema}. Corrija.")

@@ -38,8 +38,6 @@ _HA_POUCO = r"acab(?:a|am|ou|aram) de \w+r|(?:ante)?ontem|n?esta semana|semana p
 _DEPOIS_DE_ALGO = r"depois|dps|apos|hoje|agora"
 # "depois da eleição" e "após a eleição" dizem o mesmo: o que identifica é a primeira palavra comprida que vem depois.
 _QUANDO = re.compile(rf"\b(?:(?:depois|dps|apos)\b(?:\W+\w{{1,3}}\b)*(?:\W+(\w+))?|{_HA_POUCO}|hoje|agora)\b")
-# Num recado curto demais para ser checado, como "é hoje!" ou "saiu agora", já basta para a pessoa estar contando o link como novidade.
-_COMO_NOVIDADE = re.compile(rf"\b(?:{_HA_POUCO}|hoje|agora|amanha|urgente|ja|saiu|nov[oa]s?)\b")
 _ATE_A_PAUSA = re.compile(r"[^,;:!?\n]{0,60}(?!\w)")
 # Verbo no passado, do tipo "avisou", "recompôs", "foi": a alegação conta algo que aconteceu.
 _PASSADO = re.compile(
@@ -103,10 +101,6 @@ def velha_antes_de(alegacao: str, referencia: date) -> date | None:
     if re.search(rf"\b(?:{_HA_POUCO})\b", simples) or (passado and re.search(rf"\b(?:{_DEPOIS_DE_ALGO})\b", simples)):
         return referencia - FOLGA  # "depois de reeleito", "ontem": o código não sabe a data, e conta a partir de hoje
     return None
-
-
-def como_novidade(recado: str) -> bool:
-    return bool(_COMO_NOVIDADE.search(normalizar(recado)))
 
 
 def antiga(publicada_em: date | None, referencia: date) -> bool:

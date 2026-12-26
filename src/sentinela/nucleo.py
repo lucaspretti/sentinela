@@ -40,7 +40,7 @@ from .instrucoes import cabecalho
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
-from .tempo import antiga, como_novidade
+from .tempo import antiga
 from .texto import da_noticia, normalizar, tem_frase
 from .tipos import (
     Busca,
@@ -126,7 +126,6 @@ class _Execucao:
     tentou_enviar: bool = False
     sites_da_mensagem: frozenset[str] = frozenset()  # não servem de fonte, a não ser os oficiais
     links_antigos: Sequence[resposta.LinkAntigo] = ()
-    pagina_de: date | None = None  # veio só o link de uma página antiga: as alegações são dela, e valem para esse dia
     alegacao: int | None = None
     falhas: dict[int, str] = field(default_factory=dict)  # por alegação
     pagando: set[int | None] = field(default_factory=set)  # alegações com uma chamada paga lá fora, contada pelo pior caso
@@ -271,9 +270,6 @@ class Nucleo:
         ex.links_antigos = [resposta.LinkAntigo(dia, n if len(links) > 1 else None) for n, dia in velhas.items()]
         if velhas:
             self._evento(ex, "link", "pagina_antiga", len(velhas))
-            # De duas páginas, não se sabe de qual saiu a alegação. E, com "é hoje!" ao lado do link, quem diz que é novo é a pessoa.
-            if len(abertas) == 1 and not tem_frase(filtrado.texto) and not como_novidade(filtrado.texto):
-                (ex.pagina_de,) = velhas.values()
         if links and not paginas and not tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
 
@@ -589,7 +585,7 @@ class Nucleo:
         for _ in range(2):
             pedido = PedidoDeConclusao(
                 alegacao.texto, trechos, ex.referencia, problema and problema.codigo, pode_pedir_busca,
-                problema and problema.recusada, ex.pagina_de,
+                problema and problema.recusada,
             )  # fmt: skip
             saida = self._chamar(ex, medidor, "concluir", self._concluem, pedido)
             try:
@@ -612,12 +608,11 @@ class Nucleo:
         )
         citados = self._registro.trechos(ex.run_id, parecer.trechos)
         fontes = [f"{cabecalho(t, ex.referencia)}\n{t.texto}" for t in citados]  # sem o endereço: quem faz a página o escolhe
-        return conferir_numeros(parecer, fontes, pedido.alegacao, ex.referencia, pedido.pagina_de)
+        return conferir_numeros(parecer, fontes, pedido.alegacao, ex.referencia)
 
     def _conferir_a_ordem(self, ex: _Execucao, medidor: _Medidor, pedido: PedidoDeConclusao, parecer: Parecer) -> Parecer:
         """Vai confirmar com fonte de bem antes do que a alegação conta: o modelo olha de novo, uma vez. É aviso, não trava."""
-        citados = self._registro.trechos(ex.run_id, parecer.trechos)
-        velha = fonte_velha(parecer, citados, pedido.alegacao, pedido.pagina_de or ex.referencia)
+        velha = fonte_velha(parecer, self._registro.trechos(ex.run_id, parecer.trechos), pedido.alegacao, ex.referencia)
         if not velha or not self._cabe_outra(medidor, TOKENS_DO_AVISO):
             return parecer
         self._evento(ex, "avisar", "fonte_de_antes")
