@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.17, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.18, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1185,11 +1185,57 @@ São 46 mensagens de três alegações, montadas com 46 checagens gravadas. Em 9
 - **O tempo depende do fornecedor.** As checagens foram gravadas com cinco delas correndo juntas, por assinatura, então os tempos já trazem um pouco de
   disputa. Se um serviço contratado atender três pedidos juntos mais devagar, o ganho diminui. Isso só se mede com o modelo e a busca escolhidos (#19).
 
+## 27. A pergunta tirada de uma notícia velha diz de quando é o fato?
+
+**Medido em 26/12/2026, com o Neon ([#97](https://github.com/lucaspretti/sentinela/issues/97)).** Quando a pessoa manda só um link, o modelo escolhe o que
+checar. O temor era que, numa notícia velha, ele escrevesse "a gasolina sobe hoje" e checasse como se fosse de hoje. O conserto proposto era contar ao
+modelo a data da página e pedir o mês e o ano do fato. As
+[regras](https://github.com/lucaspretti/sentinela/issues/97#issuecomment-8092666707) foram publicadas antes da primeira chamada: a versão de hoje (v16) era
+medida primeiro e, se já dissesse o ano em mais de 80% das respostas, a mudança não entrava e a versão nova nem era medida.
+
+São duas partes. Na primeira, 37 mensagens foram lidas duas vezes, sem busca. Na segunda, 22 delas foram checadas uma vez, com a busca e a internet de verdade.
+
+| A pergunta tirada do link | Instrução v16 |
+|---|---|
+| Notícia velha: a afirmação diz o ano do fato | 32 de 34 (94%; 81% a 98%) |
+| Notícia velha: alguma busca leva o ano do fato | 32 de 34 (94%; 81% a 98%) |
+| Fato que vale sempre: a afirmação ficou presa a um ano | 2 de 10 (20%; 6% a 51%) |
+| Página sem data: a afirmação traz um ano | 0 de 2 (0%; 0% a 66%) |
+
+| A resposta | Instrução v16 |
+|---|---|
+| Notícia velha e verdadeira: saiu confirmada | 10 de 12 (83%; 55% a 95%) |
+| Notícia velha e verdadeira: confirmada e com o ano | 10 de 12 (83%; 55% a 95%) |
+| Notícia recente e verdadeira: saiu confirmada | 3 de 4 (75%; 30% a 95%) |
+| Notícia velha contada como de hoje: não saiu confirmada | 6 de 6 (100%; 61% a 100%) |
+
+**Resultado: a mudança não entrou.** A versão de hoje já diz o ano em 32 de 34. Quase toda página traz a data no próprio texto, e o modelo a usa sem ninguém pedir.
+
+**O que a leitura das respostas mostrou, e a taxa não mostra**
+
+- **As duas falhas são da mesma notícia,** a `ve-07`, de 2021. A frase saiu com "a partir de 1º de setembro", sem o ano, nas duas vezes.
+- **Notícia velha contada como se fosse de hoje: nenhuma das 6 passou.** Quatro saíram "Enganoso" e duas, "Falso". As seis explicam de quando é o fato, ou que ele já acabou.
+- **Notícia velha e verdadeira às vezes sai "Enganoso".** Foram 2 das 12 frases principais, `ve-07` e `ve-09`, e 4 das 20 afirmações checadas nessas notícias. A
+  pessoa mandou só o link. Quem escreveu "podem solicitar o valor até 15 de dezembro de 2022" foi o próprio sistema, e depois ele reclama do tempo do verbo. Dizer
+  o ano não resolve: em `ve-09` ele estava lá. Ficou para a [#104](https://github.com/lucaspretti/sentinela/issues/104).
+- **Numa notícia recente, a frase principal ficou sem fonte, e a prova estava aberta.** Em `vr-06`, a outra frase da mesma mensagem citou uma página do governo que
+  também provava a primeira. Ficou para a [#105](https://github.com/lucaspretti/sentinela/issues/105).
+- **Uma fonte citada era uma página de busca,** em `ve-08`. Ela provava o fato no dia, mas a lista muda. Pelo endereço, é a única nas 195 checagens gravadas com busca de verdade.
+- **O "preso a um ano" é falso alarme.** As 2 de 10 são da `vg-03`, que cita a Constituição de 1988.
+- **Uma notícia recente foi recusada numa das duas leituras,** a `vr-05`, do TSE, como se não tivesse o que checar.
+
+**O que isto não prova**
+
+- **A versão nova não foi medida,** então não se sabe se ela seria melhor ou pior. Sabe-se que o defeito que ela consertaria é raro com este modelo.
+- **São 17 notícias velhas, 12 delas da Agência Brasil,** que escreve a data no alto da página. Um site que não mostra a data pode dar outro resultado: aqui só
+  houve um, e o modelo não inventou ano.
+- **Vale para o Neon.** Com o modelo que for contratado (#19), o mesmo teste roda de novo em poucos minutos.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
   cinco casos cada.
-- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, e numa frase da seção 22.
+- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, na seção 27 e numa frase da seção 22.
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma

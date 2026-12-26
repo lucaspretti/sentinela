@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.17, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94, #96, #99 e #102. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.18, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94, #96, #97, #99 e #102. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -187,8 +187,10 @@ depois dos 70 anos.
 - **A conferência de números só compara.** Aceita o número se ele estiver em qualquer lugar do trecho citado, mesmo falando de outra coisa.
   Não confere o número do artigo de uma lei, porque o trecho pode começar no meio do artigo, nem número por extenso até dez. E uma
   conta certa do modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
-- **Num link sozinho, o modelo escolhe o que checar.** Nem sempre é o título. A data da página ainda não vai para esse pedido: o modelo checa
-  uma notícia velha como se fosse de hoje. Quem avisa a pessoa é o código, no começo da resposta.
+- **Num link sozinho, o modelo escolhe o que checar.** Nem sempre é o título. A data da página não vai para esse pedido, e não
+  fez falta: com o Neon, a pergunta tirada de notícia velha já disse o ano em 32 de 34 vezes
+  ([medição](avaliacao.md#27-a-pergunta-tirada-de-uma-notícia-velha-diz-de-quando-é-o-fato)). Sobra um defeito: notícia velha e verdadeira, mandada só com o
+  link, às vezes sai "Enganoso" ([#104](https://github.com/lucaspretti/sentinela/issues/104)). O aviso com a data da página é do código e sai antes da resposta.
 - **O aviso de página antiga depende da data que a página informa.** Sem data, não há aviso, e PDF nunca tem. Uma página de má-fé pode dizer uma
   data nova. Em 28 páginas com mais de 90 dias, saiu em 24; em 44 mais novas, em nenhuma ([medição](avaliacao.md#24-o-aviso-de-página-antiga-sai-quando-devia)).
   O prazo fica em `tempo.py`, e para desligar basta `nucleo.py` não preencher `links_antigos`. O texto
