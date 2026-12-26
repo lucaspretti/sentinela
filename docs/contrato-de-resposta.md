@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.6, rascunho de 24/12/2026. Issues #17, #20 e #21.
+Versão 0.7, rascunho de 26/12/2026. Issues #17, #20, #21 e #88.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas nem
 publicado. O formato está no código (`src/sentinela/resposta.py`), e um teste confere que os
 exemplos da seção 5 saem dele palavra por palavra.
@@ -42,7 +42,8 @@ Cada regra é aprovada ou reprovada olhando a resposta e as fontes.
   procurado. Não usa redação que sugira que a alegação é verdadeira ou falsa.
 - **R7.** Não encontrar não é negar: ausência de resultado não gera `contradito`.
 - **R8.** A resposta não julga quem enviou nem quem é citado.
-- **R9.** A resposta diz que foi feita por inteligência artificial e sem revisão humana.
+- **R9.** A resposta diz que foi feita por inteligência artificial e sem revisão humana. Se uma pessoa
+  mudou algo, diz o que ela fez e quando, sem sugerir que ela revisou a checagem inteira.
 - **R10.** Com várias alegações, cada uma é numerada e tem conclusão própria. Não
   existe conclusão única para a mensagem.
 
@@ -79,6 +80,24 @@ frases" é ponto de partida para o teste, não um número validado.
 - Toda resposta termina com: "Checagem feita por inteligência artificial, sem revisão humana, <data>."
   O texto anterior dizia "automática". A troca segue o art. 50 do regulamento europeu de IA e está
   justificada em [`seguranca-e-privacidade.md`](seguranca-e-privacidade.md), decisão 5.
+
+**Quando uma pessoa mudou a resposta (26/12/2026, #88).** O operador deixou a escolha para o que as fontes
+sustentam. As bases estão na seção 7.
+
+- O aviso passa a ser: "Checagem feita por inteligência artificial, sem outra revisão humana, <data>."
+  A data continua sendo a da checagem pela inteligência artificial.
+- Logo acima, no item que mudou, vem uma destas linhas:
+
+| Tipo | Linha | Nota no detalhe? |
+|---|---|---|
+| Substancial | Versão 2, corrigida por uma pessoa em <data>. | Sim: "Correção de <data>: ..." |
+| Acréscimo | Versão 2, atualizada por uma pessoa em <data>. | Sim: "Atualização de <data>: ..." |
+| Forma | Versão 2, com texto ajustado por uma pessoa em <data>. | Não |
+
+- Com mais de uma mudança, a linha mostra a mais séria. Um ajuste de vírgula não esconde uma correção.
+- Numa mensagem com várias alegações, só o item que mudou leva a linha.
+- Se uma pessoa analisou uma contestação e **manteve** a resposta, o aviso não muda. Uma contestação feita só
+  para ganhar um "analisada por uma pessoa" daria crédito que a checagem não tem.
 
 ### 4.2. Textos de serviço
 
@@ -209,6 +228,25 @@ Entrada: "Depois dos 70 ninguém precisa votar, e se a maioria anular a eleiçã
 Saída: item 1, `confirmado` (5.1); item 2, `contradito` (5.2), numa só mensagem,
 cada um com sua fonte.
 
+### 5.6. Resposta corrigida por uma pessoa
+
+Caso inventado: a primeira versão, de 23/12/2026, dizia que era falso. Uma pessoa corrigiu três dias depois.
+
+**Curta**
+
+> ✅ Confirmado: "Quem tem mais de 70 anos não é obrigado a votar."
+> A Constituição torna o voto facultativo para os maiores de 70 anos.
+> Fonte: Constituição Federal, art. 14, § 1º, II, b:
+> https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm
+> Versão 2, corrigida por uma pessoa em 26/12/2026.
+> Checagem feita por inteligência artificial, sem outra revisão humana, 23/12/2026.
+
+**Detalhe expandido**
+
+- Correção de 26/12/2026: dizia que o voto era obrigatório para todos. É facultativo depois dos 70 anos. O
+  trecho da Constituição tinha sido lido pela metade.
+- Os trechos e o limite, como em 5.1.
+
 ## 6. Protocolo de avaliação da apresentação
 
 Executar só com autorização específica e consentimento. Nenhum número de amostra
@@ -243,6 +281,10 @@ preferida.
 | Medir a pessoa, não só a acurácia | [arXiv:2308.10800](https://arxiv.org/abs/2308.10800), seções "Ineffectiveness of LLM intervention" e "Accounting for LLM accuracy": sem ganho geral de discernimento; verdadeiras rotuladas como falsas perderam crença; falsas com resposta incerta ganharam | Manchetes políticas, outro desenho de resposta, sem WhatsApp |
 | R3 a R6: explicar, não só rotular | [Ecker et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7004143/), DOI 10.1111/bjop.12383: refutação curta superou o selo "falso" no intervalo de uma semana, não no de um dia | Participantes dos EUA; textos escritos por pesquisadores |
 | Medir dano em alegações verdadeiras | No mesmo estudo, houve alguma evidência de que refutações detalhadas reduziram a crença em itens verdadeiros | Evidência mista |
+| R9: dizer que uma pessoa corrigiu, e só isso | [Altay e Gilardi, 2024](https://doi.org/10.1093/pnasnexus/pgae403), estudo 2: o rótulo de IA derrubou a crença quando não vinha explicado ou quando dizia que a IA fez tudo. Quando dizia que um jornalista participou, não houve efeito detectável. Se a participação humana muda a crença, exagerá-la engana | EUA e Reino Unido, manchetes. Não testou "corrigida por uma pessoa" |
+| Marcar a correção, mesmo que custe confiança | [Freitag et al., 2023](https://doi.org/10.1017/XPS.2023.4): a retratação melhorou muito a crença certa e reduziu pouco a confiança no veículo | Um só assunto, pouco polêmico, num Twitter simulado |
+| Separar correção, atualização e ajuste | [Código europeu de checadores, art. 3.3](https://efcsn.com/code-of-standards/): nota na mesma publicação, menos para erro só de escrita; explicação, se o erro muda a conclusão; nota de atualização para informação nova | É regra de conduta, não medida de efeito |
+| Manter "inteligência artificial" na corrigida | [Regulamento europeu de IA, art. 50, § 4](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50): o aviso só é dispensado com revisão humana ou controle editorial **e** alguém com responsabilidade editorial | O artigo não diz se analisar um erro conta como revisão. O caminho prudente é avisar |
 | Não travar a ordem das partes | [Swire-Thompson et al. 2021](https://link.springer.com/article/10.1186/s41235-021-00346-6), DOI 10.1186/s41235-021-00346-6: o formato pesou pouco quando os ingredientes da correção estavam presentes | Correções em inglês, fora de mensageiros |
 
 Nenhum desses estudos testa o Sentinela. A comparação A contra B é uma pergunta em
@@ -251,4 +293,5 @@ aberto.
 ## 8. Decisões do operador
 
 Decididos em 23/12/2026: curta como padrão, com detalhe sob pedido (seção 4);
-rótulos, ícones e aviso de automação (seção 4.1).
+rótulos, ícones e aviso de automação (seção 4.1). Em 26/12/2026: o aviso das respostas corrigidas segue o que as
+fontes sustentam (seção 4.1).

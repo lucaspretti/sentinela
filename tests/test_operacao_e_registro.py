@@ -329,7 +329,28 @@ def test_correcao_pode_citar_fonte_nova(mundo, contestada):
     corrigir(mundo, check, trechos=[novo])
     mundo.perguntar(de=OUTRA)
     assert "https://www.tse.jus.br/nova" in mundo.canal.textos[-1]
-    assert "Versão 2, corrigida em 23/12/2026." in mundo.canal.textos[-1]
+    assert "Versão 2, corrigida por uma pessoa em 23/12/2026." in mundo.canal.textos[-1]
+
+
+def test_resposta_corrigida_nao_se_diz_sem_revisao(mundo, contestada):
+    """O aviso guarda o dia em que o modelo checou, e um ajuste de texto não apaga a correção de antes."""
+    check, correcoes, _ = contestada
+    assert mundo.canal.textos[-1].endswith("inteligência artificial, sem revisão humana, 23/12/2026.")
+    mundo.avancar(days=2)
+    corrigir(mundo, check)
+    mundo.avancar(days=1)
+    ajuste = correcoes.contestar(check, "Falta uma vírgula.", contato="d@exemplo.org")
+    correcoes.avaliar(ajuste, "Falta mesmo.", procede=True)
+    vigente = mundo.registro.versao_vigente(check)
+    correcoes.corrigir(
+        ajuste, conclusao=vigente.conclusao, motivo=vigente.motivo, limite=vigente.limite, trechos=list(vigente.trechos),
+        tipo="forma", nota="", responsavel="operador", caso_de_teste="x",
+    )  # fmt: skip
+    mundo.perguntar(de=OUTRA)
+    fim = "Versão 3, corrigida por uma pessoa em 25/12/2026.\nChecagem feita por inteligência artificial, sem outra revisão humana, 23/12/2026."
+    assert mundo.canal.textos[-1].endswith(fim)
+    primeira, segunda, _ = mundo.registro.historico(check)
+    assert primeira.mudancas == () and [m.tipo for m in segunda.mudancas] == ["substancial"]  # cada versão só conta até ela
 
 
 def test_versao_corrigida_tambem_pode_ser_contestada(mundo, contestada):

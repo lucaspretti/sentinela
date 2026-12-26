@@ -132,6 +132,15 @@ CREATE TABLE contatos (
 
 
 @dataclass(frozen=True)
+class Mudanca:
+    """O que uma pessoa fez numa versão. A primeira versão, que é do modelo, não tem nenhuma."""
+
+    tipo: str  # um de TIPOS_DE_CORRECAO
+    em: date
+    nota: str
+
+
+@dataclass(frozen=True)
 class Versao:
     check_id: str
     numero: int
@@ -146,6 +155,8 @@ class Versao:
     tipo: str
     nota: str
     situacao: str  # vigente, em_revisao ou substituida
+    checada_em: date  # o dia da checagem pelo modelo; `verificado_em` é o dia desta versão
+    mudancas: tuple[Mudanca, ...]  # da primeira correção até esta versão
 
 
 def _novo_id() -> str:
@@ -468,6 +479,7 @@ class Registro:
         ).fetchall()
         if not linhas:
             raise KeyError("checagem desconhecida")
+        feitas = [Mudanca(li["tipo"], date.fromisoformat(li["verificado_em"]), li["nota"]) for li in linhas[1:]]
         return [
             Versao(
                 check_id=check_id,
@@ -485,8 +497,10 @@ class Registro:
                 situacao=(
                     "substituida" if li is not linhas[-1] else "em_revisao" if li["em_revisao"] else "vigente"
                 ),
+                checada_em=date.fromisoformat(linhas[0]["verificado_em"]),
+                mudancas=tuple(feitas[:anteriores]),
             )
-            for li in linhas
+            for anteriores, li in enumerate(linhas)
         ]
 
     def versao_vigente(self, check_id: str) -> Versao:

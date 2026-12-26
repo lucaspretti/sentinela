@@ -42,6 +42,9 @@ _NEGA_AUTOMACAO = re.compile(
     r"(?: \w+){0,4}? (?:human|jornalist|editor|especialist|pesso|equipe|redacao|profissiona|perit)"
     rf"|{_ESTA_RESPOSTA}(?: \w+){{0,4}}? nao (?:e|foi|usa|usou|tem|teve) (?:\w+ ){{0,4}}?"
     r"(?:automatic[ao]|robo|bot|maquina|modelo|ia|inteligencia artificial)\b"
+    # A linha das versões corrigidas é do código: só ele sabe se uma pessoa mexeu.
+    rf"|(?:{_ESTA_RESPOSTA}|\bversao \d+)(?: \w+){{0,6}}? (?:corrigid|atualizad|ajustad)[ao]s? por (?:\w+ ){{0,3}}?"
+    r"(?:human|jornalist|editor|especialist|pesso|equipe|redacao|profissiona|perit)"
 )
 
 # "[49]", "(trechos 26-28)" e "O trecho 2 afirma": a numeração é entre o código e o modelo. Quem lê não vê a

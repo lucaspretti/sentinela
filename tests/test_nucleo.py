@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 from pecas import ALEGACAO, BOA, HOJE, OUTRA, PESSOA, URL, pagina
+from test_adversarial import corrigir
 
 from sentinela import instrucoes, resposta
 from sentinela.conferencia import Reprovada, conferir_entendimento
@@ -513,6 +514,15 @@ def test_defeito_grave_na_saida_para_o_sistema(mundo, monkeypatch, estraga, caus
     assert (r.estado, r.causa) == ("parada", causa)
     assert mundo.canal.textos == [resposta.PAUSA]
     assert mundo.parada.estado().nivel >= Nivel.RESPOSTAS
+
+
+def test_correcao_sem_a_marca_nao_sai(mundo, monkeypatch):
+    check = mundo.perguntar().check_ids[0]
+    corrigir(mundo, check)
+    original = resposta.curta
+    monkeypatch.setattr(resposta, "curta", lambda *a, **k: original(*a, **k).replace(" por uma pessoa", ""))
+    r = mundo.perguntar(de=OUTRA)
+    assert (r.estado, r.causa) == ("parada", "resposta_sem_aviso") and "Versão 2" not in "".join(mundo.canal.textos)
 
 
 def test_chave_na_saida_para_tudo_e_nada_sai(mundo, monkeypatch):
