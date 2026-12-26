@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sentinela import evidencia, resposta
+from sentinela import evidencia, resposta, tempo
 from sentinela.conferencia import MAX_ALEGACAO, MAX_MOTIVO, MAX_NOTA
 from sentinela.registro import Mudanca, Versao
 from sentinela.resposta import Checada, NaoChecada, curta, expandida
@@ -56,6 +56,20 @@ def test_data_da_fonte_aparece_so_quando_a_pagina_informa():
     assert "\nFonte: TSE:\nhttps://t.jus.br/\n" in curta([checada()])
 
 
+def test_o_aviso_de_pagina_antiga_vem_antes_de_tudo_e_vale_para_a_mensagem_inteira():
+    velho = resposta.LinkAntigo(date(2020, 6, 29))
+    texto = curta([checada(), checada(Conclusao.CONTRADITO)], antigos=[velho])
+    assert texto.startswith('Atenção: a página deste link é de 29/06/2020.\n\n1. ✅ Confirmado: "A."') and texto.count("Atenção") == 1
+    assert curta([checada()], antigos=[]) == curta([checada()])
+
+
+def test_o_aviso_de_pagina_antiga_e_o_do_contrato():
+    contrato = " ".join(CONTRATO.split())
+    assert resposta.PAGINA_ANTIGA.format(qual="deste link", data="<data>") in contrato
+    assert resposta.PAGINA_ANTIGA.format(qual="do link 1", data="<data>") in contrato
+    assert f"mais de {tempo.IDADE_DO_AVISO.days} dias" in contrato
+
+
 def test_o_contrato_tem_um_exemplo_de_cada_conclusao():
     assert {e.split(":")[0] for e in exemplos()} == set(resposta.ROTULOS.values())
     assert sum("por uma pessoa" in e for e in exemplos()) == 1
@@ -94,7 +108,8 @@ def test_pior_caso_cabe_no_whatsapp():
         mudancas=(Mudanca("forma", DIA, ""),),
     )
     grande.fontes[0] = replace(grande.fontes[0], pagina=1000)
-    assert len(curta([grande] * 3, sobraram=True)) <= resposta.MAX_RESPOSTA
+    dois = [resposta.LinkAntigo(DIA, n) for n in (1, 2)]
+    assert len(curta([grande] * 3, sobraram=True, antigos=dois)) <= resposta.MAX_RESPOSTA
 
 
 def test_expandida():
@@ -232,13 +247,16 @@ def test_conclusao_antiga_nao_leva_o_icone_dela():
 
 
 def test_sem_espaco_sai_a_nota_e_fica_a_marca():
+    velho = resposta.LinkAntigo(date(2020, 6, 29))
+
     def tres(nota):
-        return curta([corrigida(("substancial", 26, nota, Conclusao.CONTRADITO), motivo="m" * MAX_MOTIVO, alegacao="a" * MAX_ALEGACAO,
+        return curta(antigos=[velho], itens=[corrigida(("substancial", 26, nota, Conclusao.CONTRADITO), motivo="m" * MAX_MOTIVO, alegacao="a" * MAX_ALEGACAO,
                                 url="https://x.br/" + "u" * 330)] * 3)  # fmt: skip
 
     cheia, vazia = tres("n" * MAX_NOTA), tres("n" * 9)
     assert vazia.count("O que mudou") == 3 and len(vazia) <= resposta.MAX_RESPOSTA
     assert "O que mudou" not in cheia and cheia.count("corrigida por uma pessoa") == 3 and cheia.endswith(CORRIGIDA)
+    assert cheia.startswith(f"{velho}\n\n1. ") and vazia.startswith(f"{velho}\n\n1. ")
 
 
 def test_so_a_parte_corrigida_e_marcada():

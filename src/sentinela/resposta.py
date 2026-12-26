@@ -15,7 +15,7 @@ from .registro import Mudanca, Versao
 from .tipos import Conclusao, Recusa, Trecho
 
 MAX_TITULO = 100
-MAX_URL = 400
+MAX_URL = 360  # o maior dos mais de 700 já vistos tem 256; com 400, o pior caso não cabia com dois avisos de página antiga
 MAX_RESPOSTA = 4096  # limite de um texto no WhatsApp
 
 ROTULOS = {
@@ -27,6 +27,7 @@ ROTULOS = {
 AVISO = "Checagem feita por inteligência artificial, sem revisão humana, {data}."
 # A pessoa analisou o erro apontado, não a checagem inteira: por isso "outra".
 AVISO_DA_CORRIGIDA = "Checagem feita por inteligência artificial, sem outra revisão humana, {data}."
+PAGINA_ANTIGA = "Atenção: a página {qual} é de {data}."
 MUDANCAS = {"substancial": "corrigida", "acrescimo": "atualizada", "forma": "com texto ajustado"}  # da mais séria para a menos
 
 _AUTOMATICA = "Resposta automática do Sentinela."
@@ -63,6 +64,18 @@ class NaoChecada:
 
     alegacao: str
     razao: str
+
+
+@dataclass(frozen=True)
+class LinkAntigo:
+    """Um link da mensagem que abriu numa página velha. O número só aparece quando a pessoa mandou mais de um."""
+
+    publicada_em: date
+    numero: int | None = None
+
+    def __str__(self) -> str:
+        qual = f"do link {self.numero}" if self.numero else "deste link"
+        return PAGINA_ANTIGA.format(qual=qual, data=_data(self.publicada_em))
 
 
 SEM_FONTE = "Não encontrei fonte que eu conseguisse abrir. Isso não quer dizer que seja verdade nem mentira."
@@ -127,19 +140,21 @@ def _bloco(item: Item, com_nota: bool) -> str:
     return "\n".join(linhas)
 
 
-def curta(itens: Sequence[Item], *, sobraram: bool = False) -> str:
+def curta(itens: Sequence[Item], *, sobraram: bool = False, antigos: Sequence[LinkAntigo] = ()) -> str:
     """Uma mensagem só. Com várias alegações, cada uma tem número e conclusão própria."""
-    texto = _montar(itens, sobraram, com_nota=True)
+    texto = _montar(itens, sobraram, antigos, com_nota=True)
     # Sem espaço, sai a explicação e fica a marca da correção: calar a resposta inteira seria pior.
-    return texto if len(texto) <= MAX_RESPOSTA else _montar(itens, sobraram, com_nota=False)
+    return texto if len(texto) <= MAX_RESPOSTA else _montar(itens, sobraram, antigos, com_nota=False)
 
 
-def _montar(itens: Sequence[Item], sobraram: bool, *, com_nota: bool) -> str:
+def _montar(itens: Sequence[Item], sobraram: bool, antigos: Sequence[LinkAntigo], *, com_nota: bool) -> str:
     blocos = [_bloco(i, com_nota) for i in itens]
     if len(blocos) > 1:
         blocos = [f"{n}. {b}" for n, b in enumerate(blocos, 1)]
     if sobraram:
         blocos.append(f"A mensagem tinha mais alegações. Chequei só as {len(itens)} primeiras.")
+    if antigos:  # antes de tudo: quem lê só "Confirmado" acharia que a notícia é de hoje
+        blocos.insert(0, "\n".join(map(str, antigos)))
     versoes = [i.versao for i in itens if isinstance(i, Checada)]
     fecho = aviso(versoes) if versoes else _AUTOMATICA
     return "\n\n".join(blocos) + "\n" + fecho
