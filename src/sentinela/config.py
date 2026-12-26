@@ -29,7 +29,9 @@ class Limites:
     enderecos_sem_uso: int = 4  # os que não servem e não gastam vaga; depois deles, para
     tokens_por_alegacao: int = 40_000
     tokens_de_evidencia: int = 10_300  # estimados; três leituras cabem no limite de cima
+    paginas_ao_mesmo_tempo: int = 6  # de sites diferentes; com 1, uma de cada vez (#99)
     segundos_por_mensagem: int = 180
+    segundos_para_concluir: int = 45  # dos 180: a hora de parar de procurar e concluir com o que já foi lido (#99)
     bytes_por_pagina: int = 2_000_000
     segundos_por_pagina: int = 15
     segundos_para_conectar: int = 5  # dentro do prazo da página; 234 sites atenderam em até 1,8 segundo (#83)

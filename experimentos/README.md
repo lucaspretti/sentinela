@@ -65,6 +65,12 @@ uv run python experimentos/link.py relatar
 uv run python experimentos/idade.py relatar
 ```
 
+9. Comparar abrir as páginas uma de cada vez e em levas, com as buscas já gravadas. Não chama modelo nem busca. O `medir` pede cada página duas vezes, em uns cinco minutos:
+
+```bash
+uv run python experimentos/abrir.py relatar
+```
+
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
 ## Checar qualquer coisa que chegar
@@ -252,6 +258,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `provar_entrada.py` | Mede essa regra com links novos, do RSS de veículos e de busca por produtos |
 | `link.py` | Conta se o link que a resposta curta mostra prova o motivo, com as notas das duas leituras. Não chama modelo |
 | `idade.py` | Compara a data que o leitor achou na página com a que está no endereço dela, e conta quando o aviso de página antiga sairia. Não chama modelo |
+| `abrir.py` | Repete checagens gravadas abrindo as páginas uma de cada vez e em levas, e compara o que foi lido e o tempo. Não chama modelo nem busca |
 | `procurar.py` | Mede se a busca de verdade leva a prova até o modelo, separado de a resposta sair certa. Também compara duas versões da instrução |
 | `busca_agy.py` | A busca do `agy`. Só devolve endereços, e é recusada se ele usa outra ferramenta |
 | `ler_imagem.py` | O Luna copia o texto de uma imagem, duas vezes. Se as leituras discordam, nada é checado. Também mede a leitura de uma pasta |
@@ -264,7 +271,7 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
 | `modelo_agy.py` | Chama o Gemini 4 Neon, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as datas das páginas (`idade`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida), a da falta de registro (`sem-registro`, com os primeiros oito casos, `sem-registro-etapa`, só da etapa que decide, `sem-registro-ensaio`, com todos uma vez na v16, `sem-registro-final`, a que valeu, e `sem-registro-depois`, com a `zap-21` no jeito do WhatsApp), as notas de cada página citada e o link de antes e de agora (`link`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), os links checados (`links`), as datas das páginas (`idade`), o tempo de abrir páginas (`abrir`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida), a da falta de registro (`sem-registro`, com os primeiros oito casos, `sem-registro-etapa`, só da etapa que decide, `sem-registro-ensaio`, com todos uma vez na v16, `sem-registro-final`, a que valeu, e `sem-registro-depois`, com a `zap-21` no jeito do WhatsApp), as notas de cada página citada e o link de antes e de agora (`link`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 

@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.15, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.16, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1092,6 +1092,48 @@ São 74 endereços com data, de 20 sites. 74 páginas abriram. Em 2, o endereço
 - **Uma resposta inteira foi feita com o Neon,** com o link de uma notícia da Agência Brasil de 23/12/2025, em 118 segundos. Saiu com o aviso certo na primeira
   linha. É um caso só.
 - **Mede a data, não a resposta.** Não diz se as pessoas notam o aviso nem se ele muda o que elas entendem.
+
+## 25. Abrir várias páginas juntas muda a resposta?
+
+**Medido em 26/12/2026, sem chamar modelo nem busca ([#99](https://github.com/lucaspretti/sentinela/issues/99)).** O núcleo abria uma página de cada
+vez. Agora abre até seis juntas, nunca duas do mesmo site. A pergunta é se isso muda o que o modelo lê, e quanto tempo poupa. Entrou a última
+checagem gravada de cada caso com busca de verdade, de desenvolvimento e do WhatsApp. O núcleo inteiro rodou duas vezes em cada uma, com as páginas
+de verdade e as buscas já gravadas. Metade começou por um jeito, e metade pelo outro.
+
+São 46 casos e 367 páginas, pedidas uma de cada vez e em levas de até 6. Em 2 casos, alguma página deu um resultado em cada rodada, por conta do site ou da rede. A comparação das páginas usa os outros 44.
+
+| Segundos esperando página | Uma de cada vez | Em levas | Queda |
+|---|---|---|---|
+| Soma de todos os casos | 420,7 | 249,9 | 41% |
+| O caso do meio | 8,0 | 4,2 | 47% |
+| 90% dos casos até | 15,1 | 10,2 | 33% |
+| O pior | 36,1 | 20,7 | 43% |
+
+| O que se conferiu | Resultado |
+|---|---|
+| As mesmas páginas chegaram ao modelo, na mesma ordem | 44 de 44 |
+| Endereços pedidos a mais, em levas | 0 |
+| Endereços pedidos a menos, em levas | 0 |
+
+Estimativa da mensagem inteira, em segundos, com a busca e o modelo de 87 checagens gravadas:
+
+| Alegações | Uma de cada vez | Em levas | Passa de 180 s, uma de cada vez | Passa de 180 s, em levas |
+|---|---|---|---|---|
+| 1 | 52 | 48 | 0,0% | 0,0% |
+| 2 | 98 | 89 | 3,0% | 0,7% |
+| 3 | 146 | 133 | 19,9% | 12,3% |
+
+**O que isto vale**
+
+- **O que o modelo lê não mudou.** O critério, [fixado antes](https://github.com/lucaspretti/sentinela/issues/99), pedia as mesmas páginas, nenhum
+  endereço a mais e pelo menos 40% menos espera. Passou, e por pouco no tempo.
+- **Para quem espera a resposta, o ganho é pequeno:** uns quatro segundos numa mensagem de uma alegação. A busca e o modelo levam a maior parte, e
+  aqui são os do ensaio, por assinatura. Com um serviço de busca mais rápido, abrir páginas pesaria mais. Isso não foi medido.
+- **Três alegações ainda podem não caber em 180 segundos,** porque são checadas uma depois da outra. A estimativa soma checagens gravadas de uma
+  frase só e não conta a hora de concluir, que encurta as mais longas. Quando não cabe, a resposta diz qual alegação ficou de fora.
+- **Os 45 segundos para concluir são uma escolha,** e não foram medidos numa resposta de verdade. O modelo do ensaio levou até 14 segundos para
+  concluir em 95% das 286 vezes gravadas, e uma busca que já começou pode levar 17. Cabem as duas coisas e uma segunda tentativa.
+- **Uma rede só e um dia só.** Os sites podem responder diferente a um servidor.
 
 ## Limites
 

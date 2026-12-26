@@ -73,6 +73,7 @@ class LeitorSeguro:
         self._conectar = conectar
         self._hoje = hoje
         self._tls = ssl.create_default_context()
+        self._um_pdf = threading.Lock()  # cada PDF pode usar 512 MB: páginas abrem juntas, e PDF é lido um por vez
         self.bytes_lidos = 0
 
     def ler(self, url: str) -> Pagina:
@@ -92,7 +93,8 @@ class LeitorSeguro:
     def _pagina(self, alvo: Alvo, recebido: _Corpo) -> Pagina:
         if recebido.pdf:
             try:
-                p = extrair_pdf(recebido.corpo, self._limites)
+                with self._um_pdf:
+                    p = extrair_pdf(recebido.corpo, self._limites)
             except PdfRecusado as erro:
                 raise PaginaRecusada(erro.motivo) from None
             return Pagina(
@@ -120,7 +122,7 @@ class LeitorSeguro:
         relogio.daemon = True
         relogio.start()
         try:
-            # Um site mudo não pode gastar o prazo inteiro: as páginas são abertas uma de cada vez.
+            # Um site mudo não pode gastar o prazo inteiro: as outras páginas esperam por ele.
             conexao = self._conectar(ip, alvo.porta, min(prazo, self._limites.segundos_para_conectar))
             if alvo.esquema == "https":
                 conexao = self._tls.wrap_socket(conexao, server_hostname=alvo.host, do_handshake_on_connect=False)
