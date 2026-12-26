@@ -36,6 +36,7 @@ from .instrucoes import cabecalho
 from .leitura import PaginaRecusada
 from .parada import ChaveDeParada, Nivel
 from .registro import Registro
+from .tempo import antiga
 from .texto import da_noticia, normalizar, tem_frase
 from .tipos import (
     Busca,
@@ -90,6 +91,7 @@ class _Execucao:
     ultima_falha: str = ""
     tentou_enviar: bool = False
     sites_da_mensagem: frozenset[str] = frozenset()  # não servem de fonte, a não ser os oficiais
+    links_antigos: Sequence[resposta.LinkAntigo] = ()
 
 
 _SEM_RESPOSTA = {"conexao_falhou", "tempo_esgotado"}  # o servidor não respondeu. Recusar uma página é outra coisa
@@ -205,9 +207,14 @@ class Nucleo:
         filtrado = filtrar(texto)
         for tipo, quantos in filtrado.removidos.items():
             self._registro.evento(ex.run_id, "filtro", f"removido:{tipo}", quantos)
-        abertas = [p for link in links[: self._limites.links_por_mensagem] if (p := self._abrir(ex, "link", link))]
-        paginas = [filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto for p in abertas]
-        ex.sites_da_mensagem = _sites([*links, *(p.url for p in abertas)])
+        lidos = links[: self._limites.links_por_mensagem]
+        abertas = {n: p for n, link in enumerate(lidos, 1) if (p := self._abrir(ex, "link", link))}
+        paginas = [filtrar(da_noticia(p.titulo, p.texto)[: self._limites.caracteres_por_link]).texto for p in abertas.values()]
+        ex.sites_da_mensagem = _sites([*links, *(p.url for p in abertas.values())])
+        velhas = {n: p.publicada_em for n, p in abertas.items() if antiga(p.publicada_em, ex.referencia)}
+        ex.links_antigos = [resposta.LinkAntigo(dia, n if len(links) > 1 else None) for n, dia in velhas.items()]
+        if velhas:
+            self._registro.evento(ex.run_id, "link", "pagina_antiga", len(velhas))
         if links and not paginas and not tem_frase(filtrado.texto):
             return self._recusar(ex, mensagem, "link_nao_aberto", resposta.LINK_NAO_ABERTO)
 
@@ -545,7 +552,7 @@ class Nucleo:
     # Saída
 
     def _responder(self, ex: _Execucao, mensagem: Mensagem, itens: Sequence[resposta.Item], *, sobraram: bool) -> None:
-        texto = resposta.curta(itens, sobraram=sobraram)
+        texto = resposta.curta(itens, sobraram=sobraram, antigos=ex.links_antigos)
         defeito = self._defeito(texto, itens)
         if defeito:
             self._parar(ex, Nivel.TUDO if defeito == "chave_em_texto" else Nivel.RESPOSTAS, defeito)

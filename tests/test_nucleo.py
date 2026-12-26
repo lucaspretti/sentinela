@@ -1,5 +1,6 @@
 import contextlib
 import sqlite3
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -321,6 +322,67 @@ def test_a_noticia_vem_antes_do_menu(mundo):
     mundo.usar_paginas(pagina(), pagina(BOATO, f"{menu}Piso do Bolsa Família sobe\nO piso passou para R$ 691.", titulo="Piso do Bolsa Família sobe — Ministério"))
     mundo.perguntar(BOATO)
     assert mundo.modelo.recebido[1] == "Piso do Bolsa Família sobe — Ministério\nPiso do Bolsa Família sobe\nO piso passou para R$ 691."
+
+
+DE_2020 = date(2020, 6, 29)
+AVISO_DE_2020 = "Atenção: a página deste link é de 29/06/2020.\n\n"
+
+
+def resposta_ao_link(mundo, publicada_em, mensagem=BOATO):
+    """O que a pessoa recebe quando a página do link dela tem esta data."""
+    mundo.usar_paginas(pagina(), pagina(BOATO, "Quem tem mais de 70 anos não é obrigado a votar.", publicada_em=publicada_em))
+    mundo.busca.resultados = [URL]
+    assert mundo.perguntar(mensagem, de=f"{publicada_em} {mensagem}").estado == "respondida"
+    return mundo.canal.textos[-1]
+
+
+def test_link_de_noticia_velha_sai_com_a_data_dela(mundo):
+    """Mandada de novo, ela era checada como se fosse de hoje, e nada na resposta dizia de quando era (#96)."""
+    sem_data = resposta_ao_link(mundo, None)
+    assert sem_data.startswith("✅ Confirmado") and "Atenção" not in sem_data
+    assert resposta_ao_link(mundo, DE_2020) == AVISO_DE_2020 + sem_data  # o resto não muda, nem a conclusão
+    assert resposta_ao_link(mundo, DE_2020, f"Olha isso! {ALEGACAO} {BOATO}") == AVISO_DE_2020 + sem_data
+
+
+@pytest.mark.parametrize(("dias", "avisa"), [(-1, False), (0, False), (1, False), (90, False), (91, True)])
+def test_noticia_recente_nao_ganha_aviso(mundo, dias, avisa):
+    assert resposta_ao_link(mundo, HOJE.date() - timedelta(days=dias)).startswith("Atenção: a página deste link é de ") is avisa
+
+
+def test_fonte_velha_sem_link_na_mensagem_nao_ganha_aviso(mundo):
+    mundo.usar_paginas(pagina(publicada_em=DE_2020))
+    mundo.perguntar(ALEGACAO)
+    assert "Atenção" not in mundo.canal.textos[0] and "publicada em 29/06/2020" in mundo.canal.textos[0]
+
+
+def test_com_dois_links_o_aviso_diz_qual(mundo):
+    outro = "https://outro.exemplo.com/y"
+    velha, nova = pagina(BOATO, "Maior de 70 não vota.", publicada_em=DE_2020), pagina(outro, "Maior de 70 não vota.", publicada_em=HOJE.date())
+    mundo.usar_paginas(pagina(), velha, nova)
+    mundo.busca.resultados = [URL]
+    for n, mensagem in enumerate((f"{BOATO} {outro}", f"{outro} {BOATO}", f"https://fora.exemplo.com/ {BOATO}")):
+        mundo.perguntar(mensagem, de=str(n))
+    assert [t.split("\n")[0] for t in mundo.canal.textos] == [f"Atenção: a página do link {n} é de 29/06/2020." for n in (1, 2, 2)]
+    mundo.usar_paginas(pagina(), velha, replace(nova, publicada_em=date(2021, 1, 2)))
+    mundo.busca.resultados = [URL]
+    mundo.perguntar(f"{BOATO} {outro}", de="os dois")
+    assert mundo.canal.textos[-1].startswith(
+        "Atenção: a página do link 1 é de 29/06/2020.\nAtenção: a página do link 2 é de 02/01/2021.\n\n✅"
+    )
+
+
+def test_o_aviso_da_pagina_velha_fica_no_registro(mundo):
+    mundo.usar_paginas(pagina(), pagina(BOATO, "Maior de 70 não vota.", publicada_em=DE_2020))
+    mundo.busca.resultados = [URL]
+    assert "pagina_antiga" in mundo.registro.codigos(mundo.perguntar(BOATO).run_id)
+    assert "pagina_antiga" not in mundo.registro.codigos(mundo.perguntar(ALEGACAO).run_id)
+
+
+def test_texto_de_servico_nao_leva_o_aviso(mundo):
+    mundo.usar_paginas(pagina(), pagina(BOATO, "O melhor time do mundo.", publicada_em=DE_2020))
+    mundo.modelo.entendimentos = [mundo.entendeu(recusa="opiniao")]
+    mundo.perguntar(BOATO)
+    assert mundo.canal.textos == [resposta.RECUSAS["opiniao"]]
 
 
 LONGA = "O texto da notícia começa aqui, com uma linha comprida o bastante para não ser parte de menu nenhum."

@@ -1,6 +1,6 @@
 # Contrato de resposta e teste de apresentação
 
-Versão 0.10, rascunho de 26/12/2026. Issues #17, #20, #21, #80, #88, #91 e #94.
+Versão 0.11, rascunho de 26/12/2026. Issues #17, #20, #21, #80, #88, #91, #94 e #96.
 Status: **proposta para decisão do operador**. Nada aqui foi testado com pessoas nem
 publicado. O formato está no código (`src/sentinela/resposta.py`), e um teste confere que os
 exemplos da seção 5 saem dele palavra por palavra.
@@ -74,6 +74,17 @@ informa. Quem lê percebe uma notícia velha mesmo que o modelo não perceba: na
 A página oficial que só fala do assunto não passa na frente de uma que prova. As outras fontes continuam no detalhe expandido.
 É uma conta de palavras: não garante que a página sustente a frase. O que foi medido está na
 [seção 23 da avaliação](avaliacao.md#23-o-link-que-aparece-prova-o-que-o-texto-diz).
+
+**Aviso de página antiga: decisão do operador (26/12/2026, #96).** Uma notícia velha, mandada de novo, pode ser verdadeira e
+enganar mesmo assim. Quando a pessoa manda um link e a página dele foi publicada há mais de 90 dias, a resposta começa com:
+
+> Atenção: a página deste link é de <data>.
+
+- Vem **antes do rótulo**, para quem lê só "Confirmado" não achar que a notícia é de hoje. Vale para a mensagem inteira.
+- Quem escreve é o código, com a data que a própria página informa. **A conclusão não muda.**
+- Com mais de um link na mensagem, o aviso diz qual: "Atenção: a página do link 1 é de <data>."
+- Diz "página", e não "notícia", porque o código não sabe se o link é de notícia, de lei ou de serviço.
+- Sem data na página, ou com data recente, não há aviso. Os textos da seção 4.2 também não levam.
 
 A versão curta não pode omitir nada que mude a leitura da conclusão. O "até duas
 frases" é ponto de partida para o teste, não um número validado.
@@ -303,6 +314,8 @@ preferida.
 | Separar correção, atualização e ajuste | [Código europeu de checadores, art. 3.3](https://efcsn.com/code-of-standards/): nota na mesma publicação, menos para erro só de escrita; explicação, se o erro muda a conclusão; nota de atualização para informação nova | É regra de conduta, não medida de efeito |
 | Contar o que estava errado, uma vez, e por quê | [The Debunking Handbook 2020](https://sciencelearning.umd.edu/files/2020/10/DebunkingHandbook2020.pdf), p. 12 e 13: dizer só que algo é falso não basta; citar o erro uma vez, junto da correção, ajuda; explicar por que estava errado sustenta a mudança por mais tempo | É um guia sobre boatos, não sobre um serviço que corrige a si mesmo |
 | Manter "inteligência artificial" na corrigida | [Regulamento europeu de IA, art. 50, § 4](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50): o aviso só é dispensado com revisão humana ou controle editorial **e** alguém com responsabilidade editorial | O artigo não diz se analisar um erro conta como revisão. O caminho prudente é avisar |
+| Avisar que a página do link é antiga | [Nieman Lab, 2019](https://www.niemanlab.org/2019/04/the-guardians-nifty-old-article-trick-is-a-reminder-of-how-news-organizations-can-use-metadata-to-limit-misinformation/): o Guardian passou a destacar a idade das notícias velhas, porque uma, de 2013, voltava a circular quase todo ano como nova. [Tecnoblog, 2020](https://tecnoblog.net/348134/facebook-alerta-usuario-que-tenta-postar-noticia-antiga-no-feed/): o Facebook avisa quem compartilha notícia de mais de três meses | São práticas, não medidas de efeito. O prazo de 90 dias é o do Facebook; o Guardian usa 12 meses |
+| Pôr esse aviso na primeira linha | Yablonski, *Laws of UX*, 2ª ed., 2024, cap. 8: as pessoas deixam passar até mudança grande quando a pista é fraca ou a atenção está em outro ponto | Trata de telas, não de mensagens. Ninguém testou este aviso com pessoas |
 | Mostrar a página que prova, e não a primeira citada | [Liu, Zhang e Liang, 2023](https://arxiv.org/abs/2304.09848), lido o resumo: em buscadores com IA, 74,5% das citações sustentavam a frase ligada a elas. Uma fonte real pode não ser a que prova | Buscadores em inglês. Não achei estudo que diga qual de vários links mostrar: a regra é nossa |
 | Não travar a ordem das partes | [Swire-Thompson et al. 2021](https://link.springer.com/article/10.1186/s41235-021-00346-6), DOI 10.1186/s41235-021-00346-6: o formato pesou pouco quando os ingredientes da correção estavam presentes | Correções em inglês, fora de mensageiros |
 
@@ -313,4 +326,4 @@ aberto.
 
 Decididos em 23/12/2026: curta como padrão, com detalhe sob pedido (seção 4);
 rótulos, ícones e aviso de automação (seção 4.1). Em 26/12/2026: o aviso das respostas corrigidas segue o que as
-fontes sustentam (seção 4.1).
+fontes sustentam (seção 4.1), e o aviso de página antiga (seção 4).

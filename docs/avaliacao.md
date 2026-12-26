@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.14, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.15, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1067,6 +1067,31 @@ As duas leituras deram a mesma nota a 173 de 185 páginas, e concordaram em 179 
 - **É uma conta de palavras.** Ela erra quando duas páginas usam os mesmos números para coisas diferentes: numa resposta sobre o Enamed, os "13 mil" da página escolhida eram os alunos de cursos com nota baixa, e não os que
   tiraram nota baixa.
 - **Quem leu foi um modelo, duas vezes,** e só os trechos citados, não a página inteira.
+
+## 24. O aviso de página antiga sai quando devia?
+
+**Medido em 26/12/2026, sem chamar modelo ([#96](https://github.com/lucaspretti/sentinela/issues/96)).** A resposta avisa quando a página do link
+tem mais de 90 dias, pela data que a própria página informa. Para conferir essa data foi usada outra: a que muitos sites escrevem no endereço,
+como `/2026/01/21/`. Entraram todos os endereços com data que as medições já tinham guardado, menos os da avaliação e os da reserva. O leitor do
+núcleo abriu cada página.
+
+São 74 endereços com data, de 20 sites. 74 páginas abriram. Em 2, o endereço só traz o mês, e o prazo cai no meio dele: ficaram fora das duas últimas linhas.
+
+| O que se mediu | Resultado |
+|---|---|
+| O leitor achou uma data na página | 67 de 74 |
+| A data achada é a do endereço | 66 de 67 |
+| **Página de mais de 90 dias: o aviso sai** | 24 de 28 |
+| **Página mais nova que isso: o aviso sai, e não devia** | 0 de 44 |
+
+**O que isto vale**
+
+- **O aviso não saiu em nenhuma página recente.** Faltou em 4 antigas, porque o leitor não achou data nelas: dois PDFs e duas páginas da rádio do Senado.
+- **A única data diferente** é do Brasil de Fato: o endereço diz 26/11/2026, e a página, 27/11/2026. Não muda o aviso.
+- **Só entraram sites que põem a data no endereço,** a maioria de governo e de imprensa. Nos outros, não se sabe quanto o leitor acerta.
+- **Uma resposta inteira foi feita com o Neon,** com o link de uma notícia da Agência Brasil de 23/12/2025, em 118 segundos. Saiu com o aviso certo na primeira
+  linha. É um caso só.
+- **Mede a data, não a resposta.** Não diz se as pessoas notam o aviso nem se ele muda o que elas entendem.
 
 ## Limites
 

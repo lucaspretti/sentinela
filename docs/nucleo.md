@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.14, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91 e #94. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.15, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94 e #96. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -31,7 +31,7 @@ PDF, e os testes usam o `pytest`.
 | Instruções | `instrucoes.py` | O texto pedido ao modelo, com versão registrada em cada chamada |
 | Escolha dos trechos | `evidencia.py` | O que o modelo lê cabe no limite de tokens, na ordem do que mais trata da alegação |
 | Conferência | `conferencia.py`, `numeros.py`, `tempo.py` | Conclusão da lista, citação que existe, sem link, sem dado pessoal, sem negar a automação, texto legível, frase inteira. Em conclusão firme, todo número do motivo está em um trecho citado. Se a fonte é de bem antes do que a alegação conta, o modelo é avisado |
-| Resposta | `resposta.py`, `evidencia.py` | Formato, fontes e aviso montados pelo código. O link que aparece é o da página que mais traz o que o motivo diz ([regra](contrato-de-resposta.md#4-duas-apresentações)) |
+| Resposta | `resposta.py`, `evidencia.py` | Formato, fontes e aviso montados pelo código. O link que aparece é o da página que mais traz o que o motivo diz ([regra](contrato-de-resposta.md#4-duas-apresentações)). Se a página do link da mensagem tem mais de 90 dias, a resposta começa com a data dela |
 | Parada | `parada.py`, `operacao.py` | Lida antes de cada chamada e de cada envio; na dúvida, parado |
 | Registro | `registro.py` | Guarda a checagem, não a pessoa |
 | Painel e trilha | `indicadores.py`, `painel.py`, `trilha.py` | Só leem, e sem acesso às tabelas de pessoas ([`painel.md`](painel.md)) |
@@ -175,8 +175,12 @@ depois dos 70 anos.
 - **A conferência de números só compara.** Aceita o número se ele estiver em qualquer lugar do trecho citado, mesmo falando de outra coisa.
   Não confere o número do artigo de uma lei, porque o trecho pode começar no meio do artigo, nem número por extenso até dez. E uma
   conta certa do modelo, como "3 anos e 5 meses", pode ser recusada: foram 3 em 378 respostas boas (0,8%; 0,3% a 2,3%).
-- **Num link sozinho, o modelo escolhe o que checar.** Nem sempre é o título. A data da página ainda não vai para esse pedido: uma notícia velha
-  mandada de novo é checada como se fosse de hoje.
+- **Num link sozinho, o modelo escolhe o que checar.** Nem sempre é o título. A data da página ainda não vai para esse pedido: o modelo checa
+  uma notícia velha como se fosse de hoje. Quem avisa a pessoa é o código, no começo da resposta.
+- **O aviso de página antiga depende da data que a página informa.** Sem data, não há aviso, e PDF nunca tem. Uma página de má-fé pode dizer uma
+  data nova. Em 28 páginas com mais de 90 dias, saiu em 24; em 44 mais novas, em nenhuma ([medição](avaliacao.md#24-o-aviso-de-página-antiga-sai-quando-devia)).
+  O prazo fica em `tempo.py`, e para desligar basta `nucleo.py` não preencher `links_antigos`. O texto
+  que uma pessoa corrige depois sai sem o aviso, porque o registro não guarda a data do link.
 - **A ordem dos fatos é um aviso, não uma trava.** Se o modelo insistir, a notícia velha ainda sai confirmada. O código só reconhece algumas
   formas de dizer, como "depois de", "após", "ontem" e "acaba de". O aviso pede uma fonte velha com data: página sem data, sozinha, não é
   conferida, e uma página antiga reescrita depois conta como antiga. Se o modelo já respondeu perto do limite de tokens, não há aviso. Os

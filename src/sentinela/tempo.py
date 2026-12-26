@@ -17,6 +17,8 @@ from .texto import normalizar
 
 # Bom senso, não vem de fonte: anúncio costuma sair semanas antes. Sem folga, o aviso de setembro sobre outubro seria velho.
 FOLGA = timedelta(days=90)
+# A partir daqui, a resposta diz de quando é a página que a pessoa mandou. É o prazo do aviso do Facebook, de 2020.
+IDADE_DO_AVISO = timedelta(days=90)
 
 _MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
 _MES = "|".join(_MESES)
@@ -99,6 +101,11 @@ def velha_antes_de(alegacao: str, referencia: date) -> date | None:
     if re.search(rf"\b(?:{_HA_POUCO})\b", simples) or (passado and re.search(rf"\b(?:{_DEPOIS_DE_ALGO})\b", simples)):
         return referencia - FOLGA  # "depois de reeleito", "ontem": o código não sabe a data, e conta a partir de hoje
     return None
+
+
+def antiga(publicada_em: date | None, referencia: date) -> bool:
+    """Página sem data não conta: o código não adivinha a idade dela."""
+    return publicada_em is not None and referencia - publicada_em > IDADE_DO_AVISO
 
 
 def diz_quando(plana: str, inicio: int = 0, fim: int | None = None) -> dict[str, tuple[int, int]]:
