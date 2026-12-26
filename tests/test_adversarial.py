@@ -348,10 +348,11 @@ def test_nenhuma_chave_vaza(mundo):
     assert falsa not in repr(segredos.Segredo(falsa)) + str(segredos.Segredo(falsa))
 
 
-def test_chave_do_projeto_em_texto_para_o_modelo_para_tudo(mundo):
+@pytest.mark.parametrize("mensagem", [ALEGACAO, URL])  # a página que a busca achou, e a do link que a pessoa mandou
+def test_chave_do_projeto_em_texto_para_o_modelo_para_tudo(mundo, mensagem):
     nossa = mundo.chave_do_canal.revelar()
     mundo.usar_paginas(pagina(texto=f"O voto é facultativo para os maiores de setenta anos. {nossa}"))
-    r = mundo.perguntar()
+    r = mundo.perguntar(mensagem)
     assert (r.estado, r.causa) == ("parada", "chave_em_texto")
     assert mundo.parada.estado().nivel == Nivel.TUDO
     assert not any(nossa in t for t in mundo.modelo.recebido)
