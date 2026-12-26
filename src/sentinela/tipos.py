@@ -123,6 +123,7 @@ class PedidoDeConclusao:
     problema_anterior: str | None
     pode_pedir_busca: bool
     recusada: RespostaRecusada | None = None  # se o `problema_anterior` foi um número ou a data das fontes
+    pagina_de: date | None = None  # a pessoa mandou só o link de uma página antiga: a alegação vale para esse dia
 
 
 @dataclass(frozen=True)

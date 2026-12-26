@@ -57,6 +57,12 @@ Se a segunda também falhar, sai "sem conclusão" quando o problema é ligar a r
 a frase ser entendida sozinha. A leitura começa na notícia, e não no menu do site. O site mandado não serve de fonte, a não ser que seja
 oficial: um boato não prova a si mesmo.
 
+**Se a página desse link tem mais de 90 dias, o pedido de conclusão diz de quando ela é** (#104). Quem escreveu a frase foi o próprio Sentinela, e
+ninguém contou o fato como se fosse de hoje. Então o fato de um momento, como um anúncio, um prazo ou um preço, é conferido no dia da página, e o motivo
+diz se ele já acabou. O que se diz sem data e valeria até hoje, como uma regra ou um conselho de saúde, é conferido com o que se sabe agora. Isso só vale
+para link sozinho e com uma página só. Se a pessoa escreve uma frase, ou um recado como "é hoje!", o pedido continua o de sempre, e a notícia velha contada
+como nova continua a ser tratada como enganosa.
+
 **Se a alegação fala de eleição, o pedido de conclusão traz as datas dos turnos:** da última eleição geral, da última municipal e das que ela
 cita. O modelo foi treinado antes e não sabe quando foi, e a página quase nunca diz. É conta de calendário (`tempo.py`). O motivo pode repetir
 essas datas sem trecho, mas só a data inteira: o calendário não serve de prova para outro número.

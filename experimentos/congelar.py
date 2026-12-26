@@ -55,7 +55,10 @@ def carregar_todas() -> list[Pagina]:
 
 
 def _pagina(arquivo: Path) -> Pagina:
-    dados = json.loads(arquivo.read_text("utf-8"))
+    return montar(json.loads(arquivo.read_text("utf-8")))
+
+
+def montar(dados: dict) -> Pagina:
     for campo in ("publicada_em", "consultada_em", "criado_em"):
         dados[campo] = date.fromisoformat(dados[campo]) if dados[campo] else None
     return Pagina(**dados)
