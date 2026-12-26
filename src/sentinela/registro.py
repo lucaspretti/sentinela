@@ -25,6 +25,7 @@ import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 from .enderecos import orgao_oficial
@@ -138,6 +139,7 @@ class Mudanca:
     tipo: str  # um de TIPOS_DE_CORRECAO
     em: date
     nota: str
+    antes: Conclusao | None = None  # a conclusão que valia, se esta mudança a trocou
 
 
 @dataclass(frozen=True)
@@ -479,7 +481,15 @@ class Registro:
         ).fetchall()
         if not linhas:
             raise KeyError("checagem desconhecida")
-        feitas = [Mudanca(li["tipo"], date.fromisoformat(li["verificado_em"]), li["nota"]) for li in linhas[1:]]
+        feitas = [
+            Mudanca(
+                li["tipo"],
+                date.fromisoformat(li["verificado_em"]),
+                li["nota"],
+                Conclusao(anterior["conclusao"]) if anterior["conclusao"] != li["conclusao"] else None,
+            )
+            for anterior, li in pairwise(linhas)
+        ]
         return [
             Versao(
                 check_id=check_id,

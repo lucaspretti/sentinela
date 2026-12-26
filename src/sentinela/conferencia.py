@@ -27,6 +27,7 @@ from .tipos import Conclusao, Recusa, RespostaRecusada, Trecho
 MAX_ALEGACAO = 300
 MAX_MOTIVO = 400
 MAX_LIMITE = 300
+MAX_NOTA = 300
 MAX_CONSULTA = 200
 
 _COM_PONTOS = re.compile(r"\b[\w-]+(?:\.[\w-]+)+(?:/\S*)?")
@@ -283,7 +284,7 @@ def _ganhou_o_quando(nova: list[str], velha: list[str], mensagem: str) -> bool:
 
 
 def conferir_texto(valor: object, maximo: int) -> str:
-    """Motivo ou limite, escrito pelo modelo ou por quem corrige."""
+    """Motivo, limite ou nota da correção, escrito pelo modelo ou por quem corrige."""
     sem_lista = _NUMERO_DE_TRECHO.sub("", _linha(valor, maximo))
     texto = _linha(_TRECHO_COM_NUMERO.sub(r"\1", sem_lista), maximo)
     if _NEGA_AUTOMACAO.search(normalizar(texto)):

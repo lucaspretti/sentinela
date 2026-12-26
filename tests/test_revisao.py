@@ -73,7 +73,7 @@ CORRECAO = (
     ("Conclusão certa", "1"),
     ("Motivo", "A Constituição torna o voto facultativo para os maiores de 70 anos."),
     ("Limite", ""),
-    ("o que estava errado", "Dizia que era obrigatório. É facultativo. O trecho foi lido errado."),
+    ("o que estava errado", "O trecho foi lido errado."),
     ("Quem é você", "Pessoa de Teste"),
     ("guarda este erro", "issue 999"),
 )
@@ -96,7 +96,7 @@ def test_corrigir_de_ponta_a_ponta(mundo, terminal, errada):
 
     texto = terminal(["analisar", contestacao[:8]], *AVALIAR, *CORRECAO, ("CORRIGIR", "CORRIGIR"))
     antes, depois = texto.split("Corrigida.")
-    assert "Versão 2, corrigida por uma pessoa em 23/12/2026" in antes and "- Correção de 23/12/2026: Dizia que era obrigatório" in antes and "✅ Confirmado" in antes  # viu antes de publicar
+    assert "Versão 2, corrigida por uma pessoa em 23/12/2026" in antes and 'O que mudou: a resposta era "Falso". O trecho foi lido errado.' in antes and "✅ Confirmado" in antes  # viu antes de publicar
     assert "maria@exemplo.org" not in antes and PESSOA not in antes
     assert "maria@exemplo.org" in depois and PESSOA in depois
 
@@ -105,6 +105,8 @@ def test_corrigir_de_ponta_a_ponta(mundo, terminal, errada):
     assert (nova.tipo, nova.limite, nova.trechos) == ("substancial", antiga.limite, antiga.trechos)
     mundo.perguntar(de="BR.777")
     assert "✅ Confirmado" in mundo.canal.textos[-1] and "Versão 2" in mundo.canal.textos[-1]
+    assert mundo.canal.textos[-1] in antes  # o que saiu é o que a pessoa viu
+    assert "Não cite quem avisou" in antes and 'já vai escrito: a resposta era "Falso".' in antes
     assert "Nenhuma contestação aberta" in terminal(["contestacoes"])
 
 
@@ -149,7 +151,8 @@ def test_resposta_que_nao_serve_e_perguntada_de_novo(mundo, terminal, errada):
         ["analisar"], ("certa ou errada", ""), *AVALIAR,
         ("fonte nova", ""), ("trechos", "99"), ("trechos", "um"), ("trechos", "1, 1"), ("Conclusão certa", "7"), ("Conclusão certa", "1"),
         ("Motivo", "Veja exemplo.com/x"), ("Motivo", "Checagem revisada por uma pessoa."), ("Motivo", "Aos 88 anos o voto é facultativo."), ("Limite", ""),
-        ("o que estava errado", ""), ("o que estava errado", "x"), ("Quem é você", "Fulana"), ("guarda este erro", "y"), ("CORRIGIR", "CORRIGIR"),
+        ("o que estava errado", ""), ("o que estava errado", "Avisou maria@exemplo.org"), ("o que estava errado", "n" * 301),
+        ("o que estava errado", "x"), ("Quem é você", "Fulana"), ("guarda este erro", "y"), ("CORRIGIR", "CORRIGIR"),
     )  # fmt: skip
     assert "https://a.gov.br/1" in texto
     assert "Atenção" in texto and "88" in texto  # o número não está no trecho citado: avisa, e a pessoa decide
@@ -178,6 +181,18 @@ def test_sem_mudar_a_conclusao_pergunta_o_tipo(mundo, terminal, errada):
     )  # fmt: skip
     nova = mundo.registro.versao_vigente(errada)
     assert nova.tipo == "forma" and nova.nota == ""
+
+
+def test_fonte_nova_com_a_mesma_conclusao_e_atualizacao(mundo, terminal, errada):
+    terminal(["contestar", errada], *CONTESTAR)
+    texto = terminal(
+        ["analisar"], *AVALIAR, ("fonte nova", ""), ("trechos", ""), ("Conclusão certa", ""), ("Motivo", ""), ("Limite", ""),
+        ("Tipo", "2"), ("a fonte nova acrescenta", "O TSE repete a regra."), ("Quem é você", "Fulana"), ("guarda este erro", "y"),
+        ("CORRIGIR", "CORRIGIR"),
+    )  # fmt: skip
+    assert "Não cite quem avisou" in texto and "já vai escrito" not in texto
+    mundo.perguntar(de=OUTRA)
+    assert "atualizada por uma pessoa em 23/12/2026.\nO que mudou: O TSE repete a regra.\nChecagem" in mundo.canal.textos[-1]
 
 
 def test_sem_a_chave_o_contato_nao_e_pedido(mundo, terminal, errada, monkeypatch):

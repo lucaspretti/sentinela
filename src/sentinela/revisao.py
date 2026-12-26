@@ -11,7 +11,16 @@ from datetime import date, timedelta
 from typing import Any
 
 from . import resposta
-from .conferencia import MAX_LIMITE, MAX_MOTIVO, Reprovada, conferir_citacoes, conferir_texto, em_linha, numeros_sem_trecho
+from .conferencia import (
+    MAX_LIMITE,
+    MAX_MOTIVO,
+    MAX_NOTA,
+    Reprovada,
+    conferir_citacoes,
+    conferir_texto,
+    em_linha,
+    numeros_sem_trecho,
+)
 from .config import Limites
 from .correcao import PRAZO_DIAS, Caso, Correcoes
 from .enderecos import EnderecoRecusado, analisar
@@ -24,13 +33,13 @@ from .tipos import Leitor, Trecho
 TRECHOS_MOSTRADOS = 5
 _CONCLUSOES = tuple(resposta.ROTULOS.items())
 _TIPOS = (
-    ("forma", "Forma: erro de digitação ou de redação, sem nota pública"),
+    ("forma", "Forma: erro de digitação ou de redação, sem nota"),
     ("acrescimo", "Acréscimo: fonte nova, mesma conclusão"),
     ("substancial", "Substancial: a fonte não sustentava a frase"),
 )
 _PORQUE = {
     "tamanho_invalido": "está vazio ou comprido demais",
-    "endereco_no_texto": "tem um endereço de site no meio; a fonte já vai com o link",
+    "endereco_no_texto": "tem um endereço de site ou de e-mail; a fonte já vai com o link",
     "nega_automacao": "dá a entender que a checagem foi feita ou revisada por gente",
     "texto_ilegivel": "tem palavras grudadas ou letras de outro alfabeto",
     "dado_pessoal_no_texto": "tem dado pessoal, como telefone ou e-mail",
@@ -280,8 +289,14 @@ def _corrigir(
         if campos["tipo"] == "forma":
             campos["nota"] = ""
         else:
+            print("  A próxima linha sai na resposta, para qualquer pessoa ler. Não cite quem avisou.")
+            if mudou:
+                print(f"  Antes dela já vai escrito: {resposta.era(v.conclusao)}")
+            pergunta = "o que a fonte nova acrescenta" if campos["tipo"] == "acrescimo" else "o que estava errado e por quê"
             campos["nota"] = _perguntar(
-                "Nota: o que estava errado, o correto e por que aconteceu", _preenchido, padrao=campos["nota"] or None
+                f"Em até duas frases, {pergunta}",
+                lambda t: conferir_texto(t, MAX_NOTA),
+                padrao=campos["nota"] or None,
             )
         campos["responsavel"] = _perguntar("Quem é você?", _preenchido, padrao=campos["responsavel"])
         campos["caso_de_teste"] = _perguntar(

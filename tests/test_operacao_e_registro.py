@@ -347,8 +347,10 @@ def test_resposta_corrigida_nao_se_diz_sem_revisao(mundo, contestada):
         tipo="forma", nota="", responsavel="operador", caso_de_teste="x",
     )  # fmt: skip
     mundo.perguntar(de=OUTRA)
-    fim = "Versão 3, corrigida por uma pessoa em 25/12/2026.\nChecagem feita por inteligência artificial, sem outra revisão humana, 23/12/2026."
-    assert mundo.canal.textos[-1].endswith(fim)
+    marca, explica, fecho = mundo.canal.textos[-1].split("\n")[-3:]
+    assert marca == "Versão 3, corrigida por uma pessoa em 25/12/2026."
+    assert explica.startswith('O que mudou: a resposta era "Confirmado". O trecho')
+    assert fecho == "Checagem feita por inteligência artificial, sem outra revisão humana, 23/12/2026."
     primeira, segunda, _ = mundo.registro.historico(check)
     assert primeira.mudancas == () and [m.tipo for m in segunda.mudancas] == ["substancial"]  # cada versão só conta até ela
 
@@ -372,9 +374,21 @@ def test_caso_encerrado_nao_mexe_mais_na_checagem(mundo, contestada):
     assert mundo.registro.em_revisao(check)
 
 
-def test_nota_da_correcao_e_filtrada(mundo, contestada):
-    corrigir(mundo, contestada[0], nota="Quem avisou foi maria@exemplo.org.")
-    assert mundo.registro.versao_vigente(contestada[0]).nota == "Quem avisou foi [email removido]."
+@pytest.mark.parametrize(
+    ("nota", "codigo"),
+    [
+        ("Quem avisou foi maria@exemplo.org.", "endereco_no_texto"),
+        ("Quem avisou atende no (11) 98765-4321.", "dado_pessoal_no_texto"),
+        ("O certo está em golpe.vip.", "endereco_no_texto"),
+        ("Esta checagem foi revisada por um jornalista.", "nega_automacao"),
+        ("n" * 301, "tamanho_invalido"),
+    ],
+)
+def test_nota_que_nao_pode_ser_publica_e_recusada(mundo, contestada, nota, codigo):
+    """A nota sai na resposta: tem as mesmas travas do motivo, e recusada não publica nada."""
+    with pytest.raises(Reprovada, match=codigo):
+        corrigir(mundo, contestada[0], nota=nota)
+    assert mundo.registro.versao_vigente(contestada[0]).numero == 1
 
 
 def test_corrigida_com_fonte_suspensa_e_refeita(mundo, contestada):
@@ -388,7 +402,8 @@ def test_corrigida_com_fonte_suspensa_e_refeita(mundo, contestada):
     [
         ({"trechos": [99]}, Reprovada),
         ({"motivo": "Revisado por humanos."}, Reprovada),
-        ({"tipo": "forma"}, ValueError),  # mudar a conclusão não é forma
+        ({"tipo": "forma", "nota": ""}, ValueError),  # mudar a conclusão não é forma
+        ({"tipo": "forma", "conclusao": Conclusao.CONFIRMADO}, ValueError),  # ajuste de texto não leva nota
         ({"tipo": "outra"}, ValueError),
         ({"responsavel": ""}, ValueError),
         ({"caso_de_teste": ""}, ValueError),

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from sentinela import resposta
-from sentinela.conferencia import MAX_ALEGACAO, MAX_MOTIVO
+from sentinela.conferencia import MAX_ALEGACAO, MAX_MOTIVO, MAX_NOTA
 from sentinela.registro import Mudanca, Versao
 from sentinela.resposta import Checada, NaoChecada, curta, expandida
 from sentinela.tipos import Conclusao, Trecho
@@ -26,8 +26,8 @@ def checada(conclusao=Conclusao.CONFIRMADO, alegacao="A.", motivo="M.", titulo="
 
 
 def corrigida(*mudancas, **resto):
-    """Cada mudança é (tipo, dia de dezembro, nota)."""
-    feitas = tuple(Mudanca(tipo, date(2026, 12, dia), nota) for tipo, dia, nota in mudancas)
+    """Cada mudança é (tipo, dia de dezembro, nota e, se ela trocou, a conclusão de antes)."""
+    feitas = tuple(Mudanca(tipo, date(2026, 12, dia), *outros) for tipo, dia, *outros in mudancas)
     return checada(numero=len(feitas) + 1, verificado_em=feitas[-1].em, tipo=feitas[-1].tipo, mudancas=feitas, **resto)
 
 
@@ -39,14 +39,15 @@ def exemplos():
 
 @pytest.mark.parametrize("exemplo", list(exemplos()))
 def test_exemplos_do_contrato_saem_do_codigo(exemplo):
-    rotulo, alegacao, motivo, titulo, dia, url, mudou = re.fullmatch(
+    rotulo, alegacao, motivo, titulo, dia, url, mudou, nota = re.fullmatch(
         r'(\S+ [^:]+): "(.+?)" (.+) Fonte: (.+?)(?:, publicada em (\S+))?: (https\S+)'
-        r"( Versão 2, corrigida por uma pessoa em 26/12/2026\.)? Checagem feita .+ 23/12/2026\.", exemplo
+        r'( Versão 2, corrigida por uma pessoa em 26/12/2026\. O que mudou: a resposta era "Falso"\. (.+))?'
+        r" Checagem feita .+ 23/12/2026\.", exemplo
     ).groups()
     publicada = datetime.strptime(dia, "%d/%m/%Y").date() if dia else None
     (conclusao,) = (c for c, r in resposta.ROTULOS.items() if r == rotulo)
     campos = {"conclusao": conclusao, "alegacao": alegacao, "motivo": motivo, "titulo": titulo, "url": url, "publicada": publicada}
-    item = corrigida(("substancial", 26, "n"), **campos) if mudou else checada(**campos)
+    item = corrigida(("substancial", 26, nota, Conclusao.CONTRADITO), **campos) if mudou else checada(**campos)
     assert " ".join(curta([item]).split()) == exemplo
 
 
@@ -111,22 +112,51 @@ CORRIGIDA = "Checagem feita por inteligência artificial, sem outra revisão hum
 
 
 @pytest.mark.parametrize(
-    ("tipo", "linha"),
+    ("feita", "linhas"),
     [
-        ("substancial", "Versão 2, corrigida por uma pessoa em 26/12/2026."),
-        ("acrescimo", "Versão 2, atualizada por uma pessoa em 26/12/2026."),
-        ("forma", "Versão 2, com texto ajustado por uma pessoa em 26/12/2026."),
+        (("substancial", 26, "Lido pela metade."), "Versão 2, corrigida por uma pessoa em 26/12/2026.\nO que mudou: Lido pela metade."),
+        (
+            ("substancial", 26, "Lido pela metade.", Conclusao.INCONCLUSIVO),
+            'Versão 2, corrigida por uma pessoa em 26/12/2026.\nO que mudou: a resposta era "Sem conclusão". Lido pela metade.',
+        ),
+        (("acrescimo", 26, "O TSE confirmou."), "Versão 2, atualizada por uma pessoa em 26/12/2026.\nO que mudou: O TSE confirmou."),
+        (("forma", 26, ""), "Versão 2, com texto ajustado por uma pessoa em 26/12/2026."),
     ],
 )
-def test_corrigida_diz_o_que_a_pessoa_fez_e_so_isso(tipo, linha):
-    """A data do aviso é a da checagem pela inteligência artificial; a da pessoa vem na linha de cima."""
-    assert curta([corrigida((tipo, 26, "n"))]).endswith(f"https://t.jus.br/\n{linha}\n{CORRIGIDA}")
+def test_corrigida_diz_o_que_a_pessoa_fez_e_so_isso(feita, linhas):
+    """A data do aviso é a da checagem pela inteligência artificial; a da pessoa vem na linha da versão."""
+    assert curta([corrigida(feita)]).endswith(f"https://t.jus.br/\n{linhas}\n{CORRIGIDA}")
     assert curta([checada()]).endswith(f"https://t.jus.br/\n{ORIGINAL}")
 
 
 def test_ajuste_de_texto_nao_esconde_a_correcao_de_antes():
     texto = curta([corrigida(("substancial", 24, "Dizia X."), ("acrescimo", 25, "Fonte."), ("forma", 26, ""))])
-    assert "\nVersão 4, corrigida por uma pessoa em 24/12/2026.\n" in texto and texto.count("por uma pessoa") == 1
+    assert "\nVersão 4, corrigida por uma pessoa em 24/12/2026.\nO que mudou: Dizia X.\n" in texto
+    assert texto.count("por uma pessoa") == 1 and "Fonte.\n" not in texto
+
+
+def test_nada_esconde_uma_conclusao_trocada():
+    """Quem leu "Falso" na versão 1 precisa saber por que agora lê "Confirmado", mesmo com outra correção depois."""
+    trocou = ("substancial", 24, "Lido pela metade.", Conclusao.CONTRADITO)
+    texto = curta([corrigida(trocou, ("substancial", 25, "Faltava o artigo."))])
+    assert 'em 24/12/2026.\nO que mudou: a resposta era "Falso". Lido pela metade.\n' in texto and "Faltava" not in texto
+    texto = curta([corrigida(trocou, ("substancial", 25, "Era outra lei.", Conclusao.CONFIRMADO))])
+    assert 'em 25/12/2026.\nO que mudou: a resposta era "Confirmado". Era outra lei.\n' in texto  # entre iguais, a última
+
+
+def test_conclusao_antiga_nao_leva_o_icone_dela():
+    texto = curta([corrigida(("substancial", 26, "n", Conclusao.CONTRADITO))])
+    assert "✅" in texto and "❌" not in texto
+
+
+def test_sem_espaco_sai_a_nota_e_fica_a_marca():
+    def tres(nota):
+        return curta([corrigida(("substancial", 26, nota, Conclusao.CONTRADITO), motivo="m" * MAX_MOTIVO, alegacao="a" * MAX_ALEGACAO,
+                                url="https://x.br/" + "u" * 330)] * 3)  # fmt: skip
+
+    cheia, vazia = tres("n" * MAX_NOTA), tres("n" * 9)
+    assert vazia.count("O que mudou") == 3 and len(vazia) <= resposta.MAX_RESPOSTA
+    assert "O que mudou" not in cheia and cheia.count("corrigida por uma pessoa") == 3 and cheia.endswith(CORRIGIDA)
 
 
 def test_so_a_parte_corrigida_e_marcada():
@@ -136,8 +166,17 @@ def test_so_a_parte_corrigida_e_marcada():
     assert texto.endswith(CORRIGIDA) and texto.count("inteligência artificial") == 1
 
 
-def test_o_detalhe_conta_o_que_mudou():
-    feitas = ("substancial", 24, 'Dizia "X". Era Y.'), ("acrescimo", 25, "Fonte nova."), ("forma", 26, "")
-    texto = expandida(corrigida(*feitas))
-    assert "\n- Correção de 24/12/2026: Dizia 'X'. Era Y.\n- Atualização de 25/12/2026: Fonte nova.\n- TSE (" in texto
-    assert "26/12/2026" not in texto and "Correção" not in expandida(checada())
+def test_o_detalhe_conta_as_outras_mudancas_sem_repetir():
+    feitas = (
+        ("substancial", 23, 'Dizia "X" em a.com.br.', Conclusao.ENGANOSO),
+        ("substancial", 24, "Lido pela metade.", Conclusao.CONTRADITO),
+        ("acrescimo", 25, "Fonte nova."),
+        ("forma", 26, ""),
+    )
+    resumo, detalhe = expandida(corrigida(*feitas)).split("\n\n")
+    assert 'O que mudou: a resposta era "Falso". Lido pela metade.' in resumo and "pela metade" not in detalhe
+    assert detalhe.startswith(
+        "- Correção de 23/12/2026: a resposta era \"Enganoso\". Dizia 'X' em a[.]com[.]br.\n"
+        "- Atualização de 25/12/2026: Fonte nova.\n- TSE ("
+    )
+    assert "26/12/2026" not in detalhe and "O que mudou" not in expandida(checada())
