@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from .conferencia import MAX_LIMITE, MAX_MOTIVO, conferir_citacoes, conferir_texto
+from .conferencia import MAX_LIMITE, MAX_MOTIVO, MAX_NOTA, conferir_citacoes, conferir_texto
 from .enderecos import analisar
 from .filtro import filtrar
 from .registro import TIPOS_DE_CORRECAO, Registro, Versao, _novo_id
@@ -185,7 +185,9 @@ class Correcoes:
         if tipo not in TIPOS_DE_CORRECAO:
             raise ValueError("tipo de correção desconhecido")
         if tipo != "forma" and not nota.strip():
-            raise ValueError("falta a nota: o que estava errado, o correto e por quê")
+            raise ValueError("falta a nota: o que estava errado e por quê")
+        if tipo == "forma" and nota:
+            raise ValueError("ajuste de texto não leva nota")
         if not (responsavel.strip() and caso_de_teste.strip()):
             raise ValueError("faltam o responsável ou o caso que virou teste")
         atual = self._registro.versao_vigente(linha["check_id"])
@@ -203,7 +205,7 @@ class Correcoes:
             trechos=citacoes,
             em=em,
             tipo=tipo,
-            nota=filtrar(nota).texto,
+            nota=conferir_texto(nota, MAX_NOTA) if nota else "",
             responsavel=responsavel,
         )
         self._encerrar(contestacao, atual.check_id, "corrigida", caso_de_teste)

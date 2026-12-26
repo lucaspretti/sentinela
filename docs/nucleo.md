@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.11, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83, #85, #86 e #88. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.12, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83, #85, #86, #88 e #91. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -111,6 +111,7 @@ mas não envia nada.
 
 - Para citar uma fonte nova, cole o endereço quando o comando pedir. Ele abre a página e mostra os trechos mais ligados ao assunto. O
   endereço que a pessoa mandou como prova não é aberto sozinho.
+- A explicação do erro sai na resposta, em `O que mudou`, para qualquer pessoa ler. Diga o que estava errado e por quê, sem citar quem avisou.
 - Enter mantém o que já estava. Parar no meio não publica nada, e a checagem que estava fora do ar continua fora.
 - A correção vale para a mesma alegação, palavra por palavra. A mesma ideia escrita de outro jeito é checada de novo, do zero (#15).
 - Se uma fonte citada estiver suspensa, a versão corrigida não é usada.
@@ -215,8 +216,10 @@ depois dos 70 anos.
   mensagem que já saiu.
 - Parar um **tema** ainda não existe, só uma fonte, uma checagem ou o sistema.
 - O registro permite guardar quem pediu aviso de correção, mas nada envia esse aviso ainda.
-- **A nota da correção sai no detalhe, e o detalhe ainda não é entregue a ninguém.** Quem recebe uma resposta corrigida lê que uma pessoa a
-  corrigiu e quando, mas não o que mudou. A nota aparece na prévia e em `sentinela seguir`. A lista pública de correções ainda não existe.
+- **Quem recebeu a resposta errada só lê a correção se perguntar de novo.** O aviso no mesmo canal ainda é feito à mão, e a lista pública de
+  correções não existe.
+- Se três alegações corrigidas não couberem numa mensagem, a explicação do que mudou sai, e fica só a marca da correção.
+- O programa recusa telefone, e-mail e endereço na nota, mas não reconhece um nome. Não citar quem avisou depende de quem escreve.
 - Se uma pessoa analisa uma contestação e mantém a resposta, o aviso continua "sem revisão humana". É de propósito
   ([contrato, seção 4.1](contrato-de-resposta.md#41-rótulos-ícones-e-aviso)).
 - Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa

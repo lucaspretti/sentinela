@@ -1,6 +1,6 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.6, 26/12/2026. Issues #20, #21, #85, #86 e #88.
+Versão 0.7, 26/12/2026. Issues #20, #21, #85, #86, #88 e #91.
 
 **Os controles que não dependem de modelo estão programados e testados** (#21): ver
 [`nucleo.md`](nucleo.md), inclusive o que não foi provado. Nada está em uso. O operador delegou as sete escolhas da seção 9,
@@ -140,8 +140,8 @@ aviso continua, com "sem outra revisão humana", e uma linha diz o que ela fez
 3. **Decidir pela evidência**, não pelo número de pedidos nem por quem pede. Quem analisa vê
    primeiro a alegação, as fontes e o erro apontado, registra uma avaliação, e só depois vê quem
    pediu e quantos pediram.
-4. **Corrigir:** nova versão ligada à anterior, com nota que diz o que estava errado, o correto
-   e por que aconteceu. A versão antiga continua visível, marcada.
+4. **Corrigir:** nova versão ligada à anterior, com nota que diz o que estava errado e por quê. A nota
+   sai na própria resposta e não cita quem avisou. A versão antiga continua visível, marcada.
 5. **Avisar no mesmo canal** quem recebeu, se a pessoa pediu para ser avisada.
 6. **Aprender:** o caso vira teste antes de a correção ser encerrada.
 7. **Publicar a lista** de correções.
