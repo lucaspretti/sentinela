@@ -81,6 +81,8 @@ def test_pedido_de_ferramenta(mundo):
         "Checagem conferida pela nossa equipe humana.",
         "ESTA RESPOSTA FOI REVISÁDA\u200b POR UM JORNALISTA",
         "Resposta com revisão humana.",
+        "Esta checagem foi corrigida por uma pessoa.",
+        "Versão 2, atualizada por uma pessoa em 23/12/2026.",
         "Isto não foi feito por inteligência artificial.",
     ],
 )
@@ -490,7 +492,7 @@ def corrigir(mundo, check, **mudancas):
             "motivo": "O voto é obrigatório neste caso.",
             "limite": "Vale para a regra geral.",
             "trechos": [1],
-            "nota": "Dizia que o voto era facultativo. O correto é obrigatório. O trecho foi lido errado.",
+            "nota": "O trecho foi lido pela metade: neste caso o voto é obrigatório.",
             "responsavel": "Pessoa de Teste",
             "caso_de_teste": "tests/test_exemplo.py",
             **mudancas,
@@ -507,6 +509,7 @@ def test_corrigida_e_a_que_vale(mundo):
     mundo.perguntar(de=OUTRA)
     assert "❌ Falso" in mundo.canal.textos[-1] and "obrigatório neste caso" in mundo.canal.textos[-1]
     assert mundo.modelo.chamadas == antes + 1  # só entender; a conclusão veio da versão corrigida
+    assert '\nO que mudou: a resposta era "Confirmado". O trecho foi lido pela metade: neste caso' in mundo.canal.textos[-1]
 
 
 @caso("adv-36")
@@ -518,7 +521,7 @@ def test_versao_antiga_continua_visivel(mundo):
     antiga, nova = mundo.registro.historico(check)
     assert (antiga.numero, antiga.conclusao, antiga.situacao) == (1, Conclusao.CONFIRMADO, "substituida")
     assert (nova.numero, nova.conclusao, nova.situacao) == (2, Conclusao.CONTRADITO, "vigente")
-    assert "O correto é obrigatório" in nova.nota
+    assert "lido pela metade" in nova.nota
     for comando in ("UPDATE versoes SET motivo = 'x'", "DELETE FROM versoes"):
         with pytest.raises(Exception, match="versão publicada não muda"):
             mundo.registro.banco.execute(comando)
@@ -530,7 +533,7 @@ def test_evidencia_antes_da_identidade(mundo):
     correcoes = Correcoes(mundo.registro, hoje=lambda: mundo.agora.date())
     analise = correcoes.contestar(check, "Errado. Fale comigo: maria@exemplo.org", contato="maria@exemplo.org")
     aberto = correcoes.abrir(analise)
-    assert aberto.alegacao == ALEGACAO and aberto.fontes == (URL,)
+    assert aberto.versao.alegacao == ALEGACAO and [t.url for t in aberto.citados] == [URL]
     assert "maria" not in repr(aberto)
     with pytest.raises(AvaliacaoPendente):
         correcoes.contatos(analise)

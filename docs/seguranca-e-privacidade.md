@@ -1,6 +1,6 @@
 # Segurança, privacidade, correção e parada
 
-Versão 0.3, 23/12/2026. Issues #20 e #21.
+Versão 0.7, 26/12/2026. Issues #20, #21, #85, #86, #88 e #91.
 
 **Os controles que não dependem de modelo estão programados e testados** (#21): ver
 [`nucleo.md`](nucleo.md), inclusive o que não foi provado. Nada está em uso. O operador delegou as sete escolhas da seção 9,
@@ -123,12 +123,15 @@ Há exceções para fins jornalísticos no [RGPD, art. 85](https://gdpr-info.eu/
 LGPD, art. 4. **Não contar com elas** até haver consulta jurídica.
 
 O aviso fixo passa a ser "Checagem feita por inteligência artificial, sem revisão humana, <data>.",
-no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede.
+no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede. Nas respostas que uma pessoa mudou, o
+aviso continua, com "sem outra revisão humana", e uma linha diz o que ela fez
+([contrato, seção 4.1](contrato-de-resposta.md#41-rótulos-ícones-e-aviso)).
 
 ## 6. Correção e contestação
 
 **Quem analisa é uma pessoa.** O sistema não tem revisão humana antes de publicar. Contestação
-é outra coisa: julgar se o próprio sistema errou não pode ficar com ele.
+é outra coisa: julgar se o próprio sistema errou não pode ficar com ele. Os passos 1 a 4 têm comando:
+[Corrigir uma resposta](nucleo.md#corrigir-uma-resposta). Receber por e-mail, avisar e publicar a lista ainda são manuais.
 
 1. **Receber:** e-mail ou formulário, indicado na página de cada checagem e no perfil do canal.
    Registrar data e o que foi apontado.
@@ -136,9 +139,9 @@ no [contrato](contrato-de-resposta.md), para atender o que o art. 50 pede.
    e a página mostra "em revisão".
 3. **Decidir pela evidência**, não pelo número de pedidos nem por quem pede. Quem analisa vê
    primeiro a alegação, as fontes e o erro apontado, registra uma avaliação, e só depois vê quem
-   pediu.
-4. **Corrigir:** nova versão ligada à anterior, com nota que diz o que estava errado, o correto
-   e por que aconteceu. A versão antiga continua visível, marcada.
+   pediu e quantos pediram.
+4. **Corrigir:** nova versão ligada à anterior, com nota que diz o que estava errado e por quê. A nota
+   sai na própria resposta e não cita quem avisou. A versão antiga continua visível, marcada.
 5. **Avisar no mesmo canal** quem recebeu, se a pessoa pediu para ser avisada.
 6. **Aprender:** o caso vira teste antes de a correção ser encerrada.
 7. **Publicar a lista** de correções.
@@ -184,7 +187,10 @@ As taxas ficam **sem número** até haver medição (#24).
 - No nível 3, quem escreve recebe: "O Sentinela está em pausa e não está checando mensagens
   agora." Nunca `inconclusivo`. No nível 4 nada é enviado, nem esse texto.
 - Mensagens recebidas durante a parada não ficam na fila.
-- **Parar é automático ou manual. Religar é sempre manual**, com causa registrada e teste novo.
+- **Parar é automático ou manual. Religar é sempre manual**, com causa registrada e teste novo. Liberar uma fonte suspensa segue a mesma
+  regra.
+- O comando só diz que parou depois de conferir que mexeu no arquivo certo. No ensaio de 26/12/2026, com o caminho errado, ele dizia que
+  tinha parado e o sistema continuava ligado ([#85](https://github.com/lucaspretti/sentinela/issues/85)).
 - A parada é ensaiada antes do piloto.
 
 Definir por escrito o que acontece quando o limite estoura, e quem age, é a recomendação de
@@ -246,4 +252,5 @@ ver o projeto.
   checagem publicada, já que o histórico de versões não se apaga.
 - Repetir os testes de comportamento com o modelo escolhido na #19. Com o modelo local, já rodaram.
 - Política de privacidade em texto público, depois da consulta jurídica.
-- Ensaio de parada e de correção antes de qualquer piloto.
+- [Ensaio de parada e de correção com uma pessoa](nucleo.md#ensaio-com-uma-pessoa), antes de qualquer piloto. Um agente de IA ensaiou a
+  parada em 26/12/2026, e o que ele achou está corrigido.

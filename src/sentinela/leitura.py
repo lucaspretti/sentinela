@@ -120,10 +120,12 @@ class LeitorSeguro:
         relogio.daemon = True
         relogio.start()
         try:
-            conexao = self._conectar(ip, alvo.porta, prazo)
+            # Um site mudo não pode gastar o prazo inteiro: as páginas são abertas uma de cada vez.
+            conexao = self._conectar(ip, alvo.porta, min(prazo, self._limites.segundos_para_conectar))
             if alvo.esquema == "https":
                 conexao = self._tls.wrap_socket(conexao, server_hostname=alvo.host, do_handshake_on_connect=False)
                 conexao.do_handshake()
+            conexao.settimeout(prazo)  # atendeu: agora vale o prazo da página
             resultado = self._conversar(alvo, conexao)
             if esgotou.is_set():  # cortada no meio, a página parece completa
                 raise PaginaRecusada("tempo_esgotado")

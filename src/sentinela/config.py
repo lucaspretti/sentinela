@@ -32,6 +32,7 @@ class Limites:
     segundos_por_mensagem: int = 180
     bytes_por_pagina: int = 2_000_000
     segundos_por_pagina: int = 15
+    segundos_para_conectar: int = 5  # dentro do prazo da página; 234 sites atenderam em até 1,8 segundo (#83)
     redirecionamentos: int = 5
     bytes_por_pdf: int = 20_000_000
     segundos_por_pdf: int = 30

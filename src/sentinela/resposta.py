@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from .conferencia import desarmar, em_linha
-from .registro import Versao
+from .registro import Mudanca, Versao
 from .tipos import Conclusao, Recusa, Trecho
 
 MAX_TITULO = 100
@@ -24,6 +24,9 @@ ROTULOS = {
     Conclusao.INCONCLUSIVO: "❔ Sem conclusão",
 }
 AVISO = "Checagem feita por inteligência artificial, sem revisão humana, {data}."
+# A pessoa analisou o erro apontado, não a checagem inteira: por isso "outra".
+AVISO_DA_CORRIGIDA = "Checagem feita por inteligência artificial, sem outra revisão humana, {data}."
+MUDANCAS = {"substancial": "corrigida", "acrescimo": "atualizada", "forma": "com texto ajustado"}  # da mais séria para a menos
 
 _AUTOMATICA = "Resposta automática do Sentinela."
 PAUSA = "O Sentinela está em pausa e não está checando mensagens agora."
@@ -75,34 +78,75 @@ def _data(dia: date) -> str:
     return dia.strftime("%d/%m/%Y")
 
 
-def _bloco(item: Item) -> str:
+def _a_mais_seria(v: Versao) -> Mudanca | None:
+    """A mudança que a resposta conta: um ajuste de texto não esconde a correção de antes, e nada esconde uma
+    conclusão trocada. Entre iguais, a última."""
+    ordem = list(MUDANCAS)
+    return min(reversed(v.mudancas), key=lambda m: (m.antes is None, ordem.index(m.tipo)), default=None)
+
+
+def mudanca(v: Versao) -> str:
+    """A marca de que uma pessoa mexeu. Vazia na versão que é só do modelo."""
+    m = _a_mais_seria(v)
+    return f"Versão {v.numero}, {MUDANCAS[m.tipo]} por uma pessoa em {_data(m.em)}." if m else ""
+
+
+def era(antes: Conclusao) -> str:
+    """Sem o ícone, para não parecer a conclusão de agora."""
+    return f'a resposta era "{ROTULOS[antes].split(" ", 1)[1]}".'
+
+
+def _o_que_mudou(m: Mudanca) -> str:
+    """A conclusão antiga é do código. A nota é de quem corrigiu."""
+    nota = desarmar(em_linha(m.nota))
+    return f"{era(m.antes)} {nota}" if m.antes else nota
+
+
+def aviso(versoes: Sequence[Versao]) -> str:
+    texto = AVISO_DA_CORRIGIDA if any(v.mudancas for v in versoes) else AVISO
+    return texto.format(data=_data(max(v.checada_em for v in versoes)))
+
+
+def _bloco(item: Item, com_nota: bool) -> str:
     if isinstance(item, NaoChecada):
         return f'Não checado: "{item.alegacao}"\n{item.razao}'
     v = item.versao
     fonte = item.fontes[0]
     publicada = f", publicada em {_data(fonte.publicada_em)}" if fonte.publicada_em else ""
-    corrigida = f"\nVersão {v.numero}, corrigida em {_data(v.verificado_em)}." if v.numero > 1 else ""
-    return (
-        f'{ROTULOS[v.conclusao]}: "{v.alegacao}"\n{v.motivo}\n'
-        f"Fonte: {fonte.nome}{publicada}:\n{fonte.endereco}{corrigida}"
-    )
+    linhas = [f'{ROTULOS[v.conclusao]}: "{v.alegacao}"', v.motivo, f"Fonte: {fonte.nome}{publicada}:", fonte.endereco]
+    if m := _a_mais_seria(v):
+        linhas.append(mudanca(v))
+        if m.nota and com_nota:  # ajuste de texto não tem nota
+            linhas.append(f"O que mudou: {_o_que_mudou(m)}")
+    return "\n".join(linhas)
 
 
 def curta(itens: Sequence[Item], *, sobraram: bool = False) -> str:
     """Uma mensagem só. Com várias alegações, cada uma tem número e conclusão própria."""
-    blocos = [_bloco(i) for i in itens]
+    texto = _montar(itens, sobraram, com_nota=True)
+    # Sem espaço, sai a explicação e fica a marca da correção: calar a resposta inteira seria pior.
+    return texto if len(texto) <= MAX_RESPOSTA else _montar(itens, sobraram, com_nota=False)
+
+
+def _montar(itens: Sequence[Item], sobraram: bool, *, com_nota: bool) -> str:
+    blocos = [_bloco(i, com_nota) for i in itens]
     if len(blocos) > 1:
         blocos = [f"{n}. {b}" for n, b in enumerate(blocos, 1)]
     if sobraram:
         blocos.append(f"A mensagem tinha mais alegações. Chequei só as {len(itens)} primeiras.")
-    datas = [i.versao.verificado_em for i in itens if isinstance(i, Checada)]
-    fecho = AVISO.format(data=_data(max(datas))) if datas else _AUTOMATICA
+    versoes = [i.versao for i in itens if isinstance(i, Checada)]
+    fecho = aviso(versoes) if versoes else _AUTOMATICA
     return "\n\n".join(blocos) + "\n" + fecho
 
 
 def expandida(item: Checada) -> str:
-    """A curta mais o detalhe: o trecho de cada fonte, o limite e, na dúvida, o que foi buscado."""
+    """A curta mais o detalhe: as outras mudanças, o trecho de cada fonte, o limite e, na dúvida, o que foi buscado."""
     linhas = [curta([item]), ""]
+    contada = _a_mais_seria(item.versao)
+    for m in item.versao.mudancas:
+        if m.nota and m is not contada:
+            nome = "Atualização" if m.tipo == "acrescimo" else "Correção"
+            linhas.append(f"- {nome} de {_data(m.em)}: {_o_que_mudou(m)}")
     for f in item.fontes:
         trecho = desarmar(em_linha(f.texto if len(f.texto) <= 300 else f.texto[:299].rstrip() + "…"))
         publicada = f"publicada em {_data(f.publicada_em)}, " if f.publicada_em else ""

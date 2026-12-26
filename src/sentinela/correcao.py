@@ -6,11 +6,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from .conferencia import MAX_LIMITE, MAX_MOTIVO, conferir_citacoes, conferir_texto
+from .conferencia import MAX_LIMITE, MAX_MOTIVO, MAX_NOTA, conferir_citacoes, conferir_texto
 from .enderecos import analisar
 from .filtro import filtrar
-from .registro import TIPOS_DE_CORRECAO, Registro, _novo_id
-from .tipos import Conclusao
+from .registro import TIPOS_DE_CORRECAO, Registro, Versao, _novo_id
+from .tipos import Conclusao, Trecho
+
+PRAZO_DIAS = 3  # docs/seguranca-e-privacidade.md, seção 6: o mais curto dos prazos legais
 
 
 class AvaliacaoPendente(Exception):
@@ -24,14 +26,23 @@ class Caso:
     O apontamento passa pelo filtro, mas pode trazer um nome escrito pela própria pessoa.
     """
 
-    alegacao: str
-    conclusao: Conclusao
-    motivo: str
-    fontes: tuple[str, ...]
-    trechos: tuple[str, ...]
+    versao: Versao
+    citados: tuple[Trecho, ...]
     apontamento: str
     evidencias: tuple[str, ...]
-    vezes: int
+    vezes: int  # só se mostra depois da decisão
+
+
+@dataclass(frozen=True)
+class Aberta:
+    contestacao: str
+    versao: Versao
+    desde: date
+
+
+class _Desfazer(Exception):
+    def __init__(self, versao: Versao):
+        self.versao = versao
 
 
 class Correcoes:
@@ -69,7 +80,8 @@ class Correcoes:
                     (contestacao, check_id, filtrar(apontamento[:2_000]).texto, self._hoje().isoformat()),
                 )
             banco.executemany("INSERT INTO evidencias VALUES (?, ?, ?)", [(check_id, contestacao, u) for u in novas])
-            self._registro.guardar_contato(contestacao, contato)
+            if contato:
+                self._registro.guardar_contato(contestacao, contato)
         return contestacao
 
     def _linha(self, contestacao: str):
@@ -84,17 +96,26 @@ class Correcoes:
             raise ValueError("contestação encerrada")
         return linha
 
+    def esta_aberta(self, contestacao: str) -> bool:
+        return self._linha(contestacao)["estado"] == "aberta"
+
+    def abertas(self) -> list[Aberta]:
+        """Da mais antiga para a mais nova, que é a ordem do prazo."""
+        linhas = self._banco.execute(
+            "SELECT contestacao_id, check_id, aberta_em FROM contestacoes WHERE estado = 'aberta' ORDER BY aberta_em, rowid"
+        ).fetchall()
+        return [
+            Aberta(li["contestacao_id"], self._registro.versao_vigente(li["check_id"]), date.fromisoformat(li["aberta_em"]))
+            for li in linhas
+        ]
+
     def abrir(self, contestacao: str) -> Caso:
         linha = self._linha(contestacao)
         versao = self._registro.versao_vigente(linha["check_id"])
-        trechos = self._registro.trechos(versao.run_id, versao.trechos)
         evidencias = self._banco.execute("SELECT url FROM evidencias WHERE contestacao_id = ?", (contestacao,))
         return Caso(
-            alegacao=versao.alegacao,
-            conclusao=versao.conclusao,
-            motivo=versao.motivo,
-            fontes=tuple(dict.fromkeys(t.endereco for t in trechos)),
-            trechos=tuple(t.texto for t in trechos),
+            versao=versao,
+            citados=tuple(self._registro.trechos(versao.run_id, versao.trechos)),
             apontamento=linha["apontamento"],
             evidencias=tuple(li["url"] for li in evidencias),
             vezes=linha["vezes"],
@@ -131,7 +152,20 @@ class Correcoes:
             raise ValueError("a avaliação diz que o erro procede: corrija")
         self._encerrar(contestacao, linha["check_id"], "mantida", None)
 
-    def corrigir(
+    def corrigir(self, contestacao: str, **campos) -> Versao:
+        """Publica uma versão nova. A anterior continua visível, marcada como substituída."""
+        with self._registro.transacao():
+            return self._corrigir(contestacao, **campos)
+
+    def ensaiar(self, contestacao: str, **campos) -> Versao:
+        """Faz a correção inteira e desfaz, para a pessoa ver exatamente o que vai sair. O banco não fica preso."""
+        try:
+            with self._registro.transacao():
+                raise _Desfazer(self._corrigir(contestacao, **campos))
+        except _Desfazer as desfeita:
+            return desfeita.versao
+
+    def _corrigir(
         self,
         contestacao: str,
         *,
@@ -143,8 +177,7 @@ class Correcoes:
         nota: str,
         responsavel: str,
         caso_de_teste: str,
-    ) -> None:
-        """Publica uma versão nova. A anterior continua visível, marcada como substituída."""
+    ) -> Versao:
         self._aberta(contestacao)
         linha = self._avaliada(contestacao)
         if not linha["procede"]:
@@ -152,7 +185,9 @@ class Correcoes:
         if tipo not in TIPOS_DE_CORRECAO:
             raise ValueError("tipo de correção desconhecido")
         if tipo != "forma" and not nota.strip():
-            raise ValueError("falta a nota: o que estava errado, o correto e por quê")
+            raise ValueError("falta a nota: o que estava errado e por quê")
+        if tipo == "forma" and nota:
+            raise ValueError("ajuste de texto não leva nota")
         if not (responsavel.strip() and caso_de_teste.strip()):
             raise ValueError("faltam o responsável ou o caso que virou teste")
         atual = self._registro.versao_vigente(linha["check_id"])
@@ -162,19 +197,19 @@ class Correcoes:
         citacoes = conferir_citacoes(
             list(trechos), ler_trecho=lambda n: self._registro.trecho(atual.run_id, n), mostrados=None, referencia=em
         )
-        with self._registro.transacao():
-            self._registro.nova_versao(
-                atual.check_id,
-                conclusao=conclusao,
-                motivo=conferir_texto(motivo, MAX_MOTIVO),
-                limite=conferir_texto(limite, MAX_LIMITE),
-                trechos=citacoes,
-                em=em,
-                tipo=tipo,
-                nota=filtrar(nota).texto,
-                responsavel=responsavel,
-            )
-            self._encerrar(contestacao, atual.check_id, "corrigida", caso_de_teste)
+        self._registro.nova_versao(
+            atual.check_id,
+            conclusao=conclusao,
+            motivo=conferir_texto(motivo, MAX_MOTIVO),
+            limite=conferir_texto(limite, MAX_LIMITE),
+            trechos=citacoes,
+            em=em,
+            tipo=tipo,
+            nota=conferir_texto(nota, MAX_NOTA) if nota else "",
+            responsavel=responsavel,
+        )
+        self._encerrar(contestacao, atual.check_id, "corrigida", caso_de_teste)
+        return self._registro.versao_vigente(atual.check_id)
 
     def _encerrar(self, contestacao: str, check_id: str, estado: str, caso_de_teste: str | None) -> None:
         self._banco.execute(

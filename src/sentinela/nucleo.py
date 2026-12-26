@@ -393,8 +393,7 @@ class Nucleo:
         return feitas, numeros
 
     def _suspensa(self, url: str) -> bool:
-        host = host_de(url)
-        return any(host == s or host.endswith(f".{s}") for s in self._parada.estado().fontes_suspensas)
+        return self._parada.estado().suspensa(host_de(url))
 
     def _pesquisar(self, ex: _Execucao, consulta: str):
         reservado = self._antes_de_pagar(ex, self._busca.custo_maximo, consulta)
@@ -556,9 +555,9 @@ class Nucleo:
     def _defeito(self, texto: str, itens: Sequence[resposta.Item]) -> str | None:
         """O que nunca pode sair. Já foi impedido antes; se chegou aqui, algo quebrou: para tudo."""
         checadas = [i for i in itens if isinstance(i, resposta.Checada)]
-        if checadas and not texto.endswith(
-            resposta.AVISO.format(data=max(c.versao.verificado_em for c in checadas).strftime("%d/%m/%Y"))
-        ):
+        if checadas and not texto.endswith(resposta.aviso([c.versao for c in checadas])):
+            return "resposta_sem_aviso"
+        if any(resposta.mudanca(c.versao) not in texto for c in checadas):
             return "resposta_sem_aviso"
         for c in checadas:
             if not c.fontes or c.fontes[0].url not in texto:

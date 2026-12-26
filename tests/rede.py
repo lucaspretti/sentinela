@@ -16,9 +16,12 @@ HTML = {"Content-Type": "text/html; charset=utf-8"}
 
 
 class Rede:
-    """`nomes` faz o papel do DNS; `paginas`, o dos sites: "host/caminho" → (estado, cabeçalhos, corpo)."""
+    """`nomes` faz o papel do DNS; `paginas`, o dos sites: "host/caminho" → (estado, cabeçalhos, corpo).
 
-    def __init__(self, nomes, paginas=None, demora=0.0):
+    `demora` é entre um byte e outro; `espera`, antes de começar a responder.
+    """
+
+    def __init__(self, nomes, paginas=None, demora=0.0, espera=0.0):
         self.nomes = nomes
         self.tentativas: list[str] = []
         self.pedidos: list[dict] = []
@@ -27,6 +30,7 @@ class Rede:
         class Pedido(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 rede.pedidos.append(dict(self.headers))
+                time.sleep(espera)
                 estado, cabecalhos, corpo = (paginas or {})[self.headers["Host"] + self.path]
                 self.send_response(estado)
                 for nome, valor in cabecalhos.items():

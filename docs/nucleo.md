@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.7, 25/12/2026. Issues #21, #24, #59, #61, #64, #75 e #76. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.12, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #83, #85, #86, #88 e #91. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -70,16 +70,70 @@ uv run sentinela ver --arquivo parada.json
 uv run sentinela parar --arquivo parada.json --causa "motivo"
 uv run sentinela parar --arquivo parada.json --causa "vazamento" --tudo
 uv run sentinela suspender --arquivo parada.json --fonte exemplo.com
+uv run sentinela liberar --arquivo parada.json --fonte exemplo.com
 uv run sentinela religar --arquivo parada.json
 ```
 
-`religar` pergunta quem é, a causa e qual teste novo passou, e recusa funcionar sem uma pessoa no
-terminal. O arquivo não existe até alguém ligar pela primeira vez: sem ele, o sistema está parado.
+**Leia a resposta antes de ir embora.** Parou se ela começa com `nível 3` ou `nível 4`. Se aparecer `NÃO PAROU`, o caminho está
+errado, o arquivo está estragado ou não deu para gravar: o sistema de verdade pode continuar ligado.
+
+`suspender` aceita um endereço ou um link colado, e a resposta mostra todas as fontes suspensas. Suspender `exemplo.com` vale para tudo o
+que termina nele. Suspender `www.exemplo.com` vale para ele e para `exemplo.com`, mas não para `blog.exemplo.com`: assim, um link de
+`www.gov.br` não tira o governo inteiro.
+
+`religar` e `liberar` perguntam quem é, a causa e qual teste novo passou, e recusam funcionar sem uma pessoa no
+terminal. Religar não libera as fontes suspensas. Cada mudança fica no histórico do arquivo, com a hora.
+
+O arquivo não existe até alguém ligar pela primeira vez: sem ele, o sistema está parado.
 Se não der para gravar uma parada, por disco cheio, o arquivo é renomeado para `parada.tirado`. Assim o
 próximo processo também começa parado, e o histórico volta quando alguém religar.
 
 O banco tem um número de versão. Um banco de outra versão é recusado; ainda não há conversão, porque
 não existe banco em uso.
+
+## Corrigir uma resposta
+
+```bash
+uv run sentinela contestar 70 anos obrigado votar --banco sentinela.db
+uv run sentinela contestacoes --banco sentinela.db
+uv run sentinela analisar --banco sentinela.db
+```
+
+1. **`contestar`** registra o erro apontado. Escreva palavras da alegação, ou cole a mensagem: a resposta que a pessoa recebeu não traz
+   número. O comando pergunta o que está errado, se ela mandou prova e se a checagem sai do ar já.
+2. **`contestacoes`** lista as abertas, com o prazo de cada uma. A mais antiga vem primeiro.
+3. **`analisar`** mostra a alegação, os trechos numerados e o erro apontado. Escreva a sua avaliação e diga se o erro procede. Se não procede,
+   a resposta volta a circular. Se procede, o comando pergunta o que muda, mostra a resposta nova inteira e só publica quando você digita
+   `CORRIGIR`.
+
+**Quem pediu, e quantas pessoas pediram, só aparece depois da decisão.** Os avisos são por sua conta: o Sentinela mostra para quem responder,
+mas não envia nada.
+
+- Para citar uma fonte nova, cole o endereço quando o comando pedir. Ele abre a página e mostra os trechos mais ligados ao assunto. O
+  endereço que a pessoa mandou como prova não é aberto sozinho.
+- A explicação do erro sai na resposta, em `O que mudou`, para qualquer pessoa ler. Diga o que estava errado e por quê, sem citar quem avisou.
+- Enter mantém o que já estava. Parar no meio não publica nada, e a checagem que estava fora do ar continua fora.
+- A correção vale para a mesma alegação, palavra por palavra. A mesma ideia escrita de outro jeito é checada de novo, do zero (#15).
+- Se uma fonte citada estiver suspensa, a versão corrigida não é usada.
+- O contato de quem pediu só é guardado com a chave do servidor na variável `SENTINELA_CHAVE_DE_PSEUDONIMO`. Sem ela, o comando avisa e
+  funciona do mesmo jeito.
+
+## Ensaio com uma pessoa
+
+Pedido pela #20 antes de qualquer piloto. Tudo é inventado, e nada sai do computador. Siga só esta página e anote onde travou.
+
+| Passo | Comando | O que precisa aparecer |
+|---|---|---|
+| 1 | `uv run python tests/demonstracao.py --ensaio ~/ensaio-sentinela` | `Pronto` |
+| 2 | `uv run sentinela parar --arquivo ~/ensaio-sentinela/parada.json --causa ensaio` | `nível 3 (respostas) ensaio` |
+| 3 | O mesmo, com o nome do arquivo errado: `parda.json` | `NÃO PAROU` |
+| 4 | `uv run sentinela religar --arquivo ~/ensaio-sentinela/parada.json` | `nível 0 (ligado)` |
+| 5 | `uv run sentinela contestar 70 anos obrigado votar --banco ~/ensaio-sentinela/sentinela.db` | `Fora do ar` e o prazo |
+| 6 | `uv run sentinela analisar --banco ~/ensaio-sentinela/sentinela.db` | A resposta nova, com `Confirmado`, e depois `Corrigida` |
+| 7 | `uv run sentinela contestacoes --banco ~/ensaio-sentinela/sentinela.db` | `Nenhuma contestação aberta` |
+
+O erro está no passo 5: a resposta disse que votar é obrigatório para todos. A Constituição, no trecho mostrado, diz que é facultativo
+depois dos 70 anos.
 
 ## O que foi provado
 
@@ -109,7 +163,11 @@ não existe banco em uso.
   local, está em [`avaliacao.md`](avaliacao.md).
 - Que outro modelo resiste aos 9 casos de `comportamento` como o modelo local. Cada troca repete o teste.
 - O envio real, o servidor que recebe os avisos e o uso por muitas pessoas ao mesmo tempo (#23).
-- O ensaio de parada e de correção com uma pessoa, que a #20 pede antes de qualquer piloto.
+- O [ensaio com uma pessoa](#ensaio-com-uma-pessoa), que a #20 pede antes de qualquer piloto. Em 26/12/2026, um agente de IA ensaiou a
+  parada seguindo só este manual e achou cinco falhas, já corrigidas
+  ([#85](https://github.com/lucaspretti/sentinela/issues/85)). A correção não tinha comando, e agora tem
+  ([#86](https://github.com/lucaspretti/sentinela/issues/86)). Ele não substitui a pessoa: não estava com pressa, e os comandos que decidem
+  recusam funcionar sem alguém no terminal.
 
 ## Limites conhecidos
 
@@ -158,9 +216,16 @@ não existe banco em uso.
   mensagem que já saiu.
 - Parar um **tema** ainda não existe, só uma fonte, uma checagem ou o sistema.
 - O registro permite guardar quem pediu aviso de correção, mas nada envia esse aviso ainda.
+- **Quem recebeu a resposta errada só lê a correção se perguntar de novo.** O aviso no mesmo canal ainda é feito à mão, e a lista pública de
+  correções não existe.
+- Se três alegações corrigidas não couberem numa mensagem, a explicação do que mudou sai, e fica só a marca da correção.
+- O programa recusa telefone, e-mail e endereço na nota, mas não reconhece um nome. Não citar quem avisou depende de quem escreve.
+- Se uma pessoa analisa uma contestação e mantém a resposta, o aviso continua "sem revisão humana". É de propósito
+  ([contrato, seção 4.1](contrato-de-resposta.md#41-rótulos-ícones-e-aviso)).
 - Uma versão publicada não pode ser apagada. Se um nome de pessoa passar numa alegação e a pessoa
   pedir exclusão, isso conflita com o histórico. Fica para a consulta jurídica (#20).
-- Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos.
+- Limites por pessoa, tempos e tamanhos são pontos de partida, não números medidos. A exceção é o prazo para um site atender, de 5 segundos,
+  [medido em 234 sites](https://github.com/lucaspretti/sentinela/issues/83#issuecomment-8079869372), de uma rede só e num dia só.
 
 ## Decisões técnicas e fontes
 
@@ -183,6 +248,7 @@ não existe banco em uso.
 | Ordenar os trechos por BM25, sobre as cinco primeiras letras de cada palavra | Manning, Raghavan e Schütze, *Introduction to Information Retrieval*, cap. 11. Os parâmetros são os de costume | Não acha mais provas que o jeito anterior: entrega as mesmas com 28% menos texto na mediana, e o maior caso cai de 23 mil para 10 mil tokens |
 | Medir se a prova chega ao modelo, separado da conclusão (`experimentos/entregar.py`) | Shankar e Husain, *Evals for AI Engineers*, 2026: separar o erro de busca do erro de resposta, com perguntas reais, porque as copiadas do texto são fáceis demais | São 30 fatos: diferença de um ou dois é acaso |
 | Comparar cada linha de tabela junto com o título e o nome das colunas, e só a mandar com eles (#76) | Shankar e Husain, *Evals for AI Engineers*, 2026: pôr o título do documento e da seção na frente de um pedaço que só diz "Tabela 2" ajuda a achá-lo. Chip Huyen, *AI Engineering*, na parte sobre melhorar a recuperação: um pedaço cortado perde o que diz do que ele trata | Dos 30 fatos, a prova chegava em 21 e passou a chegar em 26; só com a frase, foi de 14 para 21, e nenhum se perdeu. Dez dos onze fatos de tabela vêm do mesmo anuário. Em dois deles as consultas do Qwen4 ainda atrapalham; com as que o Neon fez na #75, a linha de Sergipe foi do lugar 2.000 e tantos para o 1º ou o 2º. Pontuar o pedaço inteiro com o título já tinha falhado, porque mistura várias linhas. Juntar a ordem da frase com a das consultas e dar menos peso às consultas foram testados e saíram: perdiam provas que já chegavam |
+| Largar em 5 segundos o site que não atende; quem atende tem os 15 da página (#83) | Kleppmann e Riccomini, *Designing Data-Intensive Applications*, 2026, "Variability of network delays": medir a demora real antes de escolher o prazo. Nygard, *Release It!*, 2018, cap. 5: demorou demais, desistir e seguir | Os 234 sites atenderam em até 1,8 segundo, contando o começo da cifra. Nos 60 endereços da frase com mais sites mudos, abrir páginas caiu de 466 para 205 segundos somados. [A conta](https://github.com/lucaspretti/sentinela/issues/83#issuecomment-8079869372) |
 | Só os três primeiros trechos levam os vizinhos, e o que não tem relação não entra | Grainger, Turnbull e Irwin, *AI-Powered Search*, cap. 15: pedaço pequeno perde o contexto na borda. [*Context Length Alone Hurts*](https://arxiv.org/abs/2510.05381), 2025: texto comprido atrapalha mesmo com a prova presente | Dar contexto a todos parecia bom e tirava provas do lugar quando havia várias páginas. Reservar um espaço para cada página foi descartado antes de testar |
 | Domínio oficial só por final reservado e com HTTPS | [Resolução CGI.br 2008/008](https://www.cgi.br/resolucoes/documento/2008/008/); `.leg.br`, `.mp.br` e `.def.br` pela lista de categorias do Registro.br, lida em [página secundária](https://pt.wikipedia.org/wiki/.br) | Órgão que usa `.com.br` não é reconhecido como oficial |
 

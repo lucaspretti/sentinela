@@ -25,17 +25,20 @@ import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 from .enderecos import orgao_oficial
 from .filtro import filtrar
 from .segredos import Segredo
-from .texto import QUEBRA_DE_PAGINA, cortar, normalizar
+from .texto import QUEBRA_DE_PAGINA, cortar, normalizar, termos
 from .tipos import Conclusao, Pagina, Trecho
 
 DIAS_DE_MENSAGEM_VISTA = 8  # a Meta repete um aviso por até 7 dias
 AUTORIZACOES = ("teste_interno", "melhoria")
 TIPOS_DE_CORRECAO = ("forma", "acrescimo", "substancial")
+
+PARECIDA = 0.6  # parte das palavras em comum para uma busca pela frase achar a checagem; bom senso, não medida
 
 VERSAO_DO_BANCO = 2
 
@@ -130,6 +133,16 @@ CREATE TABLE contatos (
 
 
 @dataclass(frozen=True)
+class Mudanca:
+    """O que uma pessoa fez numa versão. A primeira versão, que é do modelo, não tem nenhuma."""
+
+    tipo: str  # um de TIPOS_DE_CORRECAO
+    em: date
+    nota: str
+    antes: Conclusao | None = None  # a conclusão que valia, se esta mudança a trocou
+
+
+@dataclass(frozen=True)
 class Versao:
     check_id: str
     numero: int
@@ -144,10 +157,16 @@ class Versao:
     tipo: str
     nota: str
     situacao: str  # vigente, em_revisao ou substituida
+    checada_em: date  # o dia da checagem pelo modelo; `verificado_em` é o dia desta versão
+    mudancas: tuple[Mudanca, ...]  # da primeira correção até esta versão
 
 
 def _novo_id() -> str:
     return uuid.uuid4().hex
+
+
+def _em_comum(a: set[str], b: set[str]) -> float:
+    return len(a & b) / min(len(a), len(b)) if a and b else 0
 
 
 def _codigo(texto: str) -> str:
@@ -180,8 +199,9 @@ def _coleta(metodo):
 
 
 class Registro:
-    def __init__(self, caminho: Path, chave_de_pseudonimo: Segredo):
-        self._chave = chave_de_pseudonimo.revelar().encode()
+    def __init__(self, caminho: Path, chave_de_pseudonimo: Segredo | None):
+        """Sem a chave, dá para corrigir uma checagem, mas não para guardar nada de ninguém."""
+        self._chave = chave_de_pseudonimo.revelar().encode() if chave_de_pseudonimo else None
         os.close(os.open(caminho, os.O_CREAT | os.O_RDWR, 0o600))  # só o dono lê
         self.banco = sqlite3.connect(caminho, isolation_level=None)
         self.banco.row_factory = sqlite3.Row
@@ -191,6 +211,28 @@ class Registro:
         if not conferir_versao(self.banco):
             self.banco.executescript(f"BEGIN; {_ESQUEMA}; PRAGMA user_version = {VERSAO_DO_BANCO}; COMMIT;")
         self._coleta_ns = 0
+
+    @classmethod
+    def existente(cls, caminho: Path, chave_de_pseudonimo: Segredo | None) -> Registro:
+        """Para os comandos: um caminho errado não cria um banco vazio nem mexe em outro arquivo."""
+        if not caminho.is_file():
+            raise ValueError(f"não achei {caminho}")
+        banco = sqlite3.connect(f"{caminho.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            eh_nosso = conferir_versao(banco)
+        except sqlite3.OperationalError:  # ocupado ou sem permissão: não é prova de que o arquivo é outro
+            raise
+        except sqlite3.DatabaseError:
+            eh_nosso = False
+        finally:
+            banco.close()
+        if not eh_nosso:
+            raise ValueError(f"{caminho} não é um banco do Sentinela")
+        return cls(caminho, chave_de_pseudonimo)
+
+    @property
+    def guarda_pessoas(self) -> bool:
+        return self._chave is not None
 
     def fechar(self) -> None:
         self.banco.close()
@@ -377,6 +419,10 @@ class Registro:
             )
         return achados
 
+    def trechos_da_execucao(self, run_id: str) -> list[Trecho]:
+        linhas = self.banco.execute("SELECT numero FROM trechos WHERE run_id = ? ORDER BY numero", (run_id,)).fetchall()
+        return self.trechos(run_id, [li["numero"] for li in linhas])
+
     def trecho(self, run_id: str, numero: int) -> Trecho | None:
         return next(iter(self.trechos(run_id, [numero])), None)
 
@@ -435,6 +481,15 @@ class Registro:
         ).fetchall()
         if not linhas:
             raise KeyError("checagem desconhecida")
+        feitas = [
+            Mudanca(
+                li["tipo"],
+                date.fromisoformat(li["verificado_em"]),
+                li["nota"],
+                Conclusao(anterior["conclusao"]) if anterior["conclusao"] != li["conclusao"] else None,
+            )
+            for anterior, li in pairwise(linhas)
+        ]
         return [
             Versao(
                 check_id=check_id,
@@ -452,12 +507,28 @@ class Registro:
                 situacao=(
                     "substituida" if li is not linhas[-1] else "em_revisao" if li["em_revisao"] else "vigente"
                 ),
+                checada_em=date.fromisoformat(linhas[0]["verificado_em"]),
+                mudancas=tuple(feitas[:anteriores]),
             )
-            for li in linhas
+            for anteriores, li in enumerate(linhas)
         ]
 
     def versao_vigente(self, check_id: str) -> Versao:
         return self.historico(check_id)[-1]
+
+    def procurar_checagens(self, termo: str, maximo: int = 10) -> list[Versao]:
+        """Pelo começo do id ou pelas palavras da alegação. A resposta enviada não traz id: quem contesta cita a frase."""
+        linhas = self.banco.execute(
+            "SELECT check_id, texto FROM checagens JOIN alegacoes USING (claim_id) ORDER BY checagens.rowid DESC"
+        ).fetchall()
+        if re.fullmatch(r"[0-9a-f]{8,32}", termo):
+            achadas = [li["check_id"] for li in linhas if li["check_id"].startswith(termo)]
+        else:
+            # A pessoa escreve duas palavras ou cola a mensagem inteira: vale o lado mais curto.
+            pedido = termos(termo)
+            notas = {li["check_id"]: _em_comum(pedido, termos(li["texto"])) for li in linhas}
+            achadas = sorted((c for c, nota in notas.items() if nota >= PARECIDA), key=lambda c: -notas[c])
+        return [self.versao_vigente(c) for c in achadas[:maximo]]
 
     def reaproveitavel(self, alegacao: str) -> Versao | None:
         """A última checagem corrigida ou em revisão para a mesma alegação, palavra por palavra.
@@ -480,6 +551,8 @@ class Registro:
     # Pessoas
 
     def _pseudonimo(self, finalidade: str, valor: str) -> str:
+        if self._chave is None:
+            raise ValueError("sem a chave de pseudônimo, nada de ninguém é guardado")
         return hmac.new(self._chave, f"{finalidade}|{valor}".encode(), hashlib.sha256).hexdigest()
 
     def chave_do_contador(self, identificador: str, dia: date) -> str:
