@@ -148,13 +148,86 @@ def test_texto_escondido_nao_entra():
         ('<script type="application/ld+json">{"@graph":[{"datePublished":"2026-05-07"}]}</script>', date(2026, 5, 7)),
         ('<meta name="date" content="ontem"><script type="application/ld+json">{quebrado</script>', None),
         ('<meta name="date" content="2026-01-01"><meta itemprop="datePublished" content="2026-02-01">', date(2026, 2, 1)),
-        ("<p>Prazo até 01/02/2026.</p><p>30/10/2022 10:00</p><p>Atualizado em 08/07/2026</p>", date(2022, 10, 30)),
-        ("<p>Publicado em 16/12/2026 14h20</p>", date(2026, 12, 16)),
-        ("<p>45/13/2026</p>", None),
+        ("<h1>T</h1><p>Prazo até 01/02/2026.</p><p>30/10/2022 10:00</p><p>Atualizado em 08/07/2026</p>", date(2022, 10, 30)),
+        ("<h1>T</h1><p>Publicado em 16/12/2026 14h20</p>", date(2026, 12, 16)),
+        ("<h1>T</h1><p>45/13/2026</p>", None),
     ],
 )
 def test_data_da_pagina(html, esperada):
     assert extrair(html.encode(), None)[2] == esperada
+
+
+@pytest.mark.parametrize(
+    "linha",
+    [
+        "Da Agência Exemplo - 07/01/2021 - 12:44",
+        "Janeiro 7, 2021",
+        "January 7, 2021",
+        "7 de janeiro de 2021 |",
+        "7 jan 2021, 13h10",
+        "07/01/2021 | 08:30",
+        "Equipe Exemplo - 07.01.2021",
+        "Publicada em 07/01/2021 às 09:44h",
+        "Publicado em 07/01/2021 12:26Modificado em 19/02/2026 12:51",
+        "07/01/2021, 13h25 - atualizado em 06/06/2024, 09h49",
+        "Publicado em</p><p>07/01/2021 12h20</p><p>Atualizado em</p><p>19/02/2026 09h00",
+    ],
+)
+def test_data_escrita_abaixo_do_titulo(linha):
+    """Os jeitos de escrever que apareceram nas páginas medidas (#116)."""
+    assert extrair(f"<h1>Título</h1><p>Por Fulana</p><p>{linha}</p><p>Texto.</p>".encode(), None)[2] == date(2021, 1, 7)
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        "<h1>PDL 3/2025</h1><p>Data:</p><p>12/11/2025</p><p>Local:</p><p>Plenário</p><p>Data:</p><p>23/12/2026</p>",
+        "<p>PL 2/2020</p><p>Apresentação</p><p>27/05/2020</p><p>Despacho</p><p>03/12/2020</p>",
+        "<h1>Título</h1>" + "<p>Texto.</p>" * 6 + "<h2>Relacionadas</h2><p>Por: Exemplo</p><p>21/12/2026</p><p>Outra notícia</p>",
+        "<h1>Vídeos</h1><p>28.10.2018</p><p>Um vídeo</p><p>27.10.2018</p><p>Outro vídeo</p>",
+        "<h1>Título</h1><p>última modificação:</p><p>30/04/2025 12h26</p>",
+        "<h1>Título</h1><p>Atualização mais recente: 04/07/2025</p>",
+        "<h1>Título</h1><p>A regra vale até 31/12/2026</p>",
+        "<h1>Título</h1>" + "<p>Texto.</p>" * 20 + "<p>Publicado em 25/03/2026</p>",
+        "<h1 hidden>Título</h1><p>12/11/2025</p>",
+    ],
+    ids=["ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido"],
+)
+def test_data_que_nao_e_a_da_pagina_nao_aparece(corpo):
+    """A resposta mostrava a data do primeiro documento da lista como se fosse a da página (#116)."""
+    assert extrair(corpo.encode(), None)[2] is None
+
+
+@pytest.mark.parametrize("marca", ["<title>{} | Exemplo</title>", '<title>Exemplo</title><meta property="og:title" content="{}">'])
+def test_sem_titulo_marcado_serve_a_linha_que_o_repete(marca):
+    titulo = "Feirão começa hoje com descontos"
+    pagina = f"{marca.format(titulo)}<p>Menu</p><h2>{titulo}</h2><p>Por: Exemplo</p><p>25 de novembro de 2024</p><p>Texto.</p>"
+    assert extrair(pagina.encode(), None)[2] == date(2024, 11, 25)
+
+
+def test_vale_a_data_que_a_pessoa_ve():
+    """O código de um site dizia 2023 em todas as páginas, e o de outro, o dia seguinte (#116)."""
+    codigo = '<meta property="article:published_time" content="{}">'
+    pagina = "<h1>Título</h1><p>Por Fulana</p><p>Publicado em 23/12/2026 - 21:56</p>"
+    for errada in ("2023-05-24", "2026-12-24T00:56:00-03:00"):
+        assert extrair((codigo.format(errada) + pagina).encode(), None)[2] == date(2026, 12, 23)
+
+
+@pytest.mark.parametrize(
+    ("escrita", "dia"),
+    [
+        ("2026-12-18T01:37:27.000Z", date(2026, 12, 17)),
+        ("2026-12-18T01:37:27+00:00", date(2026, 12, 17)),
+        ("2026-12-18T00:00:00Z", date(2026, 12, 18)),
+        ("2026-12-18T00:30:00-03:00", date(2026, 12, 18)),
+        ("2026-12-18T01:37:27", date(2026, 12, 18)),
+        ("2026-12-18T07:00:38-3:00", date(2026, 12, 18)),
+        ("0001-01-01T00:00:01Z", date(1, 1, 1)),
+    ],
+)
+def test_hora_universal_vira_o_dia_de_brasilia(escrita, dia):
+    """Às 22h37 de Brasília, a hora universal já é a de amanhã, e a página de hoje parecia do futuro (#116)."""
+    assert extrair(f'<meta name="date" content="{escrita}">'.encode(), None)[2] == dia
 
 
 def test_acento_em_pagina_antiga():
@@ -170,8 +243,10 @@ def test_acento_em_pagina_antiga():
         b"<p hidden>" * 100_000 + b"</x>" * 250_000,
         b"<" * 2_000_000,
         b"<script type='application/ld+json'>" + b"[" * 1_900_000,
+        b"<h1>x</h1>1/1/2020<br>" * 90_000,
+        b"<h1>x</h1>" + (b"1/1/2020" + b",-|" * 37 + b"x<br>") * 15_000,
     ],
-    ids=["conjunto lento", "escondidos em pilha", "aberturas", "json fundo"],
+    ids=["conjunto lento", "escondidos em pilha", "aberturas", "json fundo", "títulos demais", "quase datas"],
 )
 def test_pagina_hostil_nao_trava(pagina):
     inicio = time.monotonic()

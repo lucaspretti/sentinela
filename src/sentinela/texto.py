@@ -9,9 +9,11 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, time
 from html.parser import HTMLParser
+from zoneinfo import ZoneInfo
 
+from .config import FUSO
 from .filtro import sem_invisiveis
 
 _SEM_FECHAMENTO = {
@@ -34,10 +36,25 @@ _CONJUNTOS |= dict.fromkeys(("iso-8859-1", "iso-8859-15", "latin1", "latin-1", "
 
 UTF16 = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)  # a marca que abre um texto em UTF-16
 
-# "Publicado em 30/10/2022 10:00", sozinha na linha, como no site do TSE.
+# A data que a página mostra só vale perto do título. Mais longe, pode ser a de um documento da lista ou a de uma notícia
+# relacionada, e a resposta não a mostra como se fosse a da página (#116).
+PERTO_DO_TITULO = 5  # linhas
+PERTO_COM_ROTULO = 15  # quando ela diz "Publicado em"
+_MAX_TITULOS = 20
+_ROTULO = re.compile(r"publicad[oa](?: em)?:?", re.I)
+_OUTRO_ROTULO = re.compile(r".{0,40}:|(?:última )?(?:atualiza|modifica)\w*(?: em)?", re.I)  # "Data:", "Atualizado em"
+_MESES = ("jan", "fev feb", "mar", "abr apr", "mai may", "jun", "jul", "ago aug", "set sep", "out oct", "nov", "dez dec")
+_NUMERO_DO_MES = {nome: n for n, nomes in enumerate(_MESES, 1) for nome in nomes.split()}
+_MES = rf"((?:{'|'.join(_NUMERO_DO_MES)})[a-zç]*)\.?"
 _LINHA_DE_DATA = re.compile(
-    r"(?:publicad[oa](?: em)?:? ?)?(\d{2})/(\d{2})/(\d{4})(?:[ ,-]*(?:às )?\d{1,2}[h:]\d{0,2}(?:min)?)?", re.I
+    r"(?:[^\d|]* [-–—|] )?"  # "Da Agência Câmara - "
+    rf"({_ROTULO.pattern} ?)?"
+    rf"(?:(\d\d?)[/.](\d\d?)[/.](\d{{4}})|(\d\d?)º? (?:de )?{_MES},? (?:de )?(\d{{4}})|{_MES} (\d\d?),? (\d{{4}}))"
+    r"(?:[ ,|–-]*(?:às )?\d\d?[h:]\d{0,2}(?:min|h)?)?"  # a hora
+    r"(?:[ .,|–-]*(?:atualizad|modificad)[oa].*)?[ |]*",
+    re.I,
 )
+_MAIOR_LINHA_DE_DATA = 120
 
 TAMANHO_DO_TRECHO = 700
 _SINAIS = re.compile(r"(_|(?!\w)[!-/:-@\[-`{-~¡-¿‐-‧‰-⁞])\1*")  # o mesmo sinal repetido, contado de uma vez
@@ -49,6 +66,8 @@ class _Leitor(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.partes: list[str] = []
         self.titulo: list[str] = []
+        self.titulo_do_cartao: list[str] = []  # o que aparece quando alguém compartilha o link
+        self.depois_do_titulo: list[int] = []  # onde, em `partes`, acaba cada título do corpo da página
         self.datas: list[str] = []
         self.json_ld: list[str] = []
         self._ocultos: list[tuple[str, bool]] = []  # pilha aberta num pedaço que ninguém vê, e se é só risco
@@ -63,6 +82,8 @@ class _Leitor(HTMLParser):
             nome = (atributos.get("property") or atributos.get("name") or atributos.get("itemprop") or "").lower()
             if nome in _DATAS:
                 self.datas.append(atributos.get("content", ""))
+            if nome == "og:title":
+                self.titulo_do_cartao.append(atributos.get("content", ""))
         if tag == "script" and atributos.get("type", "").lower() == "application/ld+json":
             self._no_json = True
         if tag == "title" and not self._ocultos:
@@ -90,6 +111,8 @@ class _Leitor(HTMLParser):
             self._no_json = False
         if tag not in _EM_LINHA:
             self.partes.append("\n")
+        if tag == "h1" and not self._ocultos:
+            self.depois_do_titulo.append(len(self.partes))
         if tag in _CELULAS and not self._abertos[tag] and len(self._ocultos) == self._so_risco:
             self._ocultos.clear()  # só havia risco aberto; nada escondido por outro motivo aparece
             self._abertos.clear()
@@ -111,8 +134,18 @@ class _Leitor(HTMLParser):
 
 
 def _data(texto: str) -> date | None:
+    """No dia de Brasília: muito site escreve em hora universal, e às 21h daqui ela já é a de amanhã (#116)."""
+    texto = texto.strip()
     try:
-        return date.fromisoformat(texto.strip()[:10])
+        quando = datetime.fromisoformat(texto)
+        # Meia-noite em ponto é de quem só tinha o dia para escrever.
+        if quando.tzinfo and not quando.utcoffset() and quando.time() != time.min:
+            quando = quando.astimezone(ZoneInfo(FUSO))
+        return quando.date()
+    except (ValueError, OverflowError):
+        pass
+    try:
+        return date.fromisoformat(texto[:10])
     except ValueError:
         return None
 
@@ -133,6 +166,35 @@ def _data_em_json(textos: list[str]) -> list[str]:
             elif isinstance(item, list):
                 pendentes += item
     return achadas
+
+
+def _data_na_linha(linha: str) -> tuple[date | None, bool]:
+    """A data de uma linha que não diz mais nada além de quem assina, e se ela mesma diz que é a da publicação."""
+    achado = _LINHA_DE_DATA.fullmatch(linha) if len(linha) <= _MAIOR_LINHA_DE_DATA else None
+    if not achado:
+        return None, False
+    rotulo, d1, m1, a1, d2, m2, a2, m3, d3, a3 = achado.groups()
+    mes = int(m1) if m1 else _NUMERO_DO_MES[(m2 or m3)[:3].lower()]
+    try:
+        return date(int(a1 or a2 or a3), mes, int(d1 or d2 or d3)), bool(rotulo)
+    except ValueError:
+        return None, False
+
+
+def _data_abaixo(linhas: list[str], titulo: int) -> date | None:
+    """A data que a página mostra a quem lê, logo abaixo do título ou, um pouco mais longe, junto de "Publicado em"."""
+    primeira: tuple[int, date] | None = None
+    for n in range(titulo, min(titulo + PERTO_COM_ROTULO, len(linhas))):
+        dia, rotulo = _data_na_linha(linhas[n])
+        if dia and (rotulo or _ROTULO.fullmatch(linhas[n - 1])):
+            return dia
+        if not dia or _OUTRO_ROTULO.fullmatch(linhas[n - 1]):
+            continue
+        if not primeira and n < titulo + PERTO_DO_TITULO:
+            primeira = n, dia
+        elif primeira and dia != primeira[1] and n <= primeira[0] + PERTO_DO_TITULO:
+            return None  # é uma lista, e o código não adivinha qual data é a da página
+    return primeira and primeira[1]
 
 
 def _decodificar(corpo: bytes, conjunto: str | None) -> str:
@@ -161,14 +223,22 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
     leitor = _Leitor()
     leitor.feed(cru)
     leitor.close()
-    texto = arrumar("".join(leitor.partes))
-    datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
-    if not datas:
-        linhas = (_LINHA_DE_DATA.fullmatch(li) for li in texto.split("\n"))
-        datas = [d for m in linhas if m and (d := _data(f"{m[3]}-{m[2]}-{m[1]}"))][:1]
+    linhas: list[str] = []
+    titulos: list[int] = []  # a posição da linha que vem depois de cada título
+    inicio = 0
+    for fim in (*leitor.depois_do_titulo, len(leitor.partes)):
+        linhas += filter(None, arrumar("".join(leitor.partes[inicio:fim])).split("\n"))
+        titulos.append(len(linhas))
+        inicio = fim
+    titulos.pop()
     titulo = arrumar("".join(leitor.titulo)).replace("\n", " ")
-    # Havendo mais de uma data, vale a mais nova: barra mais, e o erro fica do lado seguro.
-    return titulo, texto, max(datas, default=None)
+    if not titulos:  # sem título marcado, serve a linha que repete o que a página diz ser o título dela
+        ditos = [arrumar(t).lower() for t in (titulo, *leitor.titulo_do_cartao)]
+        titulos = [n for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
+    datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
+    # Vale a data que a pessoa vê. Sem ela, a do código, e havendo mais de uma, a mais nova: barra mais, e o erro fica do lado seguro.
+    vista = next(filter(None, (_data_abaixo(linhas, t) for t in titulos[:_MAX_TITULOS])), None)
+    return titulo, "\n".join(linhas), vista or max(datas, default=None)
 
 
 def cortar(texto: str, tamanho: int = TAMANHO_DO_TRECHO) -> list[tuple[int, int]]:
