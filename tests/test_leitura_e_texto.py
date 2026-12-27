@@ -202,11 +202,12 @@ def test_sem_titulo_vale_publicado_em_se_for_de_um_dia_so(outra, esperada):
         "<h1>Título</h1><p>A regra vale até 31/12/2026</p>",
         "<h1>Título</h1>" + "<p>Texto.</p>" * 20 + "<p>Publicado em 25/03/2026</p>",
         "<h1 hidden>Título</h1><p>12/11/2025</p>",
+        "<h1>Programa</h1><p>Data de criação e revogação.</p><p>31 de agosto de 2021</p>",
         "<p>Uma</p><p>12/11/2025</p>" + "<p>Texto.</p>" * 20 + "</h1><p>Texto.</p>",
         "<h1><p>Uma</p><p>12/11/2025</p>" + "<p>Texto.</p>" * 20 + "</h1><p>Texto.</p>",
     ],
     ids=[  # fmt: skip
-        "ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido",
+        "ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido", "criação",
         "título só fechado", "título do tamanho da página",
     ],
 )
@@ -222,12 +223,34 @@ def test_sem_titulo_marcado_serve_a_linha_que_o_repete(marca):
     assert extrair(pagina.encode(), None)[2] == date(2024, 11, 25)
 
 
-def test_vale_a_data_que_a_pessoa_ve():
-    """O código de um site dizia 2023 em todas as páginas, e o de outro, o dia seguinte (#116)."""
-    codigo = '<meta property="article:published_time" content="{}">'
-    pagina = "<h1>Título</h1><p>Por Fulana</p><p>Publicado em 23/12/2026 - 21:56</p>"
-    for errada in ("2023-05-24", "2026-12-24T00:56:00-03:00"):
-        assert extrair((codigo.format(errada) + pagina).encode(), None)[2] == date(2026, 12, 23)
+@pytest.mark.parametrize(
+    ("codigo", "esperada"),
+    [
+        (["2026-12-24T00:56:00-03:00"], date(2026, 12, 23)),  # o código diz o dia seguinte
+        (["2026-12-26", "2026-12-23"], date(2026, 12, 23)),  # a outra é de quando a página foi mexida
+        (["2023-05-24"], None),  # o código de um site dizia 2023 em todas as páginas
+    ],
+)
+def test_vale_a_data_que_a_pessoa_ve_se_o_codigo_nao_a_desmente(codigo, esperada):
+    """Quando a página se contradiz, ora errava o código, ora a data à vista, que era a de outra notícia (#116)."""
+    cabeca = "".join(f'<meta property="article:published_time" content="{c}">' for c in codigo)
+    pagina = cabeca + "<h1>Título</h1><p>Por Fulana</p><p>Publicado em 23/12/2026 - 21:56</p>"
+    assert extrair(pagina.encode(), None)[2] == esperada
+
+
+@pytest.mark.parametrize(
+    ("pagina", "esperada"),
+    [
+        ("<p>SAÚDE</p><p>07/01/2021 às 20:30</p><p>por Fulana</p><h1>Título</h1>", date(2021, 1, 7)),
+        ("<p>Voltar</p><p>07/01/2021</p><h1>Título</h1><p>Texto.</p>", date(2021, 1, 7)),
+        ("<p>Uma</p><p>02/06/2020</p><p>Outra</p><p>07/01/2021</p><h1>Título</h1>", None),
+        ("<p>Atualizado em</p><p>07/01/2021</p><h1>Título</h1>", None),
+        ("<p>07/01/2021</p><p>Uma</p><p>Outra</p><h1>Título</h1>", None),
+        ("<p>07/01/2021</p><h1>Título</h1><p>Texto.</p><h1>Outro</h1>", None),
+    ],
+)
+def test_data_logo_acima_do_titulo(pagina, esperada):
+    assert extrair(pagina.encode(), None)[2] == esperada
 
 
 @pytest.mark.parametrize(

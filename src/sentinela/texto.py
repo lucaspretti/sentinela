@@ -42,7 +42,7 @@ PERTO_DO_TITULO = 5  # linhas
 PERTO_COM_ROTULO = 15  # quando ela diz "Publicado em"
 _MAX_TITULOS = 20
 _ROTULO = re.compile(r"publicad[oa](?: em)?:?", re.I)
-_OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|(?:última )?(?:atualiza|modifica)\w*(?: em)?", re.I)  # "Data:", "Atualizado em"
+_OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|data\b.{0,40}|(?:última )?(?:atualiza|modifica)\w*(?: em)?", re.I)  # "Data:", "Atualizado em"
 _MESES = ("jan", "fev feb", "mar", "abr apr", "mai may", "jun", "jul", "ago aug", "set sep", "out oct", "nov", "dez dec")
 _NUMERO_DO_MES = {nome: n for n, nomes in enumerate(_MESES, 1) for nome in nomes.split()}
 _MES = rf"((?:{'|'.join(_NUMERO_DO_MES)})[a-zç]*)\.?"
@@ -203,6 +203,14 @@ def _data_abaixo(linhas: list[str], comeco: int, fim: int) -> date | None:
     return primeira and primeira[1]
 
 
+def _data_acima(linhas: list[str], titulo: int) -> date | None:
+    """A data nas duas linhas antes do título, se não houver outra por perto: aí é a do vizinho numa lista."""
+    perto = [(n, dia) for n in range(max(0, titulo - PERTO_DO_TITULO), titulo) if (dia := _data_na_linha(linhas[n])[0])]
+    if len(perto) != 1 or perto[0][0] < titulo - 2 or _OUTRO_ROTULO.fullmatch(linhas[perto[0][0] - 1]):
+        return None
+    return perto[0][1]
+
+
 def _unica_com_rotulo(linhas: list[str]) -> date | None:
     """Para a página sem título marcado: "Publicado em", se ela só diz isso de um dia."""
     dias = set()
@@ -252,10 +260,15 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
         ditos = [arrumar(t).lower() for t in (titulo, *leitor.titulo_do_cartao)]
         titulos = [(n, n) for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
     datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
-    # Vale a data que a pessoa vê. Sem ela, a do código, e havendo mais de uma, a mais nova: barra mais, e o erro fica do lado seguro.
+    # Vale a data que a pessoa vê, se o código da página não a desmente (um dia de diferença é o fuso). Sem ela, a do código, e
+    # havendo mais de uma, a mais nova: barra mais, e o erro fica do lado seguro.
     vista = next(filter(None, (_data_abaixo(linhas, *t) for t in titulos[:_MAX_TITULOS])), None)
+    if not vista and len(leitor.titulos) == 1:
+        vista = _data_acima(linhas, titulos[0][0])
     if not vista and not leitor.titulos:  # a linha que repete o título pode ser só o nome do site, no menu
         vista = _unica_com_rotulo(linhas)
+    if vista and datas and min(abs((d - vista).days) for d in datas) > 1:
+        return titulo, "\n".join(linhas), None  # a página se contradiz, e não há como saber qual das duas vale
     return titulo, "\n".join(linhas), vista or max(datas, default=None)
 
 
