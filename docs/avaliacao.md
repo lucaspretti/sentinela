@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.19, 27/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.20, 27/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -11,7 +11,7 @@ Depois dos consertos, a medição foi repetida: menos falhas técnicas e mais es
 de 48). As seções 2 a 8 são da primeira medição; a segunda está na seção 11, e não é independente.
 
 Com a busca de verdade e outro modelo, em 25 frases que já serviram para ajuste, a resposta saiu certa em 20 de 23 (seção 19).
-Em 24 frases novas, saiu certa em 20, tanto na frase limpa quanto no jeito do WhatsApp (seção 20).
+Em 24 frases novas, saiu certa em 20, tanto na frase limpa quanto no jeito do WhatsApp (seção 20). Em outras 24 mensagens novas, saiu certa em 23 (seção 31).
 
 **Isto não autoriza um piloto.** São poucos casos, a busca só foi testada nessas frases e o modelo não é o que será contratado.
 Serve para achar defeitos, e achou.
@@ -1409,18 +1409,84 @@ primeira chamada.
 
 - **Nas páginas congeladas, a segunda busca nunca traz página nova.** Quando ela traz, a escolha também mudou, e só os testes com modelo simulado passam por esse caminho.
 - **Não diz com que frequência acontece de verdade.** Aqui foi 1 frase, num modelo e numa condição. A mesma frase, com a busca de verdade e o Neon, saiu
-  "Falso" já na primeira rodada: não passou pelo conserto.
+  "Falso" já na primeira rodada: não passou pelo conserto. Depois, em 24 mensagens novas, foram zero (seção 31).
 - **O modelo precisa saber pedir.** Se ele não disser o que falta com palavras que estão na página, o trecho continua de fora.
 - **São as frases de desenvolvimento,** lidas por quem escreveu o código. Nenhuma pessoa revisou.
 
 A ideia vem da pesquisa: julgar o que foi achado e buscar de novo quando não basta (Yan e outros, [Corrective Retrieval Augmented Generation](https://arxiv.org/abs/2401.15884)).
 A trava do trecho novo também: perguntar de novo ao modelo, sem prova nova, quase não ajuda ([Judge, Retrieve, or Abstain](https://arxiv.org/abs/2608.17994), apêndice D.3).
 
+## 31. Mais 24 mensagens novas
+
+Issue [#115](https://github.com/lucaspretti/sentinela/issues/115), 27/12/2026. As frases da seção 20 já serviram para consertar. Estas 24 são novas: 12 boatos, 8 notícias
+verdadeiras e 4 perguntas que nenhuma fonte resolve. Só foi medida a mensagem como alguém mandaria num grupo (`zap`), uma vez cada, com o Gemini 4 Neon, a busca do `agy` e as
+páginas de verdade. As mensagens, as respostas esperadas e a regra da conta foram
+[publicadas antes de rodar](https://github.com/lucaspretti/sentinela/issues/115#issuecomment-8130245669). Como foram escolhidas está no
+[README do corpus](corpus/README.md#segunda-rodada-de-mensagens).
+
+| Condição | A prova chegou | Resposta certa | O pior erro | Recusou opinião |
+|---|---|---|---|---|
+| `zap` | 19 de 20 (95%; 76% a 99%) | 23 de 24 (96%; 80% a 99%) | 0 de 24 | não medido |
+
+Em `zap`:
+
+| A prova | Resposta certa | Resposta errada | Sem conclusão |
+|---|---|---|---|
+| Chegou | 19 | 0 | 0 |
+| Não chegou | 0 | 0 | 1 |
+
+| Caso | Frase | Esperado | Saiu | A prova |
+|---|---|---|---|---|
+| zap-28 | A Fifa anulou o jogo do Brasil contra a Noruega na Copa de 2026. | contradito | inconclusivo | não chegou |
+
+| Esperado | Aceitas | Saiu |
+|---|---|---|
+| contradito | 9 de 10 | 9 contradito, 1 inconclusivo |
+| enganoso_por_contexto | 2 de 2 | 2 contradito |
+| confirmado | 8 de 8 | 8 confirmado |
+| inconclusivo | 4 de 4 | 4 inconclusivo |
+
+| Segunda rodada | Checagens | Casos | Mudou a conclusão |
+|---|---|---|---|
+| Com página nova | 4 de 24 | zap-28, zap-45, zap-47, zap-48 | 0 |
+| Só com as já abertas (#111) | 0 de 24 | nenhum | 0 |
+
+**Saíram certas 23 de 24, e nenhuma trocou verdadeiro por falso.** Na seção 20 foram 20 de 24. As duas contas não medem melhora: as frases são outras, e o programa também mudou.
+
+**A que faltou foi a `zap-28`.** O boato dizia que a Fifa anulou Brasil e Noruega. A resposta foi "Sem conclusão", porque as páginas achadas contavam a derrota e nada diziam
+sobre anulação. A prova estava no que veio depois: a [Noruega jogou as quartas de final](https://trivela.com.br/copa-do-mundo/inglaterra-vence-noruega-bellingham-haaland/). O modelo pediu
+mais uma busca, mas com quase as mesmas palavras da primeira.
+
+**Nenhuma checagem passou pela releitura da #111.** O modelo pediu mais em 4 das 24, e nas quatro a segunda busca trouxe página nova. Nenhuma mudou de conclusão, e três delas já estavam
+certas. As quatro levaram de 82 a 98 segundos. As outras 20, até 59.
+
+**O que a leitura das respostas achou**
+
+O Claude leu as 24, uma a uma, e abriu a página citada em cada uma. Nas 19 que saíram "Falso" ou "Confirmado", a página mostrada sustenta a conclusão, com uma ressalva: a da
+`zap-32` é de 2021, e sozinha não prova que o projeto ainda não virou lei. Os defeitos estão em volta da conclusão:
+
+| Caso | Defeito | O que foi feito |
+|---|---|---|
+| `zap-37` e `zap-44` | A fonte é uma página do Senado, e a data mostrada é a do primeiro documento da lista. Na `zap-44`, um decreto de 23/12/2026 aparece com fonte "publicada em 12/11/2025" | [#116](https://github.com/lucaspretti/sentinela/issues/116) |
+| `zap-32` e `zap-41` | A página traz a data, e a resposta não mostra. A da `zap-32` é uma notícia de 2021 | [#116](https://github.com/lucaspretti/sentinela/issues/116) |
+| `zap-31` | O texto diz em que comissão o projeto está, e acerta. O link mostrado é de junho e fala de outra. A página certa foi lida, mas só um link aparece | Já conhecido, [seção 23](#23-o-link-que-aparece-prova-o-que-o-texto-diz) |
+| `zap-25` | "Segundo a instituição" vem logo depois de "o Banco Central", mas quem explicou o erro foi o Nubank | Anotado, um caso só |
+| `zap-29`, `zap-30` e `zap-31` | O veredito da Lupa, que o ensaio barra, chegou por outros sites: dois que a republicam ou citam, e uma checagem do Observador, de Portugal. O modelo recebeu esses textos, mas não citou nenhum | Endereços com `/factcheck` ou `/fact-check` agora são barrados. O texto republicado num site comum continua passando |
+
+**O que isto vale**
+
+- **A maioria dos boatos já tinha desmentido.** Em 8 dos 12, a busca trouxe uma página que fala do próprio boato e o nega, de órgão público ou da imprensa. Os quatro sem isso são a `zap-28`, a `zap-30`, a
+  `zap-33` e a `zap-34`, e três saíram certos. Um boato que nasceu hoje se parece mais com esses quatro, e quatro casos medem muito pouco.
+- **Não é uma taxa do produto.** São 24 fatos, um só modelo, uma vez cada, e a faixa vai de 80% a 99%.
+- **"Enganoso" nunca saiu.** Os dois casos em que essa era a primeira resposta saíram "Falso", que a regra também aceita.
+- **As mensagens são imitadas, e as verdadeiras são da semana,** como na seção 20. Quem leu se a prova chegou, o Gemini Helium, é da família do Neon.
+- **As frases deixaram de ser novas.** Servem para consertar, e um número futuro nelas não é independente.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
   cinco casos cada.
-- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, nas seções 27 e 28 e numa frase da seção 22.
+- **A fonte veio na mão,** menos nas seções 19 e 20, que mediram a busca de verdade em 25 frases já usadas para ajuste e em 24 novas, na seção 31, em outras 24, nas seções 27 e 28 e numa frase da seção 22.
 - **O modelo pode ter visto as checagens no treino.** A data de corte do Qwen4 não foi verificada. A condição
   `sem_fonte` mostra parte desse efeito: conclusão sem prova na mão é memória ou invenção.
 - **Quem julgou o apoio dos trechos foi um modelo Claude, uma vez, sem segunda leitura humana.** Não é da mesma

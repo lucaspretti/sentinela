@@ -186,6 +186,8 @@ As 24 mensagens de cima já serviram para consertar. Estas, `zap-25` a `zap-48`,
 - **Segunda leitura:** outro modelo leu a frase e as páginas de 21 casos, sem ver a resposta esperada. As 21 leituras caíram numa conclusão aceita, e
   18 na principal. Os outros três não têm página para ler. Foi essa leitura que derrubou a poupança e o DPVAT e pediu fonte melhor para `zap-33`.
 - **Mensagem:** um modelo que não conhecia o sistema nem a resposta escreveu as 24. Uma foi refeita antes de medir, porque dizia mais que a frase.
+- **Uso:** medidas uma vez, em 27/12/2026, com o Gemini 4 Neon ([seção 31](../avaliacao.md#31-mais-24-mensagens-novas)). Deixaram de ser novas: agora servem
+  para consertar.
 
 ## Conjunto reserva
 

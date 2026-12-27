@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import procurar
 import pytest
 from busca_agy import BuscaAgy, BuscaFalhou
+from medir import BLOQUEADOS
 from modelo_pi import ModeloNaoRespondeu
 
 from sentinela.leitura import PaginaRecusada
@@ -313,6 +314,20 @@ def test_duas_versoes_da_instrucao_lado_a_lado():
     assert "| Esperado | v9 | v10 |" in saiu
     assert "| inconclusivo | 1 de 3 (2 contradito) | 1 de 1 |" in saiu
     assert "| inconclusivo | não medido | 1 de 1 |" in saiu
+
+
+def test_as_tabelas_da_segunda_rodada_de_mensagens_saem_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/procurar.py relatar, com os dois arquivos daqui (#115)."""
+    linhas, leituras = (procurar.ler_linhas(RAIZ / f"experimentos/resultados/{nome}.jsonl") for nome in ("whatsapp-2", "whatsapp-2-leitura"))
+    assert len(linhas) == 24 and {(li["conjunto"], li["condicao"]) for li in linhas} == {("whatsapp-2", "zap")}
+    assert procurar.relatar(linhas, leituras, procurar.corpus_de(linhas)).strip() in (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+
+
+def test_pagina_de_checagem_de_fora_do_brasil_tambem_e_barrada():
+    """A do Observador passou na #115: o veredito não pode chegar pronto."""
+    for url in ("https://observador.pt/factchecks/fact-check-luz-de-graca/", "https://www.reuters.com/fact-check/portugues/x"):
+        assert BLOQUEADOS.search(url)
+    assert not BLOQUEADOS.search("https://observador.pt/2026/06/29/brasil-aprova/")
 
 
 def test_a_tabela_da_falta_de_registro_sai_dos_resultados_guardados():
