@@ -51,7 +51,7 @@ _LINHA_DE_DATA = re.compile(
     rf"({_ROTULO.pattern} ?)?"
     rf"(?:(\d\d?)[/.](\d\d?)[/.](\d{{4}})|(\d\d?)º? (?:de )?{_MES},? (?:de )?(\d{{4}})|{_MES} (\d\d?),? (\d{{4}}))"
     r"(?:[ ,|–-]*(?:às )?\d\d?[h:]\d{0,2}(?:min|h)?)?"  # a hora
-    r"(?:[ .,|–-]*(?:atualizad|modificad)[oa].*)?[ |]*",
+    r"(?:[ .,|·–-]*(?:atualizad|modificad)[oa].*)?[ |]*",
     re.I,
 )
 _MAIOR_LINHA_DE_DATA = 120
@@ -256,13 +256,13 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
         inicio = corte
     titulos = list(zip(em_linhas[:-1:2], em_linhas[1:-1:2], strict=True))  # a primeira linha de cada um, e a que vem depois dele
     titulo = arrumar("".join(leitor.titulo)).replace("\n", " ")
-    if not titulos:  # sem título marcado, serve a linha que repete o que a página diz ser o título dela
-        ditos = [arrumar(t).lower() for t in (titulo, *leitor.titulo_do_cartao)]
-        titulos = [(n, n) for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
+    # Há site que marca como título só o logotipo, ou nada: serve também a linha que repete o que a página diz ser o título dela.
+    ditos = [arrumar(t).lower() for t in (titulo, *leitor.titulo_do_cartao)]
+    repetidos = [(n, n) for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
     datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
     # Vale a data que a pessoa vê, se o código da página não a desmente (um dia de diferença é o fuso). Sem ela, a do código, e
     # havendo mais de uma, a mais nova: barra mais, e o erro fica do lado seguro.
-    vista = next(filter(None, (_data_abaixo(linhas, *t) for t in titulos[:_MAX_TITULOS])), None)
+    vista = next(filter(None, (_data_abaixo(linhas, *t) for t in titulos[:_MAX_TITULOS] + repetidos)), None)
     if not vista and len(leitor.titulos) == 1:
         vista = _data_acima(linhas, titulos[0][0])
     if not vista and not leitor.titulos:  # a linha que repete o título pode ser só o nome do site, no menu

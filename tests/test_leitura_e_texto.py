@@ -172,11 +172,18 @@ def test_data_da_pagina(html, esperada):
         "07/01/2021, 13h25 - atualizado em 06/06/2024, 09h49",
         "Publicado em</p><p>07/01/2021 12h20</p><p>Atualizado em</p><p>19/02/2026 09h00",
         "Compartilhar:</p><p>07/01/2021",
+        "Publicado em 07/01/2021 · Atualizado em</p><p>16/12/2024",
     ],
 )
 def test_data_escrita_abaixo_do_titulo(linha):
     """Os jeitos de escrever que apareceram nas páginas medidas (#116)."""
     assert extrair(f"<h1>Título</h1><p>Por Fulana</p><p>{linha}</p><p>Texto.</p>".encode(), None)[2] == date(2021, 1, 7)
+
+
+def test_quando_o_titulo_marcado_e_so_o_logotipo():
+    pagina = "<title>Uma notícia de exemplo | Cidade</title><h1>Cidade</h1>" + "<p>Menu</p>" * 20
+    pagina += "<h2>Uma notícia de exemplo</h2><p>Publicada em 07/01/2021 às 15:00</p>"
+    assert extrair(pagina.encode(), None)[2] == date(2021, 1, 7)
 
 
 def test_data_dentro_do_titulo():
