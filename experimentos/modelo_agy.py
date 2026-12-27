@@ -19,9 +19,11 @@ from modelo_pi import ModeloNaoRespondeu, ModeloPi
 from sentinela import instrucoes
 from sentinela.tipos import SaidaDoModelo
 
-# O que o `agy` manda por conta própria em cada chamada: 13.042 tokens num pedido de 36 letras, em 25/12/2026.
+# O que o `agy` manda por conta própria em cada chamada, num pedido de 34 letras: 13.037 tokens no Neon e 13.750 no Hydrogen, em 27/12/2026.
 # Não é do Sentinela. Se contasse no limite dele, a resposta recusada nunca teria a segunda chance que tem no produto.
-PESO_DO_AGY = 13_000
+PESO_DO_AGY = {"gemini-4-neon": 13_000, "gemini-4-hydrogen": 13_700}
+PESO_DOS_OUTROS = 13_000  # não medido
+USOS: list[dict] = []  # a entrada e a saída de cada chamada, para a conta de `gasto.py`
 
 
 def chamar(pedido: str, modelo: str, prazo: int, ferramentas: Collection[str] = ()) -> tuple[object, int]:
@@ -43,7 +45,11 @@ def chamar(pedido: str, modelo: str, prazo: int, ferramentas: Collection[str] = 
     if not fim or fim.get("status") != "SUCCESS":
         raise ModeloNaoRespondeu("não terminou")
     texto = re.sub(r"^```(?:json)?|```$", "", fim["response"].strip(), flags=re.M)
-    return instrucoes.ler_json(texto), (fim.get("usage") or {}).get("total_tokens", 0)
+    uso = fim.get("usage") or {}
+    # O que o Google já tinha guardado do pedido vem em separado. No produto, conta como entrada comum: não se sabe se haveria desconto.
+    entrada = uso.get("input_tokens", 0) + uso.get("cache_read_tokens", 0)
+    USOS.append({"modelo": modelo, "entrada": entrada, "saida": uso.get("output_tokens", 0)})
+    return instrucoes.ler_json(texto), uso.get("total_tokens", 0)
 
 
 @dataclass(frozen=True)
@@ -55,4 +61,4 @@ class ModeloAgy(ModeloPi):
             raise ModeloNaoRespondeu("só texto")
         nome = f"{self.modelo}-{self.raciocinio}"
         conteudo, tokens = chamar(f"{sistema}\n\n{pedido}", nome, self.prazo)
-        return SaidaDoModelo(versao=f"{self.modelo}:{self.raciocinio}", conteudo=conteudo, tokens=max(0, tokens - PESO_DO_AGY), custo=0, instrucao=instrucoes.VERSAO)
+        return SaidaDoModelo(versao=f"{self.modelo}:{self.raciocinio}", conteudo=conteudo, tokens=max(0, tokens - PESO_DO_AGY.get(self.modelo, PESO_DOS_OUTROS)), custo=0, instrucao=instrucoes.VERSAO)

@@ -16,10 +16,10 @@ DIA = date(2026, 12, 25)
 GOOGLE = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc="
 
 
-def saida(modelo, resposta, *ferramentas, status="SUCCESS"):
+def saida(modelo, resposta, *ferramentas, status="SUCCESS", uso=None):
     passos = [{"event": "init", "init": {"model": modelo}}]
     passos += [{"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": f}} for f in ferramentas]
-    passos.append({"event": "result", "result": {"status": status, "response": resposta}})
+    passos.append({"event": "result", "result": {"status": status, "response": resposta, "usage": uso}})
     return ("aviso qualquer\n" + "\n".join(map(json.dumps, passos))).encode()
 
 
@@ -93,11 +93,22 @@ def test_o_neon_so_responde_e_nao_usa_ferramenta_nenhuma(agy):
         ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b")
 
 
-@pytest.mark.parametrize(("gastos", "nossos"), [(24_567, 11_567), (13_000, 0), (0, 0)])
-def test_o_peso_do_proprio_agy_nao_conta_no_limite_do_sentinela(gastos, nossos, monkeypatch):
-    """Com ele, a segunda chance de uma resposta recusada nunca cabia (#78)."""
+@pytest.mark.parametrize(
+    ("modelo", "gastos", "nossos"),
+    [("gemini-4-neon", 24_567, 11_567), ("gemini-4-neon", 13_000, 0), ("gemini-4-neon", 0, 0), ("gemini-4-hydrogen", 24_567, 10_867), ("gemini-helium", 24_567, 11_567)],
+)
+def test_o_peso_do_proprio_agy_nao_conta_no_limite_do_sentinela(modelo, gastos, nossos, monkeypatch):
+    """Com ele, a segunda chance de uma resposta recusada nunca cabia (#78). O peso muda com o modelo (#107)."""
     monkeypatch.setattr(modelo_agy, "chamar", lambda *_: ({"contra": []}, gastos))
-    assert ModeloAgy("agy", "gemini-4-neon", "low").pedir("a", "b").tokens == nossos
+    assert ModeloAgy("agy", modelo, "low").pedir("a", "b").tokens == nossos
+
+
+def test_o_que_o_google_ja_tinha_guardado_tambem_e_entrada(agy, monkeypatch):
+    """Sem isto, a entrada do Hydrogen saiu 30% menor do que era (#107)."""
+    monkeypatch.setattr(modelo_agy, "USOS", [])
+    agy("{}", uso={"input_tokens": 2_478, "cache_read_tokens": 11_650, "output_tokens": 385, "total_tokens": 14_513})
+    ModeloAgy("agy", "gemini-4-hydrogen", "low").pedir("a", "b")
+    assert modelo_agy.USOS == [{"modelo": "gemini-4-hydrogen-low", "entrada": 14_128, "saida": 385}]
 
 
 def test_se_outro_modelo_responde_no_lugar_a_resposta_e_recusada(agy):
