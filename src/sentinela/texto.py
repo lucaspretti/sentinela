@@ -42,7 +42,9 @@ PERTO_DO_TITULO = 5  # linhas
 PERTO_COM_ROTULO = 15  # quando ela diz "Publicado em"
 _MAX_TITULOS = 20
 _ROTULO = re.compile(r"(?:publicad[oa]|published(?: on)?)(?: em)?:?", re.I)
-_OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|data\b.{0,40}|(?:última )?(?:atualiza|modifica)\w*(?: em)?|(?:last )?updated(?: on)?", re.I)  # "Data:", "Atualizado em"
+_OUTRO_ROTULO = re.compile(  # "Data:", "Atualizado em"
+    r"(?!compartilh).{0,40}:|data\b.{0,40}|(?:última )?(?:atualiza|modifica)\w*(?: em)?|(?:last )?updated(?: on)?", re.I
+)
 _MESES = ("jan", "fev feb", "mar", "abr apr", "mai may", "jun", "jul", "ago aug", "set sep", "out oct", "nov", "dez dec")
 _NUMERO_DO_MES = {nome: n for n, nomes in enumerate(_MESES, 1) for nome in nomes.split()}
 _MES = rf"((?:{'|'.join(_NUMERO_DO_MES)})[a-zç]*)\.?"

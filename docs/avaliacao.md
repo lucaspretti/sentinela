@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.20, 27/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.21, 27/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1467,8 +1467,8 @@ O Claude leu as 24, uma a uma, e abriu a página citada em cada uma. Nas 19 que 
 
 | Caso | Defeito | O que foi feito |
 |---|---|---|
-| `zap-37` e `zap-44` | A fonte é uma página do Senado, e a data mostrada é a do primeiro documento da lista. Na `zap-44`, um decreto de 23/12/2026 aparece com fonte "publicada em 12/11/2025" | [#116](https://github.com/lucaspretti/sentinela/issues/116) |
-| `zap-32` e `zap-41` | A página traz a data, e a resposta não mostra. A da `zap-32` é uma notícia de 2021 | [#116](https://github.com/lucaspretti/sentinela/issues/116) |
+| `zap-37` e `zap-44` | A fonte é uma página do Senado, e a data mostrada é a do primeiro documento da lista. Na `zap-44`, um decreto de 23/12/2026 aparece com fonte "publicada em 12/11/2025" | Consertado, [seção 32](#32-a-data-ao-lado-da-fonte-é-a-da-página) |
+| `zap-32` e `zap-41` | A página traz a data, e a resposta não mostra. A da `zap-32` é uma notícia de 2021 | Consertado, [seção 32](#32-a-data-ao-lado-da-fonte-é-a-da-página) |
 | `zap-31` | O texto diz em que comissão o projeto está, e acerta. O link mostrado é de junho e fala de outra. A página certa foi lida, mas só um link aparece | Já conhecido, [seção 23](#23-o-link-que-aparece-prova-o-que-o-texto-diz) |
 | `zap-25` | "Segundo a instituição" vem logo depois de "o Banco Central", mas quem explicou o erro foi o Nubank | Anotado, um caso só |
 | `zap-29`, `zap-30` e `zap-31` | O veredito da Lupa, que o ensaio barra, chegou por outros sites: dois que a republicam ou citam, e uma checagem do Observador, de Portugal. O modelo recebeu esses textos, mas não citou nenhum | Endereços com `/factcheck` ou `/fact-check` agora são barrados. O texto republicado num site comum continua passando |
@@ -1481,6 +1481,60 @@ O Claude leu as 24, uma a uma, e abriu a página citada em cada uma. Nas 19 que 
 - **"Enganoso" nunca saiu.** Os dois casos em que essa era a primeira resposta saíram "Falso", que a regra também aceita.
 - **As mensagens são imitadas, e as verdadeiras são da semana,** como na seção 20. Quem leu se a prova chegou, o Gemini Helium, é da família do Neon.
 - **As frases deixaram de ser novas.** Servem para consertar, e um número futuro nelas não é independente.
+
+## 32. A data ao lado da fonte é a da página?
+
+Issue [#116](https://github.com/lucaspretti/sentinela/issues/116), 27/12/2026. A resposta mostra "publicada em" ao lado de cada fonte. Em quatro das 24 mensagens da seção 31, a data estava errada ou
+faltava. Quem confere a data para saber se a notícia é velha, como a federação das bibliotecas
+[recomenda](https://repository.ifla.org/handle/20.500.14598/167), era enganado por nós.
+
+**De onde vinha o erro**
+
+| Causa | Exemplo |
+|---|---|
+| A data era de outro item da página: uma lista, um documento, uma notícia relacionada | Notícia de [janeiro de 2025 do Diário de Pernambuco](https://www.diariodepernambuco.com.br/noticia/economia/2025/01/governo-vai-editar-mp-que-garante-pix-sem-taxas-diz-haddad.html) aparecia como de novembro de 2026 |
+| A página escrevia a hora universal: depois das 21h de Brasília, já é amanhã | [Gazeta do Povo](https://www.gazetadopovo.com.br/republica/comissao-do-congresso-aprova-orcamento-de-2027-com-r-687-bilhoes-em-emendas-e-adia-cortes/). A página parecia do futuro, e o núcleo recusa página do futuro |
+| O código da página mente | [Agência Sebrae](https://agenciasebrae.com.br/economia-e-politica/reforma-tributaria-fica-para-marco-de-2027-saiba-o-que-muda-para-sua-empresa/): 24/05/2023 numa notícia de 24/12/2026 |
+
+**A regra de agora.** Vale a data que a página mostra junto do título, se o código da página não a desmente. Sem ela, vale a do código, no dia de Brasília. Se as
+duas não batem, ou se o fuso muda o dia, o endereço da página desempata, quando traz a data. Se nada desempata, e a diferença passa de um dia, a fonte sai sem data.
+
+**O resultado,** nas mesmas páginas, com a leitura de antes e a de agora:
+
+| O que aconteceu com a data | Já vistas | Última prova | Total |
+|---|---|---|---|
+| Páginas | 2346 | 288 | 2634 |
+| Errada, ficou certa | 46 | 6 | 52 |
+| Mudou um dia, para o de Brasília | 7 | 0 | 7 |
+| Não tinha, e a certa apareceu | 97 | 14 | 111 |
+| Errada, saiu | 42 | 3 | 45 |
+| Certa, saiu | 12 | 3 | 15 |
+| Não tinha, e apareceu errada | 21 | 5 | 26 |
+| Certa, virou errada | 0 | 0 | 0 |
+| Perda, entre as certas | 12 de 1542 (0,8%) | 3 de 210 (1,4%) | 15 de 1752 (0,9%) |
+
+Páginas com a data no endereço: 1303 de 2634. Em 3, a data conferia com ele e deixou de conferir.
+
+| A data mostrada, contra a do endereço | Antes | Depois |
+|---|---|---|
+| Confere | 990 | 1066 |
+| Não confere | 45 | 33 |
+| Sem data | 268 | 204 |
+
+**Como foi medido.** A regra e os critérios foram [publicados](https://github.com/lucaspretti/sentinela/issues/116#issuecomment-8130755115) antes da primeira prova: nenhuma data certa virar errada, e no
+máximo 2% das certas sumirem. Foram nove provas, cada uma em páginas ainda não vistas, com um conserto entre elas. Oito acharam defeito. O mais escondido foi na oitava: a data de
+uma notícia recomendada, um dia depois da certa, passava por diferença de fuso. A tabela mostra a versão final em todas as páginas, mas só a **última prova** era
+nova para ela: 3 perdas em 210, e nenhuma data certa virou errada.
+
+**O que isto vale**
+
+- **O endereço confirma, sem depender de quem leu.** Mas a regra agora também usa o endereço, e numa parte das páginas a conferência não é independente.
+- **As três que deixaram de conferir** são do Correio do Estado. A página mostra 23/12/2026, à noite, e o endereço diz 24.
+- **26 páginas ganharam uma data que não é a delas.** Quase todas são listas, como o arquivo de um mês, em que aparece a data da primeira notícia. Uma é um site dos Estados
+  Unidos, que escreve o mês antes do dia.
+- **Em "Mudou um dia", o programa não achou nada na página que confirme.** Num site de outro país, perto da meia-noite, pode ficar um dia a menos.
+- **As que não mudaram não foram relidas,** e contam como certas na linha da perda. Quem leu as que mudaram foi o Claude, uma vez.
+- **As páginas não são um sorteio da internet.** Vêm das medições, de 22 buscas e de links dentro dessas páginas. Nas últimas quatro provas, só entraram links com data no endereço.
 
 ## Limites
 
@@ -1509,6 +1563,7 @@ O Claude leu as 24, uma a uma, e abriu a página citada em cada uma. Nas 19 que 
 | O código acha o número sem prova, e o modelo conserta a própria resposta | Zhao, Cohen e Webber, [*Reducing Quantity Hallucinations*](https://arxiv.org/abs/2009.13312), 2020 (só o resumo foi lido); Tyen et al., [*LLMs Cannot Find Reasoning Errors, but Can Correct Them Given the Error Location*](https://arxiv.org/abs/2311.08516), 2023 |
 | Provar o leitor antes de usar, com os dois erros separados e corte de 90% | Shankar e Husain, *Evals for AI Engineers*, O'Reilly, 2026, capítulo 5 |
 | Ler a imagem duas vezes e não checar quando as leituras discordam | Mohanna, Kar e Ralte, *Practical LLM Evaluation for Production Systems*, Packt, 2026, "Decoding policy and stability under visual nondeterminism": discordar mostra que a entrada está no limite do sistema, e repetir igual ainda pode ser erro. Wang et al., [*Self-Consistency*](https://arxiv.org/abs/2203.11171), 2022, seção 3.5 |
+| Procurar a data junto do título, e preferir não responder a responder errado | [htmldate](https://htmldate.readthedocs.io/en/stable/evaluation.html): o modo que responde menos acerta mais. Ele confia primeiro no código da página; aqui, na data à vista |
 | Juiz de outra família, e o limite dito | Zheng et al., [*Judging LLM-as-a-Judge*](https://arxiv.org/abs/2306.05685), 2023: modelo tende a preferir o próprio texto |
 
 ## Tabelas

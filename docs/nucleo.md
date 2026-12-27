@@ -192,6 +192,10 @@ depois dos 70 anos.
   ([medição](avaliacao.md#27-a-pergunta-tirada-de-uma-notícia-velha-diz-de-quando-é-o-fato)). Sobra um defeito: notícia velha e verdadeira, mandada só com o
   link, às vezes sai "Enganoso": 4 de 38 respostas. Um conserto zerou isso e não entrou, porque não cumpriu toda a regra publicada
   ([medição](avaliacao.md#28-dizer-a-data-da-página-conserta-o-selo-da-notícia-velha), [#109](https://github.com/lucaspretti/sentinela/issues/109)). O aviso com a data da página é do código e sai antes da resposta.
+- **A data da fonte é a que a página mostra junto do título,** ou a do código dela, no dia de Brasília. Se as duas não batem, o endereço
+  desempata, quando traz a data; se nada desempata, a fonte sai sem data. Numa página que é só uma lista, ainda pode sair a data do primeiro item
+  ([medição](avaliacao.md#32-a-data-ao-lado-da-fonte-é-a-da-página)). A regra está em `texto.py`; para desligar, reverta a
+  [#116](https://github.com/lucaspretti/sentinela/issues/116).
 - **O aviso de página antiga depende da data que a página informa.** Sem data, não há aviso, e PDF nunca tem. Uma página de má-fé pode dizer uma
   data nova. Em 28 páginas com mais de 90 dias, saiu em 24; em 44 mais novas, em nenhuma ([medição](avaliacao.md#24-o-aviso-de-página-antiga-sai-quando-devia)).
   O prazo fica em `tempo.py`, e para desligar basta `nucleo.py` não preencher `links_antigos`. O texto
