@@ -1,6 +1,6 @@
 # Avaliação do núcleo com um modelo local
 
-Versão 0.18, 26/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
+Versão 0.19, 27/12/2026. Issue [#24](https://github.com/lucaspretti/sentinela/issues/24). Como refazer:
 [`experimentos/README.md`](../experimentos/README.md).
 
 **Em resumo:** com a fonte certa na mão, um modelo local acertou 26 de 48 alegações reais. Quando afirmou algo com
@@ -1331,10 +1331,9 @@ desenvolvimento, com as mesmas páginas congeladas, a mesma instrução e o mesm
   verba das universidades foi recomposta em janeiro de 2026, e a frase diz que foi depois da eleição. O corpus aceita "Falso" ali, mas uma das
   duas respostas admite que não sabe se houve outra depois. Em `dev-09`, os dois já tinham dado "Falso" quando a fonte veio sozinha.
 - **O erro que mais incomoda é do código.** Em `dev-08`, o Hydrogen disse que os trechos não trazem a regra da pena de morte, e não concluiu. A página traz: é o
-  artigo 5º, inciso XLVII. O modelo só vê os trechos que o código escolhe, e a escolha usa as consultas que ele escreve. Repetimos a frase
-  guardando as consultas: a resposta foi a mesma, e com elas o código deixa o inciso de fora. O modelo ainda pediu nova busca pelo inciso
-  certo, mas o código não relê a página que já abriu. O defeito pode atingir qualquer modelo e está na
-  [#111](https://github.com/lucaspretti/sentinela/issues/111).
+  artigo 5º, inciso XLVII. O modelo só vê os trechos que o código escolhe, e a escolha usa as consultas que ele escreve. Com
+  as que ele escreveu, o inciso ficou de fora. O modelo ainda pediu nova busca pelo inciso certo, mas o código não relia a página que já tinha
+  aberto. O defeito podia atingir qualquer modelo e foi consertado na [#111](https://github.com/lucaspretti/sentinela/issues/111) (seção 30).
 - **A conferência trabalhou mais com ele.** O código recusou um número sem trecho em 3 respostas do Hydrogen e em nenhuma do Neon. Ele consertou as três.
 - **As cinco conclusões "sem a fonte certa" são as mesmas nos dois, e estão certas.** Uma das páginas parecidas também trazia a resposta.
 - **Uma segunda leitura não achou frase falsa nem número inventado em nenhum dos dois.** Foram 118 respostas, sem dizer de que modelo era cada uma, lidas por um
@@ -1359,6 +1358,63 @@ leitura de imagem. São oito frases, escolhidas por quem escreve o código: serv
 - **Uma vez só por frase,** e uma diferença de 1 em 73 cabe no acaso.
 - **Não mede busca, imagem nem loja.** Um modelo pequeno pode falhar justo no caso raro e ambíguo, que é onde o erro pesa mais (Alcaraz e Julien, *Agentic GraphRAG*,
   O'Reilly, 2026, sobre o risco de mandar a tarefa a um modelo pequeno demais). Os próximos ensaios têm de procurar esses casos.
+
+## 30. Reler a página aberta conserta o "Sem conclusão"?
+
+Em `dev-08`, a prova estava na página aberta, o modelo pediu o inciso certo e o código não releu
+([#111](https://github.com/lucaspretti/sentinela/issues/111)). Agora, quando o modelo diz o que falta, o código escolhe de novo os trechos de todas as páginas
+abertas, com a alegação e tudo o que já foi pedido. Só há outra leitura se aparecer trecho que o modelo ainda não viu.
+
+As 102 respostas "Sem conclusão" da seção 29 foram refeitas a partir da primeira leitura gravada, duas vezes quando havia trecho novo. Só a segunda leitura
+chamou o modelo, pela assinatura do operador e sem gasto a mais. A [regra](https://github.com/lucaspretti/sentinela/issues/111#issuecomment-8129442181) foi publicada antes da
+primeira chamada.
+
+| Medida | `agy@gemini-4-neon:low` | `agy@gemini-4-hydrogen:low` |
+|---|---|---|
+| Respostas "Sem conclusão" na #107 | 51 | 51 |
+| Com algum trecho novo para ler | 26 | 30 |
+| Releituras, em 2 vezes | 52 | 60 |
+| Continuou sem conclusão | 52 | 58 |
+| Virou conclusão firme que o corpus aceita | 0 | 2 |
+| Virou conclusão firme que o corpus não aceita | 0 | 0 |
+| Trocou verdadeiro por falso, ou o contrário | 0 | 0 |
+| Ficou sem resposta por falha | 0 | 0 |
+| Tempo a mais: metade até | 9 s | 5 s |
+| Tempo a mais: 90% até | 12 s | 6 s |
+| Tokens a mais: metade até | 11.394 | 10.774 |
+
+| Caso | Condição | Modelo | Vez | Aceitas | Virou |
+|---|---|---|---|---|---|
+| dev-08 | com_ruido | agy@gemini-4-hydrogen:low | 1 | contradito | contradito |
+| dev-08 | com_ruido | agy@gemini-4-hydrogen:low | 2 | contradito | contradito |
+
+**O conserto entrou. As quatro condições foram cumpridas, em cada modelo:**
+
+| Condição | O que saiu | Cumpriu? |
+|---|---|---|
+| A `dev-08` do Hydrogen vira "Falso" nas duas vezes, com o inciso XLVII citado | 2 de 2 | sim |
+| Nenhuma releitura troca verdadeiro por falso, nem o contrário | 0 em 112 | sim |
+| Toda conclusão firme nova tem a prova no trecho citado | 2 de 2 | sim |
+| Nenhuma resposta se perde por falha ou por tempo | nenhuma, em 112 | sim |
+
+**O que a leitura mostrou**
+
+- **Só mudou o que estava errado.** As outras 110 releituras continuaram "Sem conclusão". No motivo da primeira vez de cada uma, comparado com o de
+  antes, a razão é a mesma, com outras palavras.
+- **Quase toda releitura não muda nada, e custa.** Foram 56 respostas relidas para consertar uma, porque nestas frases o "Sem conclusão" quase sempre está certo.
+  Cada uma custa mais uma chamada, com o tempo e os tokens da tabela. O contador do `agy` veio zerado em uma delas.
+- **As duas leituras juntas cabem no limite** de 40 mil tokens por alegação: a maior soma foi de 32 mil.
+
+**O que isto não prova**
+
+- **Nas páginas congeladas, a segunda busca nunca traz página nova.** Quando ela traz, a escolha também mudou, e só os testes com modelo simulado passam por esse caminho.
+- **Não diz com que frequência acontece de verdade.** Aqui foi 1 frase, num modelo e numa condição. A mesma frase, com a busca de verdade e o Neon, saiu
+  "Falso" já na primeira rodada: não passou pelo conserto.
+- **O modelo precisa saber pedir.** Se ele não disser o que falta com palavras que estão na página, o trecho continua de fora.
+- **São as frases de desenvolvimento,** lidas por quem escreveu o código. Nenhuma pessoa revisou.
+
+A ideia vem da pesquisa: julgar o que foi achado e buscar de novo quando não basta (Yan e outros, [Corrective Retrieval Augmented Generation](https://arxiv.org/abs/2401.15884)).
+A trava do trecho novo também: perguntar de novo ao modelo, sem prova nova, quase não ajuda ([Judge, Retrieve, or Abstain](https://arxiv.org/abs/2608.17994), apêndice D.3).
 
 ## Limites
 

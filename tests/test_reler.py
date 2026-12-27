@@ -62,7 +62,7 @@ def test_sem_trecho_novo_o_modelo_nao_e_chamado_e_a_resposta_e_a_de_antes(mundo,
 
 
 def linha(saiu, modelo=VERSAO, releituras=1, repeticao=1, caso="a"):
-    chamadas = [{"etapa": "concluir", "ms": 1}, {"etapa": "concluir", "ms": 4_000}]
+    chamadas = [{"etapa": "concluir", "ms": 1, "tokens": 1}, {"etapa": "concluir", "ms": 4_000, "tokens": 9_000}]
     return {
         "modelo": modelo, "caso": caso, "condicao": "com_fonte", "repeticao": repeticao, "releituras": releituras, "estado": "respondida",
         "itens": ["nova"], "checagens": [{"conclusao": saiu}], "chamadas": chamadas,
@@ -75,7 +75,7 @@ def test_a_tabela_separa_o_que_melhorou_do_que_piorou():
     texto = reler.relatar(linhas, corpus)
     for esperado in (
         '"Sem conclusão" na #107 | 3 |', "trecho novo para ler | 2 |", "em 2 vezes | 3 |", "corpus aceita | 1 |", "não aceita | 2 |", "o contrário | 1 |",
-        "metade até | 4 s |", "| a | com_fonte | `", "| b | com_fonte |",
+        "metade até | 4 s |", "Tokens a mais: metade até | 9.000 |", "| a | com_fonte | `", "| b | com_fonte |",
     ):  # fmt: skip
         assert esperado.replace("`", "") in texto, esperado
     assert "Nenhuma resposta mudou." in reler.relatar([linha("inconclusivo")], corpus)

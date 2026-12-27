@@ -107,12 +107,13 @@ def relatar(linhas: Sequence[dict], corpus: Mapping[str, dict]) -> str:
             sum(li["estado"] != "respondida" or "falha" in li["itens"] for li in minhas),
             f"{percentil([sum(c['ms'] for c in s) / 1000 for s in segundas], 0.5):.0f} s" if segundas else "não medido",
             f"{percentil([sum(c['ms'] for c in s) / 1000 for s in segundas], 0.9):.0f} s" if segundas else "não medido",
+            f"{percentil([sum(c['tokens'] for c in s) for s in segundas], 0.5):_.0f}".replace("_", ".") if segundas else "não medido",
         ]
 
     nomes = (
         'Respostas "Sem conclusão" na #107', "Com algum trecho novo para ler", f"Releituras, em {REPETICOES} vezes", "Continuou sem conclusão",
         "Virou conclusão firme que o corpus aceita", "Virou conclusão firme que o corpus não aceita", "Trocou verdadeiro por falso, ou o contrário",
-        "Ficou sem resposta por falha", "Tempo a mais: metade até", "Tempo a mais: 90% até",
+        "Ficou sem resposta por falha", "Tempo a mais: metade até", "Tempo a mais: 90% até", "Tokens a mais: metade até",
     )  # fmt: skip
     quadro = tabela(("Medida", *(f"`{m}`" for m in modelos)), list(zip(nomes, *map(conta, modelos), strict=True)))
     mudou = [li for li in linhas if resposta_de(li) != ANTES]
