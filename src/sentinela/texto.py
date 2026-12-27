@@ -280,11 +280,9 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True, do_enderec
         vista = _data_acima(linhas, titulos[0][0])
     if not vista and not leitor.titulos:  # a linha que repete o título pode ser só o nome do site, no menu
         vista = _unica_com_rotulo(linhas)
-    contradiz = vista and datas and min(abs((d - vista).days) for d in datas) > 1
-    confirma = do_endereco and (do_endereco in datas or any(e.strip().startswith(do_endereco.isoformat()) for e in escritas))
-    if confirma and (contradiz or not vista):
-        return titulo, "\n".join(linhas), do_endereco  # o código diz mais de um dia, ou o fuso o mudou: o endereço desempata
-    if contradiz:
+    if vista not in datas and do_endereco and (do_endereco in datas or any(e.strip().startswith(do_endereco.isoformat()) for e in escritas)):
+        return titulo, "\n".join(linhas), do_endereco  # o código diz outro dia, ou mais de um, e o endereço desempata
+    if vista and datas and min(abs((d - vista).days) for d in datas) > 1:
         return titulo, "\n".join(linhas), None  # não há como saber qual das duas vale
     return titulo, "\n".join(linhas), vista or max(datas, default=None)
 

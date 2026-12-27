@@ -322,6 +322,19 @@ def test_o_leitor_usa_o_endereco_final_para_desempatar():
     assert ler("http://publico.exemplo/2026/05/05/x", paginas)[0].publicada_em == date(2026, 5, 6)
 
 
+@pytest.mark.parametrize(
+    ("codigo", "vista", "dia", "esperada"),
+    [
+        ("2026-12-20T23:06:08+00:00", "21/12/2026, 21:00", date(2026, 12, 20), date(2026, 12, 20)),  # a de uma notícia recomendada
+        ("2026-12-20T23:06:08+00:00", "21/12/2026, 21:00", None, date(2026, 12, 21)),
+        ("2026-12-21T02:00:00Z", "20/12/2026 - 23h00", date(2026, 12, 21), date(2026, 12, 20)),  # aqui foi só o fuso
+    ],
+)
+def test_um_dia_de_diferenca_nem_sempre_e_o_fuso(codigo, vista, dia, esperada):
+    pagina = f'<meta name="date" content="{codigo}"><h1>Título</h1><p>Outra notícia</p><p>{vista}</p>'
+    assert extrair(pagina.encode(), None, do_endereco=dia)[2] == esperada
+
+
 def test_atualizado_entre_duas_datas_deixa_a_de_cima_como_a_da_publicacao():
     """Os sites da Globo escrevem assim na versão para celular (#116)."""
     pagina = "<h1>Título</h1><p>Por</p><p>Fulana</p><p>23/12/2026 15h00</p><p>Atualizado</p><p>{}</p><p>Texto.</p>"
