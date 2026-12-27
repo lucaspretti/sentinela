@@ -210,12 +210,14 @@ def test_sem_titulo_vale_publicado_em_se_for_de_um_dia_so(outra, esperada):
         "<h1>Título</h1><p>A regra vale até 31/12/2026</p>",
         "<h1>Título</h1>" + "<p>Texto.</p>" * 20 + "<p>Publicado em 25/03/2026</p>",
         "<h1 hidden>Título</h1><p>12/11/2025</p>",
+        "<h1>Ajuda</h1><p>27 de dezembro de 2026 19:14</p><p>Atualizado</p><p>Texto.</p>",
+        "<h1>Terms</h1><p>Updated</p><p>September 16, 2026 20:21</p>",
         "<h1>Programa</h1><p>Data de criação e revogação.</p><p>31 de agosto de 2021</p>",
         "<p>Uma</p><p>12/11/2025</p>" + "<p>Texto.</p>" * 20 + "</h1><p>Texto.</p>",
         "<h1><p>Uma</p><p>12/11/2025</p>" + "<p>Texto.</p>" * 20 + "</h1><p>Texto.</p>",
     ],
     ids=[  # fmt: skip
-        "ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido", "criação",
+        "ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido", "ajuda", "updated", "criação",
         "título só fechado", "título do tamanho da página",
     ],
 )

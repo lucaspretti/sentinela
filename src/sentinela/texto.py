@@ -42,7 +42,7 @@ PERTO_DO_TITULO = 5  # linhas
 PERTO_COM_ROTULO = 15  # quando ela diz "Publicado em"
 _MAX_TITULOS = 20
 _ROTULO = re.compile(r"publicad[oa](?: em)?:?", re.I)
-_OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|data\b.{0,40}|(?:última )?(?:atualiza|modifica)\w*(?: em)?", re.I)  # "Data:", "Atualizado em"
+_OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|data\b.{0,40}|(?:última )?(?:atualiza|modifica)\w*(?: em)?|(?:last )?updated(?: on)?", re.I)  # "Data:", "Atualizado em"
 _MESES = ("jan", "fev feb", "mar", "abr apr", "mai may", "jun", "jul", "ago aug", "set sep", "out oct", "nov", "dez dec")
 _NUMERO_DO_MES = {nome: n for n, nomes in enumerate(_MESES, 1) for nome in nomes.split()}
 _MES = rf"((?:{'|'.join(_NUMERO_DO_MES)})[a-zç]*)\.?"
@@ -55,6 +55,7 @@ _LINHA_DE_DATA = re.compile(
     re.I,
 )
 _ATUALIZADA_DEPOIS = re.compile(r"atualizad[oa](?: em)?:? \d\d?[/ ].{0,40}", re.I)  # na linha de baixo, diz que a de cima é a da publicação
+_SO_ATUALIZADA = re.compile(r"atualizad[oa]|updated", re.I)  # sozinha na linha de baixo, diz que a de cima é a da atualização
 _MAIOR_LINHA_DE_DATA = 120
 
 TAMANHO_DO_TRECHO = 700
@@ -192,10 +193,10 @@ def _data_abaixo(linhas: list[str], comeco: int, fim: int) -> date | None:
     primeira: tuple[int, date] | None = None
     for n in range(max(comeco, fim - PERTO_DO_TITULO), min(fim + PERTO_COM_ROTULO, len(linhas))):
         dia, rotulo = _data_na_linha(linhas[n])
-        antes = linhas[n - 1] if n else ""
-        if dia and (rotulo or _ROTULO.fullmatch(antes) or _ATUALIZADA_DEPOIS.fullmatch("".join(linhas[n + 1 : n + 2]))):
+        antes, depois = linhas[n - 1] if n else "", "".join(linhas[n + 1 : n + 2])
+        if dia and (rotulo or _ROTULO.fullmatch(antes) or _ATUALIZADA_DEPOIS.fullmatch(depois)):
             return dia
-        if not dia or _OUTRO_ROTULO.fullmatch(antes):
+        if not dia or _OUTRO_ROTULO.fullmatch(antes) or _SO_ATUALIZADA.fullmatch(depois):
             continue
         if not primeira and n < fim + PERTO_DO_TITULO:
             primeira = n, dia
