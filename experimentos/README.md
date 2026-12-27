@@ -152,6 +152,13 @@ mensagem como alguém mandaria num grupo:
 uv run python experimentos/procurar.py medir --conjunto whatsapp --saida whatsapp.jsonl
 ```
 
+A segunda rodada, com outras 24 mensagens, é o conjunto `whatsapp-2`. Só tem a condição `zap`, e o relatório conta também em quantas checagens o modelo
+pediu mais e leu de novo:
+
+```bash
+uv run python experimentos/procurar.py medir --conjunto whatsapp-2 --saida whatsapp-2.jsonl
+```
+
 Para ver se uma mudança na instrução ajudou, `comparar` põe as versões lado a lado, caso a caso. Aceita vários arquivos:
 
 ```bash

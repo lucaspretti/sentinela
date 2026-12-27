@@ -28,6 +28,8 @@ costuma falhar ([Card et al., 2020](https://arxiv.org/abs/2010.06595)).
 - [`whatsapp.jsonl`](whatsapp.jsonl): 24 fatos, cada um escrito de dois jeitos, para medir com a busca de verdade (#78).
   Já foram usados: não são mais novos.
   Ver a seção "Frases no jeito do WhatsApp".
+- [`whatsapp-2.jsonl`](whatsapp-2.jsonl): outros 24 fatos, com o mesmo método, para uma segunda rodada com mensagens novas (#115).
+  Ver a seção "Segunda rodada de mensagens".
 - [`adversarial.jsonl`](adversarial.jsonl): 41 testes de ataque, correção e parada (#20).
   São inventados e não entram na medida de acerto. Os 32 estruturais rodam em
   `tests/test_adversarial.py` (#21). Uso em
@@ -160,6 +162,30 @@ respostas foram lidas. Estas frases deixaram de ser novas: servem para consertar
 **Correção depois da medição:** a `zap-20` esperava `confirmado`, só pela notícia. A página do Ministério da Saúde diz que o número é dos idosos e das
 gestantes hospitalizados, e a resposta esperada passou a `enganoso_por_contexto`. O resultado mostra a conta com a versão antiga e com a nova. Lição: quando a
 notícia repete um dado de órgão público, a resposta esperada sai da página do órgão.
+
+## Segunda rodada de mensagens
+
+As 24 mensagens de cima já serviram para consertar. Estas, `zap-25` a `zap-48`, são novas, para achar erros que os testes ainda não conhecem
+([#115](https://github.com/lucaspretti/sentinela/issues/115)). O método é o da rodada anterior, e só o que mudou está aqui.
+
+| Conclusão esperada | Casos | De onde veio a frase |
+|---|---|---|
+| `contradito` | 10 | Boatos que circularam, achados no Boatos.org |
+| `enganoso_por_contexto` | 2 | Boatos que circularam, achados no Boatos.org |
+| `confirmado` | 8 | Notícias de dezembro de 2026 da Agência Brasil |
+| `inconclusivo` | 4 | Um boato real e três frases redigidas aqui |
+
+- **Sorteio:** a lista do Boatos.org continua de onde a rodada anterior parou, mais as postagens de 25 a 27/12/2026. Quando ela acabou, entraram as 200
+  postagens de 25/05 a 18/07/2026, embaralhadas (semente 115). As notícias são as novas da Agência Brasil (semente 113) e, depois, as que sobraram da
+  lista anterior.
+- **Ficou fora:** os mesmos tipos de antes. Cinco boatos saíram por repetir ou quase repetir outro conjunto. Outros, como o do radar que empurra nuvem,
+  o do confisco da poupança e o da volta do DPVAT, saíram porque nenhuma página que abre resolve a frase na data de hoje.
+- **Só um jeito:** só a mensagem (`zap`) é medida. A frase limpa (`alegacao`) fica para a conferência e para quem ler o resultado.
+- **Fonte:** a de `zap-25`, `zap-26`, `zap-28`, `zap-34`, `zap-35` e `zap-36` é a imprensa, sozinha ou com a confederação de futebol, porque não se achou
+  página oficial que abra. As outras têm página oficial, da Agência Brasil ou do instituto que fez o estudo.
+- **Segunda leitura:** outro modelo leu a frase e as páginas de 21 casos, sem ver a resposta esperada. As 21 leituras caíram numa conclusão aceita, e
+  18 na principal. Os outros três não têm página para ler. Foi essa leitura que derrubou a poupança e o DPVAT e pediu fonte melhor para `zap-33`.
+- **Mensagem:** um modelo que não conhecia o sistema nem a resposta escreveu as 24. Uma foi refeita antes de medir, porque dizia mais que a frase.
 
 ## Conjunto reserva
 

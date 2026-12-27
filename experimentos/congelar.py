@@ -32,7 +32,7 @@ CACHE = AQUI / "cache"
 INDICE = AQUI / "fontes.json"
 CORPUS = AQUI.parent / "docs/corpus"
 PAUSA = 2  # segundos entre duas páginas do mesmo site
-CONJUNTOS = ("desenvolvimento", "avaliacao", "reserva", "whatsapp")
+CONJUNTOS = ("desenvolvimento", "avaliacao", "reserva", "whatsapp", "whatsapp-2")
 
 
 def casos(conjunto: str) -> list[dict]:

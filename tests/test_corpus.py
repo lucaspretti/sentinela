@@ -17,7 +17,7 @@ def linhas(nome):
 
 RESERVA = linhas("reserva")
 USADAS = linhas("avaliacao") + linhas("desenvolvimento")
-WHATSAPP = linhas("whatsapp")
+WHATSAPP = linhas("whatsapp") + linhas("whatsapp-2")
 INDICE = json.loads((RAIZ / "experimentos/fontes.json").read_text("utf-8"))
 
 
@@ -50,7 +50,7 @@ def test_todo_caso_da_reserva_tem_agencia_fonte_que_abre_e_data_coerente(caso):
 def test_nenhuma_frase_do_whatsapp_repete_outro_conjunto():
     outras = {norma(c["alegacao"]) for c in USADAS + RESERVA}
     novas = [norma(c[campo]) for c in WHATSAPP for campo in ("alegacao", "mensagem")]
-    assert len(set(novas)) == len(novas) == 48 and not set(novas) & outras
+    assert len(set(novas)) == len(novas) == 96 and not set(novas) & outras
 
 
 @pytest.mark.parametrize("caso", WHATSAPP, ids=lambda c: c["id"])

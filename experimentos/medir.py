@@ -52,7 +52,7 @@ from sentinela.tipos import Busca, Leitor, Mensagem, Pagina, RespostaDaBusca, Re
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 LACRADO = "reserva"  # só se mede com protocolo publicado antes (docs/corpus/README.md)
-A_PARTE = (LACRADO, "whatsapp")  # as páginas destes não servem de ruído aos outros, que mudariam
+A_PARTE = (LACRADO, "whatsapp", "whatsapp-2")  # as páginas destes não servem de ruído aos outros, que mudariam
 PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
 BLOQUEADOS = re.compile(
