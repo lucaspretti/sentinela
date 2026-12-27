@@ -54,6 +54,7 @@ _LINHA_DE_DATA = re.compile(
     r"(?:[ .,|·–-]*(?:atualizad|modificad)[oa].*)?[ |]*",
     re.I,
 )
+_ATUALIZADA_DEPOIS = re.compile(r"atualizad[oa](?: em)?:? \d\d?[/ ].{0,40}", re.I)  # na linha de baixo, diz que a de cima é a da publicação
 _MAIOR_LINHA_DE_DATA = 120
 
 TAMANHO_DO_TRECHO = 700
@@ -192,7 +193,7 @@ def _data_abaixo(linhas: list[str], comeco: int, fim: int) -> date | None:
     for n in range(max(comeco, fim - PERTO_DO_TITULO), min(fim + PERTO_COM_ROTULO, len(linhas))):
         dia, rotulo = _data_na_linha(linhas[n])
         antes = linhas[n - 1] if n else ""
-        if dia and (rotulo or _ROTULO.fullmatch(antes)):
+        if dia and (rotulo or _ROTULO.fullmatch(antes) or _ATUALIZADA_DEPOIS.fullmatch("".join(linhas[n + 1 : n + 2]))):
             return dia
         if not dia or _OUTRO_ROTULO.fullmatch(antes):
             continue

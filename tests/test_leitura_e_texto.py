@@ -172,6 +172,7 @@ def test_data_da_pagina(html, esperada):
         "07/01/2021, 13h25 - atualizado em 06/06/2024, 09h49",
         "Publicado em</p><p>07/01/2021 12h20</p><p>Atualizado em</p><p>19/02/2026 09h00",
         "Compartilhar:</p><p>07/01/2021",
+        "2x</p><p>00:00</p><p>00:00</p><p>Por</p><p>Fulana</p><p>— Brasília</p><p>07/01/2021 05h00</p><p>Atualizado 08/01/2021 15h39",
         "Publicado em 07/01/2021 · Atualizado em</p><p>16/12/2024",
     ],
 )
