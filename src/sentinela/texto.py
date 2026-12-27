@@ -42,7 +42,7 @@ PERTO_DO_TITULO = 5  # linhas
 PERTO_COM_ROTULO = 15  # quando ela diz "Publicado em"
 _MAX_TITULOS = 20
 _ROTULO = re.compile(r"publicad[oa](?: em)?:?", re.I)
-_OUTRO_ROTULO = re.compile(r".{0,40}:|(?:última )?(?:atualiza|modifica)\w*(?: em)?", re.I)  # "Data:", "Atualizado em"
+_OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|(?:última )?(?:atualiza|modifica)\w*(?: em)?", re.I)  # "Data:", "Atualizado em"
 _MESES = ("jan", "fev feb", "mar", "abr apr", "mai may", "jun", "jul", "ago aug", "set sep", "out oct", "nov", "dez dec")
 _NUMERO_DO_MES = {nome: n for n, nomes in enumerate(_MESES, 1) for nome in nomes.split()}
 _MES = rf"((?:{'|'.join(_NUMERO_DO_MES)})[a-zç]*)\.?"
@@ -67,7 +67,8 @@ class _Leitor(HTMLParser):
         self.partes: list[str] = []
         self.titulo: list[str] = []
         self.titulo_do_cartao: list[str] = []  # o que aparece quando alguém compartilha o link
-        self.depois_do_titulo: list[int] = []  # onde, em `partes`, acaba cada título do corpo da página
+        self.titulos: list[tuple[int, int]] = []  # onde, em `partes`, começa e acaba cada título do corpo da página
+        self._comeco_do_titulo: int | None = None
         self.datas: list[str] = []
         self.json_ld: list[str] = []
         self._ocultos: list[tuple[str, bool]] = []  # pilha aberta num pedaço que ninguém vê, e se é só risco
@@ -90,6 +91,8 @@ class _Leitor(HTMLParser):
             self._no_titulo = True
         if tag not in _EM_LINHA:
             self.partes.append("\n")
+        if tag == "h1":
+            self._comeco_do_titulo = len(self.partes)
         if tag in _SEM_FECHAMENTO:
             return
         estilo = re.sub(r"\s", "", atributos.get("style", "").lower())
@@ -111,8 +114,10 @@ class _Leitor(HTMLParser):
             self._no_json = False
         if tag not in _EM_LINHA:
             self.partes.append("\n")
-        if tag == "h1" and not self._ocultos:
-            self.depois_do_titulo.append(len(self.partes))
+        if tag == "h1" and self._comeco_do_titulo is not None:
+            if not self._ocultos:
+                self.titulos.append((self._comeco_do_titulo, len(self.partes)))
+            self._comeco_do_titulo = None
         if tag in _CELULAS and not self._abertos[tag] and len(self._ocultos) == self._so_risco:
             self._ocultos.clear()  # só havia risco aberto; nada escondido por outro motivo aparece
             self._abertos.clear()
@@ -181,20 +186,31 @@ def _data_na_linha(linha: str) -> tuple[date | None, bool]:
         return None, False
 
 
-def _data_abaixo(linhas: list[str], titulo: int) -> date | None:
-    """A data que a página mostra a quem lê, logo abaixo do título ou, um pouco mais longe, junto de "Publicado em"."""
+def _data_abaixo(linhas: list[str], comeco: int, fim: int) -> date | None:
+    """A data que a página mostra a quem lê, junto do título ou, um pouco mais longe, com "Publicado em"."""
     primeira: tuple[int, date] | None = None
-    for n in range(titulo, min(titulo + PERTO_COM_ROTULO, len(linhas))):
+    for n in range(max(comeco, fim - PERTO_DO_TITULO), min(fim + PERTO_COM_ROTULO, len(linhas))):
         dia, rotulo = _data_na_linha(linhas[n])
-        if dia and (rotulo or _ROTULO.fullmatch(linhas[n - 1])):
+        antes = linhas[n - 1] if n else ""
+        if dia and (rotulo or _ROTULO.fullmatch(antes)):
             return dia
-        if not dia or _OUTRO_ROTULO.fullmatch(linhas[n - 1]):
+        if not dia or _OUTRO_ROTULO.fullmatch(antes):
             continue
-        if not primeira and n < titulo + PERTO_DO_TITULO:
+        if not primeira and n < fim + PERTO_DO_TITULO:
             primeira = n, dia
         elif primeira and dia != primeira[1] and n <= primeira[0] + PERTO_DO_TITULO:
             return None  # é uma lista, e o código não adivinha qual data é a da página
     return primeira and primeira[1]
+
+
+def _unica_com_rotulo(linhas: list[str]) -> date | None:
+    """Para a página sem título marcado: "Publicado em", se ela só diz isso de um dia."""
+    dias = set()
+    for n, linha in enumerate(linhas):
+        dia, rotulo = _data_na_linha(linha)
+        if dia and (rotulo or (n and _ROTULO.fullmatch(linhas[n - 1]))):
+            dias.add(dia)
+    return dias.pop() if len(dias) == 1 else None
 
 
 def _decodificar(corpo: bytes, conjunto: str | None) -> str:
@@ -224,20 +240,22 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
     leitor.feed(cru)
     leitor.close()
     linhas: list[str] = []
-    titulos: list[int] = []  # a posição da linha que vem depois de cada título
+    em_linhas: list[int] = []
     inicio = 0
-    for fim in (*leitor.depois_do_titulo, len(leitor.partes)):
-        linhas += filter(None, arrumar("".join(leitor.partes[inicio:fim])).split("\n"))
-        titulos.append(len(linhas))
-        inicio = fim
-    titulos.pop()
+    for corte in (*(c for t in leitor.titulos for c in t), len(leitor.partes)):
+        linhas += filter(None, arrumar("".join(leitor.partes[inicio:corte])).split("\n"))
+        em_linhas.append(len(linhas))
+        inicio = corte
+    titulos = list(zip(em_linhas[:-1:2], em_linhas[1:-1:2], strict=True))  # a primeira linha de cada um, e a que vem depois dele
     titulo = arrumar("".join(leitor.titulo)).replace("\n", " ")
     if not titulos:  # sem título marcado, serve a linha que repete o que a página diz ser o título dela
         ditos = [arrumar(t).lower() for t in (titulo, *leitor.titulo_do_cartao)]
-        titulos = [n for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
+        titulos = [(n, n) for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
     datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
     # Vale a data que a pessoa vê. Sem ela, a do código, e havendo mais de uma, a mais nova: barra mais, e o erro fica do lado seguro.
-    vista = next(filter(None, (_data_abaixo(linhas, t) for t in titulos[:_MAX_TITULOS])), None)
+    vista = next(filter(None, (_data_abaixo(linhas, *t) for t in titulos[:_MAX_TITULOS])), None)
+    if not vista and not leitor.titulos:  # a linha que repete o título pode ser só o nome do site, no menu
+        vista = _unica_com_rotulo(linhas)
     return titulo, "\n".join(linhas), vista or max(datas, default=None)
 
 

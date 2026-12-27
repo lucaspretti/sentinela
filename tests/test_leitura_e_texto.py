@@ -171,11 +171,23 @@ def test_data_da_pagina(html, esperada):
         "Publicado em 07/01/2021 12:26Modificado em 19/02/2026 12:51",
         "07/01/2021, 13h25 - atualizado em 06/06/2024, 09h49",
         "Publicado em</p><p>07/01/2021 12h20</p><p>Atualizado em</p><p>19/02/2026 09h00",
+        "Compartilhar:</p><p>07/01/2021",
     ],
 )
 def test_data_escrita_abaixo_do_titulo(linha):
     """Os jeitos de escrever que apareceram nas páginas medidas (#116)."""
     assert extrair(f"<h1>Título</h1><p>Por Fulana</p><p>{linha}</p><p>Texto.</p>".encode(), None)[2] == date(2021, 1, 7)
+
+
+def test_data_dentro_do_titulo():
+    assert extrair("<h1><p>Título</p><p>23/03/2023 - 14:29</p></h1><p>Texto.</p>".encode(), None)[2] == date(2023, 3, 23)
+
+
+@pytest.mark.parametrize(("outra", "esperada"), [("28/04/2017", date(2017, 4, 28)), ("30/04/2017", None)])
+def test_sem_titulo_vale_publicado_em_se_for_de_um_dia_so(outra, esperada):
+    menu = "<title>Secretaria de Exemplo</title><p>Secretaria de Exemplo</p>" + "<p>Menu</p>" * 20
+    pagina = f"{menu}<p>Uma notícia</p><p>Publicado em: 28/04/2017 16h21</p><p>Atualizado em: 02/05/2017</p><p>Publicado em: {outra}</p>"
+    assert extrair(pagina.encode(), None)[2] == esperada
 
 
 @pytest.mark.parametrize(
@@ -190,8 +202,13 @@ def test_data_escrita_abaixo_do_titulo(linha):
         "<h1>Título</h1><p>A regra vale até 31/12/2026</p>",
         "<h1>Título</h1>" + "<p>Texto.</p>" * 20 + "<p>Publicado em 25/03/2026</p>",
         "<h1 hidden>Título</h1><p>12/11/2025</p>",
+        "<p>Uma</p><p>12/11/2025</p>" + "<p>Texto.</p>" * 20 + "</h1><p>Texto.</p>",
+        "<h1><p>Uma</p><p>12/11/2025</p>" + "<p>Texto.</p>" * 20 + "</h1><p>Texto.</p>",
     ],
-    ids=["ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido"],
+    ids=[  # fmt: skip
+        "ficha", "sem título", "relacionada", "lista", "modificada", "atualizada", "prazo", "citada", "título escondido",
+        "título só fechado", "título do tamanho da página",
+    ],
 )
 def test_data_que_nao_e_a_da_pagina_nao_aparece(corpo):
     """A resposta mostrava a data do primeiro documento da lista como se fosse a da página (#116)."""
