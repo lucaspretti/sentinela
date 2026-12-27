@@ -72,6 +72,78 @@ def test_busca_que_nao_traz_pagina_nova_nao_paga_outra_leitura(mundo):
     assert (versao.conclusao, versao.buscas[-1]) == ("inconclusivo", "outra busca")
 
 
+PENA = "A Constituição permite pena de morte para qualquer crime hediondo."
+INCISO = "XLVII: não haverá penas de morte, salvo em caso de guerra declarada, nem de caráter perpétuo."
+
+
+def _lei_longa(mundo, *novas, **limites):
+    """A lei está aberta, mas o inciso que decide não cabe no que o modelo lê primeiro (dev-08, #111)."""
+    mundo.limites = Limites(teto_diario=1_000_000, tokens_de_evidencia=1_000, **limites)
+    crimes = [f"Lei {n}. " + "Crime hediondo com resultado morte: a pena não admite fiança. " * 9 for n in range(12)]
+    outros = "O estrangeiro naturalizado não será extraditado, salvo nos casos da legislação. " * 9
+    lei = "\n".join([*crimes[:6], outros, outros[:400] + INCISO, outros, *crimes[6:]])
+    mundo.usar_paginas(pagina(texto=lei), *(pagina(u, texto) for u, texto in novas))
+    mundo.busca.resultados = [URL]
+    mundo.modelo.entendimentos = [{"alegacoes": [{"texto": PENA, "consultas": ["crimes hediondos pena"]}], "recusa": None}]
+    mundo.modelo.ao_concluir = lambda: setattr(mundo.busca, "resultados", [URL, *(u for u, _ in novas)])
+    mundo.modelo.conclusoes = [
+        {**INCERTA, "motivo": "Falta o inciso.", "trechos": [2], "novas_consultas": ["artigo 5 XLVII guerra declarada"]},
+        {**BOA, "conclusao": "contradito", "motivo": "A Constituição só admite pena de morte em caso de guerra declarada.", "trechos": [7]},
+    ]
+
+
+def _lidos(pedido):
+    return "\n".join(t.texto for t in pedido.trechos)
+
+
+def test_o_que_o_modelo_disse_que_falta_e_procurado_na_pagina_ja_aberta(mundo):
+    """O inciso XLVII ficou de fora, o modelo pediu por ele, e o código parou porque a busca trouxe a mesma página (dev-08, #111)."""
+    _lei_longa(mundo)
+    r = mundo.perguntar()
+    primeira, segunda = mundo.modelo.pedidos
+    assert INCISO not in _lidos(primeira) and INCISO in _lidos(segunda)
+    assert (primeira.pode_pedir_busca, segunda.pode_pedir_busca) == (True, False)
+    assert "❌ Falso" in mundo.canal.textos[0]
+    assert mundo.leitor.abertas == [URL] and len(mundo.busca.consultas) == 2  # nenhuma página a mais
+    assert mundo.registro.versao_vigente(r.check_ids[0]).buscas == ("crimes hediondos pena", "artigo 5 XLVII guerra declarada")
+
+
+def test_a_segunda_escolha_continua_tratando_da_alegacao(mundo):
+    """A consulta nova entra ao lado do que já se procurava, não no lugar."""
+    _lei_longa(mundo)
+    mundo.perguntar()
+    assert "Crime hediondo" in _lidos(mundo.modelo.pedidos[1])
+
+
+def test_com_pagina_nova_a_segunda_escolha_tambem_usa_o_que_o_modelo_pediu(mundo):
+    _lei_longa(mundo, ("https://exemplo.com/outra", "Crime hediondo com resultado morte: a pena saiu. " * 12))
+    mundo.perguntar()
+    assert INCISO in _lidos(mundo.modelo.pedidos[1]) and len(mundo.leitor.abertas) == 2
+
+
+def test_pagina_nova_que_nao_entra_na_escolha_nao_paga_outra_leitura(mundo):
+    mundo.usar_paginas(pagina(), pagina("https://exemplo.com/outra", "Receita de bolo de fubá com goiabada para o café da tarde."))
+    mundo.modelo.ao_concluir = lambda: setattr(mundo.busca, "resultados", ["https://exemplo.com/outra"])
+    mundo.modelo.conclusoes = [INCERTA, BOA]
+    assert mundo.perguntar().estado == "respondida"
+    assert len(mundo.leitor.abertas) == 2 and len(mundo.modelo.pedidos) == 1
+
+
+def test_sem_pagina_nova_e_na_hora_de_concluir_nao_se_rele(mundo):
+    """Reler pode passar dos 180 segundos, e a mensagem perderia a vez das outras alegações."""
+    _lei_longa(mundo)
+    trocar = mundo.modelo.ao_concluir
+    mundo.modelo.ao_concluir = lambda: (trocar(), mundo.avancar(seconds=140))
+    r = mundo.perguntar()
+    assert (r.estado, len(mundo.modelo.pedidos)) == ("respondida", 1)
+    assert mundo.registro.codigos(r.run_id) == ["hora_de_concluir"]
+
+
+def test_reler_que_nao_cabe_no_limite_de_tokens_nao_e_pago(mundo):
+    _lei_longa(mundo, tokens_por_alegacao=900)  # a leitura simulada gasta 500
+    assert mundo.perguntar().estado == "respondida" and len(mundo.modelo.pedidos) == 1
+
+
 def test_limites_de_busca_e_pagina(mundo):
     mundo.usar_paginas(*(pagina(f"https://exemplo.com/{n}") for n in range(30)))
     mundo.modelo.conclusoes = [INCERTA]

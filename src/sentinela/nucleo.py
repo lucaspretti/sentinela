@@ -377,9 +377,12 @@ class Nucleo:
         numeros: list[int] = []
         buscas: list[str] = []  # só as que foram feitas
         consultas: Sequence[str] = alegacao.consultas
+        procurado = [alegacao.texto]  # a alegação e tudo o que já se pediu sobre ela
+        lidos: set[int] = set()
         parecer: Parecer | None = None
         for ultima_rodada in (False, True):
             vagas = self._limites.paginas_por_alegacao + ultima_rodada * self._limites.paginas_da_segunda_busca
+            procurado += consultas
             try:
                 feitas, novos = self._buscar_e_abrir(ex, medidor, consultas, vagas)
                 buscas += feitas
@@ -387,9 +390,14 @@ class Nucleo:
                 if not numeros:
                     self._evento(ex, "alegacao", "sem_fonte")
                     return resposta.NaoChecada(alegacao.texto, resposta.SEM_FONTE)
-                if parecer and not novos:  # ler de novo gastaria o mesmo para dizer o mesmo
+                if parecer and not novos and self._chega(ex, medidor):
                     break
-                parecer = self._concluir(ex, medidor, alegacao, numeros, pode_pedir_busca=not ultima_rodada)
+                # O que faltou pode estar numa página já aberta: a escolha é refeita com o que o modelo pediu (#111).
+                trechos = escolher(self._registro.trechos(ex.run_id, numeros), " ".join(procurado), self._limites.tokens_de_evidencia)
+                if parecer and lidos.issuperset(t.numero for t in trechos):  # ler de novo gastaria o mesmo para dizer o mesmo
+                    break
+                lidos.update(t.numero for t in trechos)
+                parecer = self._concluir(ex, medidor, alegacao, trechos, pode_pedir_busca=not ultima_rodada)
             except FalhaTecnica as falha:
                 if not parecer:
                     raise
@@ -577,10 +585,8 @@ class Nucleo:
         self._chamada(ex, "abrir", etapa, ms=lida.ms, ok=lida.pagina is not None)
 
     def _concluir(
-        self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, numeros: Sequence[int], *, pode_pedir_busca: bool
+        self, ex: _Execucao, medidor: _Medidor, alegacao: Alegacao, trechos: Sequence[Trecho], *, pode_pedir_busca: bool
     ) -> Parecer:
-        assunto = " ".join([alegacao.texto, *alegacao.consultas])
-        trechos = escolher(self._registro.trechos(ex.run_id, numeros), assunto, self._limites.tokens_de_evidencia)
         problema: Reprovada | None = None
         for _ in range(2):
             pedido = PedidoDeConclusao(
