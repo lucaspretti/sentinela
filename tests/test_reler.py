@@ -33,7 +33,7 @@ class SoASegunda:
 
 def gravada(texto, consultas):
     inicio, fim = cortar(texto)[1]
-    citacao = {"url": LEI, "resumo": hashlib.sha256(texto[inicio:fim].encode()).hexdigest()[:16]}
+    citacao = {"url": LEI, "resumo": hashlib.sha256(texto[inicio:fim].strip().encode()).hexdigest()[:16]}
     return {
         "modelo": VERSAO, "conjunto": "desenvolvimento", "condicao": "com_ruido", "caso": "a", "repeticao": 1, "fontes": [LEI],
         "estado": "respondida", "itens": ["nova"], "chamadas": [{"etapa": e} for e in ("entender", "buscar", "concluir", "buscar")],
