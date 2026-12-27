@@ -19,7 +19,7 @@ from urllib.parse import urljoin
 from .config import Limites
 from .enderecos import Alvo, EnderecoRecusado, Resolvedor, analisar, ips_aprovados, proibe_programas
 from .pdf import PdfRecusado, extrair_pdf
-from .texto import UTF16, extrair
+from .texto import UTF16, dia_do_endereco, extrair
 from .tipos import Pagina
 
 TIPOS_SEM_MARCAS = {"text/plain", "application/json"}
@@ -100,8 +100,14 @@ class LeitorSeguro:
             return Pagina(
                 alvo.url, p.titulo or alvo.host, p.texto, None, self._hoje(), p.criado_em, p.paginas_perdidas
             )
-        titulo, texto, publicada_em = extrair(recebido.corpo, recebido.conjunto, html=recebido.tipo not in TIPOS_SEM_MARCAS)
-        return Pagina(alvo.url, titulo or alvo.host, texto, publicada_em, self._hoje())
+        hoje = self._hoje()
+        titulo, texto, publicada_em = extrair(
+            recebido.corpo,
+            recebido.conjunto,
+            html=recebido.tipo not in TIPOS_SEM_MARCAS,
+            do_endereco=dia_do_endereco(alvo.url, ate=hoje),
+        )
+        return Pagina(alvo.url, titulo or alvo.host, texto, publicada_em, hoje)
 
     def _pedir(self, alvo: Alvo, ip: str) -> str | _Corpo:
         """O corpo da página, ou o endereço para onde ela manda ir."""

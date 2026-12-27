@@ -57,6 +57,7 @@ _LINHA_DE_DATA = re.compile(
 _ATUALIZADA_DEPOIS = re.compile(r"atualizad[oa](?: em)?:? \d\d?[/ ].{0,40}", re.I)  # na linha de baixo, diz que a de cima é a da publicação
 _SO_ATUALIZADA = re.compile(r"atualizad[oa]|updated", re.I)  # sozinha na linha de baixo, diz que a de cima é a da atualização
 _MAIOR_LINHA_DE_DATA = 120
+_DIA_NO_ENDERECO = re.compile(r"/(20\d\d)[/-](\d\d)[/-](\d\d)(?!\d)", re.A)
 
 TAMANHO_DO_TRECHO = 700
 _SINAIS = re.compile(r"(_|(?!\w)[!-/:-@\[-`{-~¡-¿‐-‧‰-⁞])\1*")  # o mesmo sinal repetido, contado de uma vez
@@ -157,6 +158,13 @@ def _data(texto: str) -> date | None:
         return None
 
 
+def dia_do_endereco(url: str, ate: date) -> date | None:
+    """O dia que muito site escreve no próprio endereço, como em `/2026/01/21/`, se já tiver chegado."""
+    achado = _DIA_NO_ENDERECO.search(url)
+    dia = _data("-".join(achado.groups())) if achado else None
+    return dia if dia and dia <= ate else None
+
+
 def _data_em_json(textos: list[str]) -> list[str]:
     achadas: list[str] = []
     for texto in textos:
@@ -196,6 +204,8 @@ def _data_abaixo(linhas: list[str], comeco: int, fim: int) -> date | None:
         antes, depois = linhas[n - 1] if n else "", "".join(linhas[n + 1 : n + 2])
         if dia and (rotulo or _ROTULO.fullmatch(antes) or _ATUALIZADA_DEPOIS.fullmatch(depois)):
             return dia
+        if dia and _SO_ATUALIZADA.fullmatch(depois) and _data_na_linha("".join(linhas[n + 2 : n + 3]))[0]:
+            return dia  # "Atualizado" fala da data de baixo
         if not dia or _OUTRO_ROTULO.fullmatch(antes) or _SO_ATUALIZADA.fullmatch(depois):
             continue
         if not primeira and n < fim + PERTO_DO_TITULO:
@@ -241,7 +251,7 @@ def arrumar(texto: str) -> str:
     return "\n".join(filter(None, linhas))
 
 
-def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[str, str, date | None]:
+def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True, do_endereco: date | None = None) -> tuple[str, str, date | None]:
     """Título, texto visível e data de publicação, quando a página informa."""
     cru = _decodificar(corpo, conjunto)
     if not html:
@@ -261,7 +271,8 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
     # Há site que marca como título só o logotipo, ou nada: serve também a linha que repete o que a página diz ser o título dela.
     ditos = [arrumar(t).lower() for t in (titulo, *leitor.titulo_do_cartao)]
     repetidos = [(n, n) for n, li in enumerate(linhas, 1) if len(li) >= 15 and any(d.startswith(li.lower()) for d in ditos)][:1]
-    datas = [d for d in map(_data, leitor.datas + _data_em_json(leitor.json_ld)) if d]
+    escritas = leitor.datas + _data_em_json(leitor.json_ld)
+    datas = [d for d in map(_data, escritas) if d]
     # Vale a data que a pessoa vê, se o código da página não a desmente (um dia de diferença é o fuso). Sem ela, a do código, e
     # havendo mais de uma, a mais nova: barra mais, e o erro fica do lado seguro.
     vista = next(filter(None, (_data_abaixo(linhas, *t) for t in titulos[:_MAX_TITULOS] + repetidos)), None)
@@ -269,8 +280,12 @@ def extrair(corpo: bytes, conjunto: str | None, *, html: bool = True) -> tuple[s
         vista = _data_acima(linhas, titulos[0][0])
     if not vista and not leitor.titulos:  # a linha que repete o título pode ser só o nome do site, no menu
         vista = _unica_com_rotulo(linhas)
-    if vista and datas and min(abs((d - vista).days) for d in datas) > 1:
-        return titulo, "\n".join(linhas), None  # a página se contradiz, e não há como saber qual das duas vale
+    contradiz = vista and datas and min(abs((d - vista).days) for d in datas) > 1
+    confirma = do_endereco and (do_endereco in datas or any(e.strip().startswith(do_endereco.isoformat()) for e in escritas))
+    if confirma and (contradiz or not vista):
+        return titulo, "\n".join(linhas), do_endereco  # o código diz mais de um dia, ou o fuso o mudou: o endereço desempata
+    if contradiz:
+        return titulo, "\n".join(linhas), None  # não há como saber qual das duas vale
     return titulo, "\n".join(linhas), vista or max(datas, default=None)
 
 

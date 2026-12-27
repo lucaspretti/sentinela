@@ -6,7 +6,7 @@ import pytest
 from rede import HTML, Rede
 
 from sentinela.leitura import PaginaRecusada
-from sentinela.texto import cortar, extrair, normalizar, tokens_estimados
+from sentinela.texto import cortar, dia_do_endereco, extrair, normalizar, tokens_estimados
 
 NOMES = {"publico.exemplo": ["93.184.216.34"], "outro.exemplo": ["93.184.216.35"]}
 
@@ -282,6 +282,56 @@ def test_data_logo_acima_do_titulo(pagina, esperada):
 def test_hora_universal_vira_o_dia_de_brasilia(escrita, dia):
     """Às 22h37 de Brasília, a hora universal já é a de amanhã, e a página de hoje parecia do futuro (#116)."""
     assert extrair(f'<meta name="date" content="{escrita}">'.encode(), None)[2] == dia
+
+
+@pytest.mark.parametrize(
+    ("url", "codigo", "esperada"),
+    [
+        ("https://a.br/2026/05/06/x", "2026-05-06T01:15:00Z", date(2026, 5, 6)),  # o site chama de dia 6, e o código dele também
+        ("https://a.br/2026/05/05/x", "2026-05-06T01:15:00Z", date(2026, 5, 5)),
+        ("https://a.br/2026-05-06/x", "2026-05-06T01:15:00Z", date(2026, 5, 6)),
+        ("https://a.br/x", "2026-05-06T01:15:00Z", date(2026, 5, 5)),
+        ("https://a.br/2026/05/x", "2026-05-06T01:15:00Z", date(2026, 5, 5)),  # só o mês não decide
+        ("https://a.br/2026/05/09/x", "2026-05-06T01:15:00Z", date(2026, 5, 5)),  # nenhum dos dois: não é o endereço que manda
+        ("https://a.br/2026/02/31/x", "2026-05-06T01:15:00Z", date(2026, 5, 5)),
+        ("https://a.br/2026/05/06/x", "2026-05-06T15:00:00Z", date(2026, 5, 6)),
+        ("https://a.br/2026/12/01/x", "2026-12-25,2026-12-01", date(2026, 12, 1)),  # a outra é de quando o site foi mexido
+        ("https://a.br/2026/12/28/x", "2026-12-28T01:15:00Z", date(2026, 12, 27)),  # amanhã não vale: a página pareceria do futuro
+    ],
+)
+def test_o_endereco_desempata_o_dia_que_o_fuso_mudou(url, codigo, esperada):
+    """Sem data à vista, dois sites diziam dia 6 no endereço e no código, e a resposta dizia dia 5 (#116)."""
+    dia = dia_do_endereco(url, ate=date(2026, 12, 27))
+    pagina = "".join(f'<meta name="date" content="{c}">' for c in codigo.split(","))
+    assert extrair(pagina.encode(), None, do_endereco=dia)[2] == esperada
+
+
+@pytest.mark.parametrize(("dia", "esperada"), [(date(2021, 6, 2), date(2021, 6, 2)), (date(2021, 6, 3), None), (None, None)])
+def test_o_endereco_decide_quando_a_pagina_se_contradiz(dia, esperada):
+    """O site punha outro artigo, com a data dele, logo abaixo do título (#116)."""
+    pagina = '<meta name="date" content="2021-06-02T18:31:39+00:00"><h1>Título</h1><p>Outro artigo</p><p>10 jul 2020</p>'
+    assert extrair(pagina.encode(), None, do_endereco=dia)[2] == esperada
+
+
+def test_o_leitor_usa_o_endereco_final_para_desempatar():
+    corpo = b'<meta name="date" content="2026-05-06T01:15:00Z"><p>Texto.</p>'
+    paginas = {
+        "publico.exemplo/2026/05/05/x": (301, {"Location": "http://outro.exemplo/2026/05/06/x"}, b""),
+        "outro.exemplo/2026/05/06/x": (200, HTML, corpo),
+    }
+    assert ler("http://publico.exemplo/2026/05/05/x", paginas)[0].publicada_em == date(2026, 5, 6)
+
+
+def test_atualizado_entre_duas_datas_deixa_a_de_cima_como_a_da_publicacao():
+    """Os sites da Globo escrevem assim na versão para celular (#116)."""
+    pagina = "<h1>Título</h1><p>Por</p><p>Fulana</p><p>23/12/2026 15h00</p><p>Atualizado</p><p>{}</p><p>Texto.</p>"
+    assert extrair(pagina.format("26/12/2026").encode(), None)[2] == date(2026, 12, 23)
+    assert extrair(pagina.format("há 2 dias").encode(), None)[2] is None
+
+
+def test_a_data_a_vista_vale_mais_que_a_do_endereco():
+    pagina = '<meta name="date" content="2026-05-06T01:15:00Z"><h1>Título</h1><p>05/05/2026 22:15</p>'
+    assert extrair(pagina.encode(), None, do_endereco=date(2026, 5, 6))[2] == date(2026, 5, 5)
 
 
 def test_acento_em_pagina_antiga():
