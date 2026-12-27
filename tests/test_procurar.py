@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import procurar
 import pytest
 from busca_agy import BuscaAgy, BuscaFalhou
+from medir import BLOQUEADOS
 from modelo_pi import ModeloNaoRespondeu
 
 from sentinela.leitura import PaginaRecusada
@@ -60,14 +61,57 @@ def test_anota_os_trechos_que_o_modelo_recebeu_sem_mudar_a_resposta():
     assert modelo.nome == "agy" and [t.texto for t in modelo.vistos.values()] == [TEXTO, "Outro trecho."]
 
 
+def test_separa_a_releitura_da_pagina_aberta_da_pagina_nova():
+    """A #111 relê o que já está aberto. Só a hora em que cada página abriu diz se a segunda rodada trouxe outra."""
+
+    def leitura_de(alegacao, segunda, quando, trechos, conclusao):
+        return procurar.Leitura(alegacao, segunda, quando, trechos, conclusao)
+
+    leituras = [
+        leitura_de("a", False, 10, {"r1": "velha"}, "inconclusivo"),
+        leitura_de("b", False, 11, {"r1": "velha"}, "inconclusivo"),
+        leitura_de("c", False, 12, {"r1": "velha"}, "contradito"),
+        leitura_de("a", True, 20, {"r1": "velha", "r2": "aberta"}, "contradito"),
+        leitura_de("b", True, 30, {"r3": "nova"}, "inconclusivo"),
+    ]
+    assert procurar.segundas_rodadas(leituras, {"velha": 1, "aberta": 2, "nova": 25}) == [
+        {"alegacao": "a", "antes": "inconclusivo", "depois": "contradito", "trechos_novos": 1, "paginas_novas": []},
+        {"alegacao": "b", "antes": "inconclusivo", "depois": "inconclusivo", "trechos_novos": 1, "paginas_novas": ["nova"]},
+    ]
+
+
+def test_o_modelo_que_anota_guarda_a_rodada_e_a_conclusao():
+    modelo = procurar.ModeloQueAnota(SimpleNamespace(concluir=lambda pedido: SaidaDoModelo("m", {"conclusao": "contradito"}, 1, 0, "v")))
+    modelo.concluir(PedidoDeConclusao("x", [trecho()], DIA, None, False))
+    (feita,) = modelo.leituras
+    assert (feita.alegacao, feita.segunda_rodada, feita.conclusao) == ("x", True, "contradito")
+    assert list(feita.trechos.values()) == [URL]
+
+
+def test_o_relatorio_conta_as_segundas_rodadas_e_o_acerto_de_um_jeito_so():
+    segunda = {"alegacao": "x", "trechos_novos": 1, "antes": "inconclusivo"}
+    linhas = [
+        linha("contradito", "zap", caso="a", segundas_rodadas=[segunda | {"depois": "contradito", "paginas_novas": []}]),
+        linha("inconclusivo", "zap", caso="b", segundas_rodadas=[segunda | {"depois": "inconclusivo", "paginas_novas": ["u"]}]),
+        linha("confirmado", "zap", caso="c", segundas_rodadas=[]),
+    ]
+    corpus = {i: CASO | {"id": i, "conclusao_esperada": c} for i, c in {"a": "contradito", "b": "contradito", "c": "confirmado"}.items()}
+    texto = procurar.relatar(linhas, [], corpus)
+    assert "| contradito | 1 de 2 | 1 contradito, 1 inconclusivo |" in texto and "| confirmado | 1 de 1 | 1 confirmado |" in texto
+    assert "| Com página nova | 1 de 3 | b | 0 |" in texto
+    assert "| Só com as já abertas (#111) | 1 de 3 | a | 1 (a) |" in texto
+    assert "Só na frase limpa" not in texto
+
+
 def test_anota_o_que_aconteceu_com_cada_endereco():
     def ler(url):
         if url == "a":
-            return "página"
+            return pagina
         raise PaginaRecusada("site_recusou") if url == "b" else OSError
 
+    pagina = SimpleNamespace(url="a, redirecionada")
     leitor = procurar.LeitorQueAnota(SimpleNamespace(ler=ler))
-    assert leitor.ler("a") == "página"
+    assert leitor.ler("a") is pagina and list(leitor.abriu_em) == [pagina.url]
     for url, erro in (("b", PaginaRecusada), ("c", OSError)):
         with pytest.raises(erro):
             leitor.ler(url)
@@ -99,7 +143,7 @@ def test_o_texto_de_terceiros_fica_na_pasta_fora_do_git():
 
 
 def test_os_conjuntos_que_medem_o_produto_ficam_de_fora(monkeypatch):
-    assert set(procurar.CONJUNTOS) == {"desenvolvimento", "whatsapp"}
+    assert set(procurar.CONJUNTOS) == {"desenvolvimento", "whatsapp", "whatsapp-2"}
     monkeypatch.setattr("sys.argv", ["procurar.py", "medir", "--conjunto", "reserva", "--saida", "x"])
     with pytest.raises(SystemExit):
         procurar.principal()
@@ -270,6 +314,20 @@ def test_duas_versoes_da_instrucao_lado_a_lado():
     assert "| Esperado | v9 | v10 |" in saiu
     assert "| inconclusivo | 1 de 3 (2 contradito) | 1 de 1 |" in saiu
     assert "| inconclusivo | não medido | 1 de 1 |" in saiu
+
+
+def test_as_tabelas_da_segunda_rodada_de_mensagens_saem_dos_resultados_guardados():
+    """Se falhar: uv run python experimentos/procurar.py relatar, com os dois arquivos daqui (#115)."""
+    linhas, leituras = (procurar.ler_linhas(RAIZ / f"experimentos/resultados/{nome}.jsonl") for nome in ("whatsapp-2", "whatsapp-2-leitura"))
+    assert len(linhas) == 24 and {(li["conjunto"], li["condicao"]) for li in linhas} == {("whatsapp-2", "zap")}
+    assert procurar.relatar(linhas, leituras, procurar.corpus_de(linhas)).strip() in (RAIZ / "docs/avaliacao.md").read_text("utf-8")
+
+
+def test_pagina_de_checagem_de_fora_do_brasil_tambem_e_barrada():
+    """A do Observador passou na #115: o veredito não pode chegar pronto."""
+    for url in ("https://observador.pt/factchecks/fact-check-luz-de-graca/", "https://www.reuters.com/fact-check/portugues/x"):
+        assert BLOQUEADOS.search(url)
+    assert not BLOQUEADOS.search("https://observador.pt/2026/06/29/brasil-aprova/")
 
 
 def test_a_tabela_da_falta_de_registro_sai_dos_resultados_guardados():

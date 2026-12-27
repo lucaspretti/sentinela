@@ -52,12 +52,12 @@ from sentinela.tipos import Busca, Leitor, Mensagem, Pagina, RespostaDaBusca, Re
 
 CONDICOES = ("com_fonte", "com_ruido", "sem_fonte")
 LACRADO = "reserva"  # só se mede com protocolo publicado antes (docs/corpus/README.md)
-A_PARTE = (LACRADO, "whatsapp")  # as páginas destes não servem de ruído aos outros, que mudariam
+A_PARTE = (LACRADO, "whatsapp", "whatsapp-2")  # as páginas destes não servem de ruído aos outros, que mudariam
 PARECIDAS = 3
 # O veredito está publicado aqui. Nenhuma página destes sites entra como fonte (docs/corpus/README.md).
 BLOQUEADOS = re.compile(
     r"github\.com/lucaspretti/sentinela|agencialupa|lupa\.uol|aosfatos|projetocomprova|apublica\.org"
-    r"|boatos\.org|e-farsas|fato-ou-fake|uol\.com\.br/confere|estadao-verifica|checamos\.afp"
+    r"|boatos\.org|e-farsas|fato-ou-fake|uol\.com\.br/confere|estadao-verifica|checamos\.afp|/fact-?check"
 )
 MAX_CITADO = 300  # letras de cada trecho no resultado, que é público
 MAX_DE_TERCEIROS = 80  # de jornal e associação, só o começo, para achar o trecho na página

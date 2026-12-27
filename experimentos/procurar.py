@@ -9,10 +9,10 @@ O mesmo modelo responde em até quatro condições:
 
 - `com_fonte`: a fonte registrada no corpus vai na mão, como em `medir.py`.
 - `com_busca`: ele procura, com a busca do `agy` e as páginas de verdade.
-- `zap`: igual à de cima, com a mesma alegação escrita do jeito que chega no WhatsApp. Só no conjunto `whatsapp` (#78).
+- `zap`: igual à de cima, com a mesma alegação escrita do jeito que chega no WhatsApp. Só nos conjuntos `whatsapp` (#78) e `whatsapp-2` (#115).
 - `sem_fonte`: só três páginas parecidas, sem a certa. Serve para provar o leitor, que ali não pode achar prova.
 
-Só com os conjuntos de desenvolvimento e `whatsapp`: os outros dois medem o produto, e aqui se procura defeito.
+Só com os conjuntos de desenvolvimento, `whatsapp` e `whatsapp-2`: os outros dois medem o produto, e aqui se procura defeito.
 
 Depois, um leitor recebe os trechos que o modelo viu e diz o que eles, sozinhos, permitem concluir. Ele não vê a
 resposta do modelo nem o rótulo do corpus, e só vale se copiar as palavras do trecho. O método vem de dois artigos: *Sufficient Context*
@@ -27,6 +27,7 @@ import hashlib
 import json
 import sys
 import threading
+import time
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -76,7 +77,8 @@ from sentinela.tipos import (
 )
 
 ZAP = "zap"
-CONJUNTOS = {"desenvolvimento": ("com_fonte", "com_busca", "sem_fonte"), "whatsapp": ("com_busca", ZAP)}  # e as condições de cada um
+# E as condições de cada um.
+CONJUNTOS = {"desenvolvimento": ("com_fonte", "com_busca", "sem_fonte"), "whatsapp": ("com_busca", ZAP), "whatsapp-2": (ZAP,)}
 PROCURAM = ("com_busca", ZAP)
 CONDICOES = ("com_fonte", *PROCURAM, "sem_fonte")
 MOSTRADOS = CACHE / "mostrados"
@@ -109,19 +111,36 @@ Responda só com este JSON:
 # Medir
 
 
+@dataclass(frozen=True)
+class Leitura:
+    """Uma vez em que o modelo leu trechos para concluir sobre uma alegação."""
+
+    alegacao: str
+    segunda_rodada: bool
+    quando: float
+    trechos: dict[str, str]  # resumo -> endereço
+    conclusao: str | None
+
+
 @dataclass
 class ModeloQueAnota:
     """O mesmo modelo, guardando os trechos que recebeu para concluir."""
 
     modelo: object
     vistos: dict[str, Trecho] = field(default_factory=dict)
+    leituras: list[Leitura] = field(default_factory=list)
 
     def __getattr__(self, nome: str) -> object:
         return getattr(self.modelo, nome)
 
     def concluir(self, pedido: PedidoDeConclusao) -> SaidaDoModelo:
-        self.vistos |= {resumo_de(t): t for t in pedido.trechos}
-        return self.modelo.concluir(pedido)
+        trechos, quando = {resumo_de(t): t for t in pedido.trechos}, time.monotonic()
+        self.vistos |= trechos
+        saida = self.modelo.concluir(pedido)
+        conclusao = saida.conteudo.get("conclusao") if isinstance(saida.conteudo, dict) else None
+        enderecos = {resumo: t.url for resumo, t in trechos.items()}
+        self.leituras.append(Leitura(pedido.alegacao, not pedido.pode_pedir_busca, quando, enderecos, conclusao))
+        return saida
 
 
 @dataclass
@@ -130,6 +149,7 @@ class LeitorQueAnota:
 
     leitor: Leitor
     lidas: dict[str, str] = field(default_factory=dict)
+    abriu_em: dict[str, float] = field(default_factory=dict)
 
     def ler(self, url: str) -> Pagina:
         self.lidas[url] = "leitura_falhou"
@@ -139,7 +159,25 @@ class LeitorQueAnota:
             self.lidas[url] = recusada.motivo
             raise
         self.lidas[url] = "abriu"
+        self.abriu_em[pagina.url] = time.monotonic()
         return pagina
+
+
+def segundas_rodadas(leituras: Iterable[Leitura], abriu_em: dict[str, float]) -> list[dict]:
+    """As alegações em que o modelo pediu mais e leu de novo. Sem página nova, a releitura foi das que já estavam abertas (#111)."""
+    por_alegacao: dict[str, tuple[list[Leitura], list[Leitura]]] = {}
+    for leitura in leituras:
+        por_alegacao.setdefault(leitura.alegacao, ([], []))[leitura.segunda_rodada].append(leitura)
+    achadas = []
+    for alegacao, (antes, depois) in por_alegacao.items():
+        if antes and depois:
+            novos = {resumo: url for li in depois for resumo, url in li.trechos.items() if not any(resumo in a.trechos for a in antes)}
+            paginas = sorted({url for url in novos.values() if abriu_em.get(url, 0) > antes[0].quando})
+            achadas.append({
+                "alegacao": alegacao, "antes": antes[-1].conclusao, "depois": depois[-1].conclusao,
+                "trechos_novos": len(novos), "paginas_novas": paginas,
+            })  # fmt: skip
+    return achadas
 
 
 @dataclass
@@ -194,7 +232,8 @@ def um_caso(caso: dict, condicao: str, fontes: Sequence[str] | None, modelo: obj
         anotado = ModeloQueAnota(modelo)
         r = medir(recebida(caso, condicao), busca or fontes, anotado, versao, limites, leitor)
         achados = {"buscas": busca.feitas, "buscas_refeitas": busca.falhas} if busca else {}
-        return r | achados | {"lidas": leitor.lidas, "mostrados": guardar(anotado.vistos)}
+        segundas = segundas_rodadas(anotado.leituras, leitor.abriu_em)
+        return r | achados | {"lidas": leitor.lidas, "mostrados": guardar(anotado.vistos), "segundas_rodadas": segundas}
 
     return insistir(tentar)
 
@@ -361,7 +400,9 @@ def relatar(linhas: Iterable[dict], leituras: Sequence[dict], corpus: dict[str, 
 
     partes += [parte for c in PROCURAM if por_condicao[c] for parte in onde_errou(c, por_condicao[c], corpus, lidas)]
     if por_condicao[ZAP]:
-        partes += dois_jeitos(por_condicao["com_busca"], por_condicao[ZAP], corpus)
+        partes += dois_jeitos(por_condicao["com_busca"], por_condicao[ZAP], corpus) if por_condicao["com_busca"] else [por_classe(por_condicao[ZAP], corpus)]
+    if anotadas := [li for dela in por_condicao.values() for li in dela.values() if "segundas_rodadas" in li]:
+        partes.append(releituras(anotadas))
     diferentes, comuns = concordancia(leituras)
     if comuns:
         partes.append(f"Os dois leitores concordam em {taxa(comuns - len(diferentes), comuns)}. Diferenças: {'; '.join(diferentes) or 'nenhuma'}.")
@@ -409,6 +450,32 @@ def dois_jeitos(limpas: dict[str, dict], zaps: dict[str, dict], corpus: dict[str
         tabela(["Saiu certo", "Fatos", "Quais"], [[nome, len(ids), ", ".join(ids) or "nenhum"] for nome, ids in quais.items()]),
         tabela(["Esperado", "Frase limpa", "Jeito do WhatsApp"], por_classe),
     ]
+
+
+def por_classe(dela: dict[str, dict], corpus: dict[str, dict]) -> str:
+    """O acerto e o que saiu, por resposta esperada."""
+    classes: dict[str, list[str]] = {}
+    for i in (i for i in corpus if i in dela):
+        classes.setdefault(corpus[i]["conclusao_esperada"], []).append(i)
+    saiu = {c: Counter(resposta_de(dela[i]) for i in ids) for c, ids in classes.items()}
+    certas = {c: sum(acertou(corpus[i], dela[i]) for i in ids) for c, ids in classes.items()}
+    linhas = [[c, f"{certas[c]} de {len(ids)}", ", ".join(f"{n} {r}" for r, n in saiu[c].most_common())] for c, ids in classes.items()]
+    return tabela(["Esperado", "Aceitas", "Saiu"], linhas)
+
+
+def releituras(linhas: Sequence[dict]) -> str:
+    """Quantas checagens tiveram segunda rodada, e o que ela mudou. A que não acha página nova é a releitura da #111."""
+    checagens = sum(len(li["checagens"]) for li in linhas)
+    segundas = [(li["caso"], s) for li in linhas for s in li["segundas_rodadas"]]
+    reabertas = [(i, s) for i, s in segundas if not s["paginas_novas"]]
+
+    def conta(nome: str, quais: Sequence[tuple[str, dict]]) -> list[str]:
+        mudou = [i for i, s in quais if s["antes"] != s["depois"]]
+        casos_ = ", ".join(dict.fromkeys(i for i, _ in quais)) or "nenhum"
+        return [nome, f"{len(quais)} de {checagens}", casos_, f"{len(mudou)}" + (f" ({', '.join(mudou)})" if mudou else "")]
+
+    linhas_ = [conta("Com página nova", [par for par in segundas if par not in reabertas]), conta("Só com as já abertas (#111)", reabertas)]
+    return tabela(["Segunda rodada", "Checagens", "Casos", "Mudou a conclusão"], linhas_)
 
 
 def versoes(linhas: Iterable[dict], corpus: dict[str, dict]) -> str:

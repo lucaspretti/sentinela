@@ -152,6 +152,13 @@ mensagem como alguém mandaria num grupo:
 uv run python experimentos/procurar.py medir --conjunto whatsapp --saida whatsapp.jsonl
 ```
 
+A segunda rodada, com outras 24 mensagens, é o conjunto `whatsapp-2`. Só tem a condição `zap`, e o relatório conta também em quantas checagens o modelo
+pediu mais e leu de novo:
+
+```bash
+uv run python experimentos/procurar.py medir --conjunto whatsapp-2 --saida whatsapp-2.jsonl
+```
+
 Para ver se uma mudança na instrução ajudou, `comparar` põe as versões lado a lado, caso a caso. Aceita vários arquivos:
 
 ```bash
@@ -159,7 +166,7 @@ uv run python experimentos/procurar.py comparar experimentos/resultados/sem-regi
 ```
 
 O que saiu está nas seções [19](../docs/avaliacao.md#19-com-a-busca-de-verdade-a-prova-chega), [20](../docs/avaliacao.md#20-frases-novas-no-jeito-do-whatsapp) e
-[22](../docs/avaliacao.md#22-não-há-registro-não-é-falso). Os trechos inteiros ficam em `experimentos/cache/mostrados/`, fora do Git.
+[22](../docs/avaliacao.md#22-não-há-registro-não-é-falso) e [31](../docs/avaliacao.md#31-mais-24-mensagens-novas). Os trechos inteiros ficam em `experimentos/cache/mostrados/`, fora do Git.
 
 ## Checar uma loja de anúncio
 
