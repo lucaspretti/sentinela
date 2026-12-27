@@ -174,6 +174,9 @@ def test_data_da_pagina(html, esperada):
         "Compartilhar:</p><p>07/01/2021",
         "2x</p><p>00:00</p><p>00:00</p><p>Por</p><p>Fulana</p><p>— Brasília</p><p>07/01/2021 05h00</p><p>Atualizado 08/01/2021 15h39",
         "Publicado em 07/01/2021 · Atualizado em</p><p>16/12/2024",
+        "07/01/2021, 00:10 • Atualizado há 3 anos",
+        "Dra. Fulana de Tal • 7 de janeiro de 2021",
+        "Published on 07/01/2021 at 22:47",
     ],
 )
 def test_data_escrita_abaixo_do_titulo(linha):
@@ -237,6 +240,7 @@ def test_sem_titulo_marcado_serve_a_linha_que_o_repete(marca):
     ("codigo", "esperada"),
     [
         (["2026-12-24T00:56:00-03:00"], date(2026, 12, 23)),  # o código diz o dia seguinte
+        (["2026-12-23T00:56:00Z"], date(2026, 12, 23)),  # diz hora universal, mas é a de Brasília: a conversão tiraria um dia
         (["2026-12-26", "2026-12-23"], date(2026, 12, 23)),  # a outra é de quando a página foi mexida
         (["2023-05-24"], None),  # o código de um site dizia 2023 em todas as páginas
     ],

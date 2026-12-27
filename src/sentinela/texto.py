@@ -41,17 +41,17 @@ UTF16 = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)  # a marca que abre um texto 
 PERTO_DO_TITULO = 5  # linhas
 PERTO_COM_ROTULO = 15  # quando ela diz "Publicado em"
 _MAX_TITULOS = 20
-_ROTULO = re.compile(r"publicad[oa](?: em)?:?", re.I)
+_ROTULO = re.compile(r"(?:publicad[oa]|published(?: on)?)(?: em)?:?", re.I)
 _OUTRO_ROTULO = re.compile(r"(?!compartilh).{0,40}:|data\b.{0,40}|(?:última )?(?:atualiza|modifica)\w*(?: em)?|(?:last )?updated(?: on)?", re.I)  # "Data:", "Atualizado em"
 _MESES = ("jan", "fev feb", "mar", "abr apr", "mai may", "jun", "jul", "ago aug", "set sep", "out oct", "nov", "dez dec")
 _NUMERO_DO_MES = {nome: n for n, nomes in enumerate(_MESES, 1) for nome in nomes.split()}
 _MES = rf"((?:{'|'.join(_NUMERO_DO_MES)})[a-zç]*)\.?"
 _LINHA_DE_DATA = re.compile(
-    r"(?:[^\d|]* [-–—|] )?"  # "Da Agência Câmara - "
+    r"(?:[^\d|]* [-–—|•·] )?"  # "Da Agência Câmara - "
     rf"({_ROTULO.pattern} ?)?"
     rf"(?:(\d\d?)[/.](\d\d?)[/.](\d{{4}})|(\d\d?)º? (?:de )?{_MES},? (?:de )?(\d{{4}})|{_MES} (\d\d?),? (\d{{4}}))"
-    r"(?:[ ,|–-]*(?:às )?\d\d?[h:]\d{0,2}(?:min|h)?)?"  # a hora
-    r"(?:[ .,|·–-]*(?:atualizad|modificad)[oa].*)?[ |]*",
+    r"(?:[ ,|–-]*(?:às |at )?\d\d?[h:]\d{0,2}(?:min|h)?)?"  # a hora
+    r"(?:[ .,|•·–-]*(?:atualizad|modificad)[oa].*)?[ |]*",
     re.I,
 )
 _ATUALIZADA_DEPOIS = re.compile(r"atualizad[oa](?: em)?:? \d\d?[/ ].{0,40}", re.I)  # na linha de baixo, diz que a de cima é a da publicação
