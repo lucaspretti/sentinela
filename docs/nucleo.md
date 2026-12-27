@@ -1,6 +1,6 @@
 # O núcleo de checagem
 
-Versão 0.18, 26/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94, #96, #97, #99 e #102. Código em `src/sentinela/`, testes em `tests/`.
+Versão 0.19, 27/12/2026. Issues #21, #24, #59, #61, #64, #75, #76, #80, #83, #85, #86, #88, #91, #94, #96, #97, #99, #102 e #111. Código em `src/sentinela/`, testes em `tests/`.
 
 **O que existe:** o fluxo inteiro de uma checagem, com todos os controles que não dependem de
 modelo pago, e as instruções para o modelo. **O que não existe:** a ligação com um modelo contratado,
@@ -230,7 +230,8 @@ depois dos 70 anos.
 - Um PDF não diz quando foi publicado. A data em que o arquivo foi criado só serve para barrar o que é
   posterior à data de referência, e não aparece na resposta.
 - Página sem data conhecida é aceita. Só é barrada a que diz, ou que a busca estima, ser posterior.
-- **A escolha de trechos compara palavras,** então quase tudo depende das consultas que o modelo escreve. Em 30 fatos
+- **A escolha de trechos compara palavras,** então quase tudo depende das consultas que o modelo escreve. Se ele diz que falta algo, a escolha é
+  refeita com o que ele pediu ([#111](https://github.com/lucaspretti/sentinela/issues/111)), mas só uma vez, e só se ele souber pedir. Em 30 fatos
   escritos como uma pessoa escreveria, a prova chega em 26 com as consultas do Qwen4 local, e em 21 só com a frase
   (`uv run python experimentos/entregar.py`, com `--so-a-frase` no segundo). Sete dos 30 não têm consultas. Página em outra língua, ou que use outras
   palavras, tende a ficar de fora. A saída conhecida é somar uma busca por sentido, que precisa de mais um modelo (#19).

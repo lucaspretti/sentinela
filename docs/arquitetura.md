@@ -31,8 +31,9 @@ Nenhuma chamada paga foi feita. O método da seção 7 já rodou com um modelo l
 | 8. Responder | Código, com texto-padrão | Monta o formato do contrato, com fontes e aviso de checagem automática |
 | 9. Registrar | Código | Modelo, versão do prompt, buscas, trechos, tempo, custo e falhas |
 
-Se a etapa 6 disser que falta evidência, o código faz **uma** segunda rodada de busca.
-Depois disso, a resposta é `inconclusivo`.
+Se a etapa 6 disser que falta evidência, o código faz **uma** segunda rodada de busca e escolhe de novo os
+trechos, também das páginas que já estavam abertas, com o que o modelo pediu. O modelo só relê se aparecer trecho
+que ele ainda não viu (#111). Depois disso, a resposta é `inconclusivo`.
 
 Falha técnica é registrada como falha, nunca como `inconclusivo`.
 

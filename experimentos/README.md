@@ -92,6 +92,13 @@ para as duas: o que a busca trouxe fica em `cache/provas/`, fora do Git. O arqui
 uv run python experimentos/velhas.py relatar --etapa selo
 ```
 
+12. Ver se reler a página já aberta conserta o "Sem conclusão". O `medir` parte das respostas gravadas e só chama o modelo na segunda leitura, em menos de
+    três minutos por modelo:
+
+```bash
+uv run python experimentos/reler.py relatar
+```
+
 Os números não saem idênticos: o modelo varia de uma vez para outra, e as páginas mudam.
 
 ## Checar qualquer coisa que chegar
@@ -293,10 +300,11 @@ A conta usa os preços do código. Quem manda é a fatura: confira no dia seguin
 | `busca_aberta.py` | Acha páginas pela busca do Google e abre só as de sites que aceitam programas |
 | `busca_tavily.py` | A busca no índice do Tavily. Não pede que ele abra endereço, e para antes de gastar a reserva do mês |
 | `modelo_pi.py` | Chama o modelo local e, por assinatura, o Luna |
+| `reler.py` | Refaz só a segunda leitura das respostas "Sem conclusão" já gravadas, para medir se reler a página aberta ajuda |
 | `gasto.py` | Conta quanto cada modelo gastaria por frase, pelo preço público, sem contar o que o `agy` manda por conta própria |
 | `modelo_agy.py` | Chama o Gemini 4 Neon ou o Hydrogen, da assinatura do Google, sem ferramenta nenhuma |
 | `modelo_claude.py` | Chama o modelo pago, com o teto, a caixa e a trava de data. Ainda não foi usado |
-| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), a do Neon e a do Hydrogen nas mesmas frases e ataques (`modelos-neon` e `modelos-hydrogen`), os tokens de cada um (`gasto`), os links checados (`links`), as datas das páginas (`idade`), o tempo de abrir páginas (`abrir`), a comparação das três alegações (`alegacoes`), as notícias velhas (`velhas`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida), a da falta de registro (`sem-registro`, com os primeiros oito casos, `sem-registro-etapa`, só da etapa que decide, `sem-registro-ensaio`, com todos uma vez na v16, `sem-registro-final`, a que valeu, e `sem-registro-depois`, com a `zap-21` no jeito do WhatsApp), as notas de cada página citada e o link de antes e de agora (`link`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
+| `resultados/` | Primeira medição, segunda (`-2`), os casos de data (`datas`, só desenvolvimento), as leituras dos trechos (`apoio`, do Claude, e `leitor`, da prova do Qwen4, com a releitura dos desacordos) a de refazer (`refazer`, só desenvolvimento), a da ordem dos fatos (`ordem`, só desenvolvimento, e `ordem-antes`, com as frases verdadeiras no código do commit `8ec9c4e`, de antes do conserto), a do Luna e a do Qwen4 nas mesmas frases (`modelos-luna` e `modelos-qwen4`, só desenvolvimento), a do Neon e a do Hydrogen nas mesmas frases e ataques (`modelos-neon` e `modelos-hydrogen`), os tokens de cada um (`gasto`), a segunda leitura das respostas "Sem conclusão" dos dois (`reler-neon` e `reler-hydrogen`), os links checados (`links`), as datas das páginas (`idade`), o tempo de abrir páginas (`abrir`), a comparação das três alegações (`alegacoes`), as notícias velhas (`velhas`), as imagens lidas e as checadas (`imagens-lidas` e `imagens-checadas`), as rodadas de lojas (`lojas`), os links da prova da entrada (`entrada`), as frases com a busca de verdade (`busca`, só desenvolvimento, `busca-depois`, com os consertos, `busca-tempo`, com a `dev-14` sozinha, e `busca-leitura`, com o que cada leitor disse), as 24 frases novas nos dois jeitos (`whatsapp`, `whatsapp-leitura` e `whatsapp-depois`, com a `zap-06` e a `zap-21` repetidas depois do conserto), a leitura da coluna certa (`colunas` e `tabela-sergipe`, com a `dev-14` repetida), a da falta de registro (`sem-registro`, com os primeiros oito casos, `sem-registro-etapa`, só da etapa que decide, `sem-registro-ensaio`, com todos uma vez na v16, `sem-registro-final`, a que valeu, e `sem-registro-depois`, com a `zap-21` no jeito do WhatsApp), as notas de cada página citada e o link de antes e de agora (`link`) e a segunda leitura dos rótulos da reserva. Cada resposta, com a conclusão, o motivo e o começo de cada trecho citado: 300 letras de site oficial, 80 dos outros |
 
 ## Regras
 
