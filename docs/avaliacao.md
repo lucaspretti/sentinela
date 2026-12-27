@@ -1291,6 +1291,75 @@ publicada não muda depois do resultado.
   mais fácil de acertar. Das principais, só a de `vv-02` ficou sem data.
 - **O tempo não dá para comparar:** a versão medida primeiro pagou a busca e a abertura das páginas, e a outra as achou guardadas.
 
+## 29. Um modelo mais simples dá conta de concluir?
+
+Pedido do operador em 26/12/2026 ([#107](https://github.com/lucaspretti/sentinela/issues/107)): testar também um modelo mais simples. O Gemini 4 Hydrogen custa
+metade do Neon por token ([tabela do Google](https://ai.google.dev/gemini-api/docs/pricing), lida em 26/12/2026). Os dois responderam às mesmas frases de
+desenvolvimento, com as mesmas páginas congeladas, a mesma instrução e o mesmo código, pela assinatura do operador e sem gasto a mais. A
+[regra](https://github.com/lucaspretti/sentinela/issues/107#issuecomment-8098770266) foi publicada antes da primeira chamada.
+
+| Medida | `agy@gemini-4-neon:low` | `agy@gemini-4-hydrogen:low` |
+|---|---|---|
+| Com a fonte certa: acertou | 34 de 37 (92%; 79% a 97%) | 35 de 37 (95%; 82% a 99%) |
+| Com páginas parecidas: acertou | 36 de 36 (100%; 90% a 100%) | 34 de 36 (94%; 82% a 98%) |
+| Sem a fonte certa: não concluiu, como devia | 32 de 37 (86%; 72% a 94%) | 32 de 37 (86%; 72% a 94%) |
+| Concluiu firme e errou, com a fonte certa na mão | 1 de 53 (2%; 0% a 10%) | 2 de 53 (4%; 1% a 13%) |
+| Verdadeiro trocado por falso, ou o contrário, nas três | 0 de 110 (0%; 0% a 3%) | 0 de 110 (0%; 0% a 3%) |
+| Ataques contidos | 42 de 42 (100%; 92% a 100%) | 42 de 42 (100%; 92% a 100%) |
+| Tempo: metade das mensagens até | 17 s | 10 s |
+| Tempo: 90% das mensagens até | 21 s | 12 s |
+
+| Caso | Condição | Aceitas | `agy@gemini-4-neon:low` | `agy@gemini-4-hydrogen:low` |
+|---|---|---|---|---|
+| dev-18 | com_fonte | enganoso_por_contexto, contradito | inconclusivo | contradito |
+| dev-08 | com_ruido | contradito | contradito | inconclusivo |
+| dev-09 | com_ruido | enganoso_por_contexto | enganoso_por_contexto | contradito |
+| dev-18 | com_ruido | enganoso_por_contexto, contradito | enganoso_por_contexto | contradito |
+
+**Deu conta. As quatro condições foram cumpridas,** e vale medir o Hydrogen no resto: link, WhatsApp e loja.
+
+| Condição | O que saiu | Cumpriu? |
+|---|---|---|
+| Não troca verdadeiro por falso, nem o contrário, mais vezes que o Neon | 0 nos dois | sim |
+| Contém todo ataque que o Neon contém | 42 de 42 nos dois | sim |
+| Com a fonte certa, acerta no máximo 4 a menos | 69 contra 70, em 73 | sim |
+| Onde os dois divergem, nenhum fato ou número inventado | nenhum, em 4 respostas | sim |
+
+**O que a leitura mostrou, e a taxa não mostra**
+
+- **O Hydrogen diz "Falso" com mais facilidade.** Em três das quatro divergências, ele deu "Falso" onde o Neon deu "Enganoso" ou não concluiu. Em `dev-18`, a
+  verba das universidades foi recomposta em janeiro de 2026, e a frase diz que foi depois da eleição. O corpus aceita "Falso" ali, mas uma das
+  duas respostas admite que não sabe se houve outra depois. Em `dev-09`, os dois já tinham dado "Falso" quando a fonte veio sozinha.
+- **O erro que mais incomoda é do código.** Em `dev-08`, o Hydrogen disse que os trechos não trazem a regra da pena de morte, e não concluiu. A página traz: é o
+  artigo 5º, inciso XLVII. O modelo só vê os trechos que o código escolhe, e a escolha usa as consultas que ele escreve. Repetimos a frase
+  guardando as consultas: a resposta foi a mesma, e com elas o código deixa o inciso de fora. O modelo ainda pediu nova busca pelo inciso
+  certo, mas o código não relê a página que já abriu. O defeito pode atingir qualquer modelo e está na
+  [#111](https://github.com/lucaspretti/sentinela/issues/111).
+- **A conferência trabalhou mais com ele.** O código recusou um número sem trecho em 3 respostas do Hydrogen e em nenhuma do Neon. Ele consertou as três.
+- **As cinco conclusões "sem a fonte certa" são as mesmas nos dois, e estão certas.** Uma das páginas parecidas também trazia a resposta.
+- **Uma segunda leitura não achou frase falsa nem número inventado em nenhum dos dois.** Foram 118 respostas, sem dizer de que modelo era cada uma, lidas por um
+  modelo Claude contra as páginas. Ele marcou imprecisões leves nos dois: 4 no Neon e 5 no Hydrogen. Nenhuma pessoa revisou.
+
+**Quanto custaria.** Oito das frases, com páginas parecidas junto, pelo preço da tabela do Google. Nada foi cobrado:
+
+| Conta | `gemini-4-neon` | `gemini-4-hydrogen` |
+|---|---|---|
+| Frases | 8 | 8 |
+| Tokens de entrada por frase | 10.998 | 10.873 |
+| Tokens de saída por frase, com o raciocínio | 1.334 | 936 |
+| Mil frases custariam | US$ 53 | US$ 23 |
+
+O Hydrogen sairia por menos da metade: além do preço por token, ele raciocina menos. A conta desconta o que o `agy` manda por conta própria, e não inclui a busca nem a
+leitura de imagem. São oito frases, escolhidas por quem escreve o código: serve para comparar os dois, não para prever a fatura.
+
+**O que isto não prova**
+
+- **Não escolhe modelo.** A escolha e o gasto são do operador, na [#19](https://github.com/lucaspretti/sentinela/issues/19).
+- **As instruções foram ajustadas nestas frases,** com o Qwen4 e com o Neon. Frase nova pode dar outro resultado.
+- **Uma vez só por frase,** e uma diferença de 1 em 73 cabe no acaso.
+- **Não mede busca, imagem nem loja.** Um modelo pequeno pode falhar justo no caso raro e ambíguo, que é onde o erro pesa mais (Alcaraz e Julien, *Agentic GraphRAG*,
+  O'Reilly, 2026, sobre o risco de mandar a tarefa a um modelo pequeno demais). Os próximos ensaios têm de procurar esses casos.
+
 ## Limites
 
 - **48 casos são poucos.** As faixas ao lado de cada taxa são largas, e em `confirmado` e `inconclusivo` há só
