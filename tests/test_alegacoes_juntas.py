@@ -128,12 +128,18 @@ def test_o_limite_diz_quantas_vao_juntas(mundo, limite, pico):
 
 @pytest.mark.parametrize(("limites", "sem_checagem"), [(UMA_POR_VEZ, 1), (LIMITES, 0)])
 def test_alegacao_demorada_nao_tira_o_tempo_das_outras(mundo, limites, sem_checagem):
-    """Cada busca leva 80 dos 180 segundos. Uma depois da outra, a terceira não cabe."""
-    preparar(mundo, lambda _: time.sleep(0.4), limites=limites)
-    zero = time.monotonic()
-    nucleo = mundo.nucleo()
-    nucleo._agora = lambda: HOJE + timedelta(seconds=200 * (time.monotonic() - zero))
-    nucleo.atender(mundo.mensagem())
+    """Cada busca leva 80 dos 180 segundos. Uma depois da outra, a terceira não cabe.
+
+    Só a busca faz o relógio andar: a pressa da máquina não entra na conta (#113)."""
+    saem_juntas = threading.Barrier(limites.alegacoes_ao_mesmo_tempo, timeout=5)
+
+    def buscar(_):
+        comecou = mundo.agora
+        saem_juntas.wait()
+        mundo.agora = comecou + timedelta(seconds=80)
+
+    r = preparar(mundo, buscar, limites=limites).perguntar()
+    assert len(r.check_ids) == 3 - sem_checagem
     assert mundo.canal.textos[0].count(resposta.FALHA_NO_ITEM) == sem_checagem
 
 
